@@ -1,0 +1,6 @@
+{
+  "name": "Turno — Reservas Locales",
+  "description": "Sistema móvil de agendamiento de citas para negocios locales con panel de jefe, reservas públicas y pase mágico para clientes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,127 @@
+export type AppLanguage = 'es' | 'pt-BR';
+
+export type DayKey = 'lun' | 'mar' | 'mie' | 'jue' | 'vie' | 'sab' | 'dom';
+
+export interface DaySchedule {
+  key: DayKey;
+  /** JS Date.getDay(): 0 = Domingo, 1 = Lunes ... 6 = Sábado */
+  jsDay: number;
+  enabled: boolean;
+  open: string;  // "09:00"
+  close: string; // "20:00"
+}
+
+export interface ServiceItem {
+  id: string;
+  name: string;
+  description: string;
+  durationMin: number;
+  price: number;
+}
+
+export interface ProfessionalItem {
+  id: string;
+  name: string;
+}
+
+export interface ScheduleBreak {
+  id: string;
+  label: string;
+  start: string; // "13:00"
+  end: string;   // "14:00"
+}
+
+export type PaymentPolicyType = 'none' | 'fixed_deposit' | 'percent_deposit' | 'no_show_fee';
+
+export type PaymentMethodId = 'card' | 'pix' | 'transfer' | 'cash';
+
+export interface PaymentConfig {
+  policy: PaymentPolicyType;
+  fixedAmount: number;
+  percentAmount: number;
+  noShowFeeAmount: number;
+  acceptedMethods: PaymentMethodId[];
+}
+
+export type BusinessNiche =
+  | 'barberia'
+  | 'salon_belleza'
+  | 'spa_estetica'
+  | 'clinica_salud'
+  | 'fitness_entrenamiento'
+  | 'tatuajes_arte';
+
+export interface BlockedSlot {
+  id: string;
+  dateISO: string; // YYYY-MM-DD
+  start: string;   // "16:00"
+  end: string;     // "17:00"
+  reason: string;
+  professionalName?: string;
+}
+
+export interface BusinessConfig {
+  id: string;
+  slug: string;
+  niche: BusinessNiche;
+  name: string;
+  category: string;
+  address: string;
+  whatsappCountryCode: string;
+  whatsappNumber: string;
+  whatsapp: string;
+  pin: string;
+  cancelLimitHours: number;
+  hasProfessionals: boolean;
+  professionals: ProfessionalItem[];
+  hasBreak: boolean;
+  breaks: ScheduleBreak[];
+  blockedSlots: BlockedSlot[];
+  payment: PaymentConfig;
+  coverImage: string;
+  detailImage: string;
+  hours: DaySchedule[];
+  services: ServiceItem[];
+}
+
+export type AppointmentStatus =
+  | 'confirmada'
+  | 'reagendada'
+  | 'completada'
+  | 'no_show'
+  | 'cancelada';
+
+export type AppointmentPaymentStatus = 'none' | 'deposit_paid' | 'no_show_authorized';
+
+export interface Appointment {
+  id: string;
+  token: string;
+  businessSlug: string;
+  serviceId: string;
+  serviceIds: string[];
+  serviceName: string;
+  serviceNames: string[];
+  durationMin: number;
+  price: number;
+  dateISO: string; // YYYY-MM-DD
+  time: string;    // "09:00"
+  endTime: string; // "10:30"
+  clientName: string;
+  clientWhatsapp: string;
+  professionalName?: string;
+  paymentStatus: AppointmentPaymentStatus;
+  paidAmount?: number;
+  paymentMethod?: PaymentMethodId;
+  noShowCharged?: boolean;
+  isManual?: boolean;
+  status: AppointmentStatus;
+  createdAt: string;
+  previousDateISO?: string;
+  previousTime?: string;
+}
+
+export type AppRoute =
+  | { screen: 'crear' }
+  | { screen: 'admin' }
+  | { screen: 'booking'; slug: string; rescheduleToken?: string }
+  | { screen: 'magic'; token: string };

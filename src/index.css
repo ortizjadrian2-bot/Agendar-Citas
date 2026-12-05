@@ -1,0 +1,185 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #090A0F;
+    color: #F5F5F7;
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: #090A0F;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -12%, rgba(229, 185, 111, 0.10), transparent 65%),
+      radial-gradient(ellipse 60% 45% at 92% 88%, rgba(120, 130, 165, 0.06), transparent 65%);
+    background-attachment: fixed;
+    letter-spacing: 0.01em;
+  }
+}
+
+.glass-surface {
+  background: rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.glass-surface-strong {
+  background: rgba(16, 18, 26, 0.84);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Dynamic business niche theming scoped via data-niche */
+.niche-canvas {
+  --niche-accent: #E5B96F;
+  --niche-accent-hover: #EFC67F;
+  --niche-accent-fg: #090A0F;
+  --niche-accent-soft: rgba(229, 185, 111, 0.10);
+  --niche-accent-soft-strong: rgba(229, 185, 111, 0.16);
+  --niche-accent-border: rgba(229, 185, 111, 0.45);
+  --niche-accent-border-subtle: rgba(229, 185, 111, 0.26);
+  --niche-accent-shadow: rgba(229, 185, 111, 0.24);
+  --niche-bg: #090A0F;
+  --niche-glow: rgba(229, 185, 111, 0.14);
+  --niche-font-display: "Outfit", system-ui, sans-serif;
+
+  background-color: var(--niche-bg);
+  background-image:
+    radial-gradient(ellipse 85% 48% at 50% -10%, var(--niche-glow), transparent 65%),
+    radial-gradient(ellipse 60% 42% at 92% 90%, rgba(255, 255, 255, 0.03), transparent 65%);
+}
+
+.niche-canvas[data-niche="barberia"] {
+  --niche-accent: #E5B96F;
+  --niche-accent-hover: #EFC67F;
+  --niche-accent-fg: #090A0F;
+  --niche-accent-soft: rgba(229, 185, 111, 0.10);
+  --niche-accent-soft-strong: rgba(229, 185, 111, 0.16);
+  --niche-accent-border: rgba(229, 185, 111, 0.50);
+  --niche-accent-border-subtle: rgba(229, 185, 111, 0.26);
+  --niche-accent-shadow: rgba(229, 185, 111, 0.24);
+  --niche-bg: #090A0F;
+  --niche-glow: rgba(229, 185, 111, 0.14);
+  --niche-font-display: "Outfit", system-ui, sans-serif;
+}
+
+.niche-canvas[data-niche="salon_belleza"] {
+  --niche-accent: #E8A7B8;
+  --niche-accent-hover: #F2BBC9;
+  --niche-accent-fg: #160A0F;
+  --niche-accent-soft: rgba(232, 167, 184, 0.11);
+  --niche-accent-soft-strong: rgba(232, 167, 184, 0.18);
+  --niche-accent-border: rgba(232, 167, 184, 0.50);
+  --niche-accent-border-subtle: rgba(232, 167, 184, 0.28);
+  --niche-accent-shadow: rgba(232, 167, 184, 0.24);
+  --niche-bg: #0E090D;
+  --niche-glow: rgba(232, 167, 184, 0.15);
+  --niche-font-display: "Playfair Display", Georgia, serif;
+}
+
+.niche-canvas[data-niche="spa_estetica"] {
+  --niche-accent: #86C5A7;
+  --niche-accent-hover: #9CD4B9;
+  --niche-accent-fg: #07130D;
+  --niche-accent-soft: rgba(134, 197, 167, 0.10);
+  --niche-accent-soft-strong: rgba(134, 197, 167, 0.17);
+  --niche-accent-border: rgba(134, 197, 167, 0.50);
+  --niche-accent-border-subtle: rgba(134, 197, 167, 0.26);
+  --niche-accent-shadow: rgba(134, 197, 167, 0.22);
+  --niche-bg: #080D0B;
+  --niche-glow: rgba(134, 197, 167, 0.14);
+  --niche-font-display: "Fraunces", Georgia, serif;
+}
+
+.niche-canvas[data-niche="clinica_salud"] {
+  --niche-accent: #7CC4FA;
+  --niche-accent-hover: #9AD3FC;
+  --niche-accent-fg: #071019;
+  --niche-accent-soft: rgba(124, 196, 250, 0.10);
+  --niche-accent-soft-strong: rgba(124, 196, 250, 0.17);
+  --niche-accent-border: rgba(124, 196, 250, 0.50);
+  --niche-accent-border-subtle: rgba(124, 196, 250, 0.28);
+  --niche-accent-shadow: rgba(124, 196, 250, 0.22);
+  --niche-bg: #080B11;
+  --niche-glow: rgba(124, 196, 250, 0.14);
+  --niche-font-display: "Manrope", system-ui, sans-serif;
+}
+
+.niche-canvas[data-niche="fitness_entrenamiento"] {
+  --niche-accent: #C8E85A;
+  --niche-accent-hover: #D7F17C;
+  --niche-accent-fg: #0B0F05;
+  --niche-accent-soft: rgba(200, 232, 90, 0.10);
+  --niche-accent-soft-strong: rgba(200, 232, 90, 0.17);
+  --niche-accent-border: rgba(200, 232, 90, 0.50);
+  --niche-accent-border-subtle: rgba(200, 232, 90, 0.26);
+  --niche-accent-shadow: rgba(200, 232, 90, 0.20);
+  --niche-bg: #090A0C;
+  --niche-glow: rgba(200, 232, 90, 0.12);
+  --niche-font-display: "Archivo", system-ui, sans-serif;
+}
+
+.niche-canvas[data-niche="tatuajes_arte"] {
+  --niche-accent: #E87A5D;
+  --niche-accent-hover: #F29177;
+  --niche-accent-fg: #140806;
+  --niche-accent-soft: rgba(232, 122, 93, 0.11);
+  --niche-accent-soft-strong: rgba(232, 122, 93, 0.18);
+  --niche-accent-border: rgba(232, 122, 93, 0.50);
+  --niche-accent-border-subtle: rgba(232, 122, 93, 0.28);
+  --niche-accent-shadow: rgba(232, 122, 93, 0.24);
+  --niche-bg: #08080B;
+  --niche-glow: rgba(232, 122, 93, 0.14);
+  --niche-font-display: "Bricolage Grotesque", system-ui, sans-serif;
+}
+
+.niche-canvas h1,
+.niche-canvas h2,
+.niche-canvas h3,
+.niche-canvas .niche-display {
+  font-family: var(--niche-font-display);
+}
+
+.niche-hero-fade {
+  background: linear-gradient(
+    to top,
+    var(--niche-bg) 0%,
+    color-mix(in srgb, var(--niche-bg) 62%, transparent) 52%,
+    rgba(0, 0, 0, 0.25) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

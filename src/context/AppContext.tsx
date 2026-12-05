@@ -1,0 +1,599 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { getNicheConfig } from '../config/niches';
+import { getTranslations } from '../i18n/translations';
+import {
+  AppLanguage,
+  AppRoute,
+  Appointment,
+  AppointmentPaymentStatus,
+  AppointmentStatus,
+  BlockedSlot,
+  BusinessConfig,
+  BusinessNiche,
+  DaySchedule,
+  PaymentConfig,
+  PaymentMethodId,
+  ProfessionalItem,
+  ScheduleBreak,
+  ServiceItem,
+} from '../types';
+import { addMinutesToTime, generateMagicToken, getLocalDateISO } from '../utils/scheduling';
+
+export const DEFAULT_COVER_IMAGE = '/src/assets/images/studio_hero_backdrop_1796450378454.jpg';
+export const DEFAULT_DETAIL_IMAGE = '/src/assets/images/studio_detail_texture_1796450379326.jpg';
+
+export const DEFAULT_HOURS: DaySchedule[] = [
+  { key: 'lun', jsDay: 1, enabled: true, open: '09:00', close: '20:00' },
+  { key: 'mar', jsDay: 2, enabled: true, open: '09:00', close: '20:00' },
+  { key: 'mie', jsDay: 3, enabled: true, open: '09:00', close: '20:00' },
+  { key: 'jue', jsDay: 4, enabled: true, open: '09:00', close: '20:00' },
+  { key: 'vie', jsDay: 5, enabled: true, open: '09:00', close: '20:30' },
+  { key: 'sab', jsDay: 6, enabled: true, open: '10:00', close: '18:00' },
+  { key: 'dom', jsDay: 0, enabled: false, open: '10:00', close: '15:00' },
+];
+
+export const DEFAULT_PAYMENT: PaymentConfig = {
+  policy: 'percent_deposit',
+  fixedAmount: 100,
+  percentAmount: 30,
+  noShowFeeAmount: 150,
+  acceptedMethods: ['card', 'pix', 'transfer'],
+};
+
+const INITIAL_BUSINESS: BusinessConfig = {
+  id: 'biz-demo',
+  slug: 'negocio-demo',
+  niche: 'barberia',
+  name: 'Atelier Brava',
+  category: 'Barbería & Cuidado Personal',
+  address: 'Av. Álvaro Obregón 142, Roma Norte',
+  whatsappCountryCode: '+52',
+  whatsappNumber: '55 4892 1034',
+  whatsapp: '+52 55 4892 1034',
+  pin: '1234',
+  cancelLimitHours: 4,
+  hasProfessionals: true,
+  professionals: [
+    { id: 'pro-1', name: 'Mateo Ríos' },
+    { id: 'pro-2', name: 'Camila Duarte' },
+  ],
+  hasBreak: true,
+  breaks: [{ id: 'brk-default', label: 'Almuerzo', start: '14:00', end: '15:00' }],
+  blockedSlots: [],
+  payment: DEFAULT_PAYMENT,
+  coverImage: DEFAULT_COVER_IMAGE,
+  detailImage: DEFAULT_DETAIL_IMAGE,
+  hours: DEFAULT_HOURS,
+  services: [
+    {
+      id: 'srv-1',
+      name: 'Corte de Autor',
+      description: 'Diagnóstico capilar, corte a tijera y máquina, lavado relajante y peinado.',
+      durationMin: 60,
+      price: 380,
+    },
+    {
+      id: 'srv-2',
+      name: 'Barba & Toalla Caliente',
+      description: 'Perfilado a navaja, aromaterapia con toallas calientes y bálsamo hidratante.',
+      durationMin: 30,
+      price: 260,
+    },
+    {
+      id: 'srv-3',
+      name: 'Ritual Corte + Barba',
+      description: 'Servicio integral de corte personalizado, diseño de barba y exfoliación suave.',
+      durationMin: 90,
+      price: 580,
+    },
+    {
+      id: 'srv-4',
+      name: 'Limpieza Facial Express',
+      description: 'Vapor ozono, mascarilla purificante de carbón y masaje craneal.',
+      durationMin: 30,
+      price: 320,
+    },
+  ],
+};
+
+function createInitialAppointments(): Appointment[] {
+  const today = getLocalDateISO(0);
+  const tomorrow = getLocalDateISO(1);
+  const inTwoDays = getLocalDateISO(2);
+
+  return [
+    {
+      id: 'apt-demo-main',
+      token: 'token-demo',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-1',
+      serviceIds: ['srv-1', 'srv-2'],
+      serviceName: 'Corte de Autor + Barba & Toalla Caliente',
+      serviceNames: ['Corte de Autor', 'Barba & Toalla Caliente'],
+      durationMin: 90,
+      price: 640,
+      dateISO: tomorrow,
+      time: '11:30',
+      endTime: '13:00',
+      clientName: 'Mateo Valdivia',
+      clientWhatsapp: '+52 55 3120 8841',
+      professionalName: 'Mateo Ríos',
+      paymentStatus: 'deposit_paid',
+      paidAmount: 192,
+      paymentMethod: 'card',
+      status: 'confirmada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
+    },
+    {
+      id: 'apt-2',
+      token: 'cita-9x4k2m',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-1',
+      serviceIds: ['srv-1'],
+      serviceName: 'Corte de Autor',
+      serviceNames: ['Corte de Autor'],
+      durationMin: 60,
+      price: 380,
+      dateISO: today,
+      time: '10:30',
+      endTime: '11:30',
+      clientName: 'Sebastián Paredes',
+      clientWhatsapp: '+52 55 6741 2290',
+      professionalName: 'Mateo Ríos',
+      paymentStatus: 'deposit_paid',
+      paidAmount: 114,
+      paymentMethod: 'pix',
+      status: 'confirmada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
+    },
+    {
+      id: 'apt-3',
+      token: 'cita-3p8w7q',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-2',
+      serviceIds: ['srv-2'],
+      serviceName: 'Barba & Toalla Caliente',
+      serviceNames: ['Barba & Toalla Caliente'],
+      durationMin: 30,
+      price: 260,
+      dateISO: today,
+      time: '13:00',
+      endTime: '13:30',
+      clientName: 'Diego Alcántara',
+      clientWhatsapp: '+52 55 9012 4518',
+      professionalName: 'Camila Duarte',
+      paymentStatus: 'deposit_paid',
+      paidAmount: 78,
+      paymentMethod: 'card',
+      status: 'reagendada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 500).toISOString(),
+      previousDateISO: today,
+      previousTime: '11:00',
+    },
+    {
+      id: 'apt-4',
+      token: 'cita-7n2v5r',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-1',
+      serviceIds: ['srv-1'],
+      serviceName: 'Corte de Autor',
+      serviceNames: ['Corte de Autor'],
+      durationMin: 60,
+      price: 380,
+      dateISO: today,
+      time: '16:30',
+      endTime: '17:30',
+      clientName: 'Emiliano Cruz',
+      clientWhatsapp: '+52 55 2450 7731',
+      professionalName: 'Camila Duarte',
+      paymentStatus: 'no_show_authorized',
+      paidAmount: 150,
+      paymentMethod: 'card',
+      status: 'confirmada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+    },
+    {
+      id: 'apt-5',
+      token: 'cita-4m6t8z',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-4',
+      serviceIds: ['srv-4'],
+      serviceName: 'Limpieza Facial Express',
+      serviceNames: ['Limpieza Facial Express'],
+      durationMin: 30,
+      price: 320,
+      dateISO: today,
+      time: '18:00',
+      endTime: '18:30',
+      clientName: 'Lucas Mendoza',
+      clientWhatsapp: '+52 55 8114 3902',
+      professionalName: 'Mateo Ríos',
+      paymentStatus: 'none',
+      status: 'cancelada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 720).toISOString(),
+    },
+    {
+      id: 'apt-6',
+      token: 'cita-5h9b2d',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-3',
+      serviceIds: ['srv-3'],
+      serviceName: 'Ritual Corte + Barba',
+      serviceNames: ['Ritual Corte + Barba'],
+      durationMin: 90,
+      price: 580,
+      dateISO: inTwoDays,
+      time: '15:00',
+      endTime: '16:30',
+      clientName: 'Nicolás Herrera',
+      clientWhatsapp: '+52 55 5389 1640',
+      professionalName: 'Camila Duarte',
+      paymentStatus: 'deposit_paid',
+      paidAmount: 174,
+      paymentMethod: 'transfer',
+      status: 'confirmada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+    },
+  ];
+}
+
+function parseLocationToRoute(pathname: string, search: string): AppRoute {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(search);
+
+  if (clean === '/crear') {
+    return { screen: 'crear' };
+  }
+  if (clean === '/admin') {
+    return { screen: 'admin' };
+  }
+  if (clean.startsWith('/b/')) {
+    const slug = decodeURIComponent(clean.slice(3)) || 'negocio-demo';
+    const rescheduleToken = params.get('reagendar') || undefined;
+    return { screen: 'booking', slug, rescheduleToken };
+  }
+  if (clean.startsWith('/cita/')) {
+    const token = decodeURIComponent(clean.slice(6)) || 'token-demo';
+    return { screen: 'magic', token };
+  }
+  return { screen: 'booking', slug: 'negocio-demo' };
+}
+
+function routeToUrl(route: AppRoute): string {
+  switch (route.screen) {
+    case 'crear':
+      return '/crear';
+    case 'admin':
+      return '/admin';
+    case 'booking':
+      return route.rescheduleToken
+        ? `/b/${encodeURIComponent(route.slug)}?reagendar=${encodeURIComponent(route.rescheduleToken)}`
+        : `/b/${encodeURIComponent(route.slug)}`;
+    case 'magic':
+      return `/cita/${encodeURIComponent(route.token)}`;
+  }
+}
+
+interface AppointmentMutationInput {
+  services: ServiceItem[];
+  dateISO: string;
+  time: string;
+  clientName: string;
+  clientWhatsapp: string;
+  professionalName?: string;
+  paymentStatus?: AppointmentPaymentStatus;
+  paidAmount?: number;
+  paymentMethod?: PaymentMethodId;
+  isManual?: boolean;
+}
+
+interface BusinessProfileUpdate {
+  name?: string;
+  category?: string;
+  address?: string;
+  pin?: string;
+  niche?: BusinessNiche;
+  coverImage?: string;
+  detailImage?: string;
+}
+
+interface AppContextValue {
+  language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => void;
+  t: ReturnType<typeof getTranslations>;
+  route: AppRoute;
+  currentPath: string;
+  navigate: (nextRoute: AppRoute) => void;
+  business: BusinessConfig;
+  appointments: Appointment[];
+  adminUnlocked: boolean;
+  setAdminUnlocked: (val: boolean) => void;
+  lastMagicToken: string;
+  saveBusinessConfig: (config: BusinessConfig) => void;
+  updateServices: (services: ServiceItem[]) => void;
+  updateHours: (hours: DaySchedule[], cancelLimitHours: number) => void;
+  updateBreaks: (hasBreak: boolean, breaks: ScheduleBreak[]) => void;
+  addBlockedSlot: (slot: Omit<BlockedSlot, 'id'>) => void;
+  removeBlockedSlot: (id: string) => void;
+  updatePayment: (payment: PaymentConfig) => void;
+  updateTeam: (hasProfessionals: boolean, professionals: ProfessionalItem[]) => void;
+  updateBusinessProfile: (patch: BusinessProfileUpdate) => void;
+  createAppointment: (input: AppointmentMutationInput) => Appointment;
+  rescheduleAppointment: (token: string, input: AppointmentMutationInput) => Appointment | null;
+  updateAppointmentStatus: (token: string, status: AppointmentStatus) => void;
+  markAppointmentNoShow: (token: string) => void;
+  getAppointmentByToken: (token: string) => Appointment | undefined;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguage] = useState<AppLanguage>('es');
+  const [route, setRoute] = useState<AppRoute>(() =>
+    parseLocationToRoute(window.location.pathname, window.location.search)
+  );
+  const [business, setBusiness] = useState<BusinessConfig>(INITIAL_BUSINESS);
+  const [appointments, setAppointments] = useState<Appointment[]>(() => createInitialAppointments());
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [lastMagicToken, setLastMagicToken] = useState('token-demo');
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(parseLocationToRoute(window.location.pathname, window.location.search));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = (nextRoute: AppRoute) => {
+    const targetUrl = routeToUrl(nextRoute);
+    try {
+      window.history.pushState({}, '', targetUrl);
+    } catch {
+      // Ignore history pushState restriction in sandboxed environments
+    }
+    setRoute(nextRoute);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const saveBusinessConfig = (config: BusinessConfig) => {
+    setBusiness(config);
+    setAdminUnlocked(false);
+    setAppointments((prev) =>
+      prev.map((apt) => ({
+        ...apt,
+        businessSlug: config.slug,
+        professionalName: config.hasProfessionals
+          ? config.professionals[0]?.name
+          : undefined,
+      }))
+    );
+  };
+
+  const updateServices = (services: ServiceItem[]) => {
+    setBusiness((prev) => ({ ...prev, services }));
+  };
+
+  const updateHours = (hours: DaySchedule[], cancelLimitHours: number) => {
+    setBusiness((prev) => ({ ...prev, hours, cancelLimitHours }));
+  };
+
+  const updateBreaks = (hasBreak: boolean, breaks: ScheduleBreak[]) => {
+    setBusiness((prev) => ({ ...prev, hasBreak, breaks }));
+  };
+
+  const addBlockedSlot = (slot: Omit<BlockedSlot, 'id'>) => {
+    const created: BlockedSlot = { ...slot, id: `blk-${Date.now()}` };
+    setBusiness((prev) => ({
+      ...prev,
+      blockedSlots: [...(prev.blockedSlots ?? []), created],
+    }));
+  };
+
+  const removeBlockedSlot = (id: string) => {
+    setBusiness((prev) => ({
+      ...prev,
+      blockedSlots: (prev.blockedSlots ?? []).filter((b) => b.id !== id),
+    }));
+  };
+
+  const updatePayment = (payment: PaymentConfig) => {
+    setBusiness((prev) => ({ ...prev, payment }));
+  };
+
+  const updateTeam = (hasProfessionals: boolean, professionals: ProfessionalItem[]) => {
+    setBusiness((prev) => ({
+      ...prev,
+      hasProfessionals: hasProfessionals && professionals.length > 0,
+      professionals,
+    }));
+  };
+
+  const updateBusinessProfile = (patch: BusinessProfileUpdate) => {
+    setBusiness((prev) => {
+      const nextNiche = patch.niche ?? prev.niche;
+      const nicheChanged = patch.niche !== undefined && patch.niche !== prev.niche;
+      const nicheCfg = getNicheConfig(nextNiche);
+      return {
+        ...prev,
+        niche: nextNiche,
+        name: patch.name !== undefined ? patch.name : prev.name,
+        category:
+          patch.category !== undefined
+            ? patch.category
+            : nicheChanged
+              ? nicheCfg.category[language]
+              : prev.category,
+        address: patch.address !== undefined ? patch.address : prev.address,
+        pin: patch.pin !== undefined ? patch.pin : prev.pin,
+        coverImage:
+          patch.coverImage !== undefined
+            ? patch.coverImage
+            : nicheChanged
+              ? nicheCfg.coverImage
+              : prev.coverImage,
+        detailImage:
+          patch.detailImage !== undefined
+            ? patch.detailImage
+            : nicheChanged
+              ? nicheCfg.detailImage
+              : prev.detailImage,
+      };
+    });
+  };
+
+  const createAppointment: AppContextValue['createAppointment'] = ({
+    services,
+    dateISO,
+    time,
+    clientName,
+    clientWhatsapp,
+    professionalName,
+    paymentStatus = 'none',
+    paidAmount,
+    paymentMethod,
+    isManual = false,
+  }) => {
+    const token = generateMagicToken();
+    const totalDuration = services.reduce((sum, s) => sum + s.durationMin, 0);
+    const totalPrice = services.reduce((sum, s) => sum + s.price, 0);
+    const serviceNames = services.map((s) => s.name);
+
+    const newApt: Appointment = {
+      id: `apt-${Date.now()}`,
+      token,
+      businessSlug: business.slug,
+      serviceId: services[0]?.id ?? '',
+      serviceIds: services.map((s) => s.id),
+      serviceName: serviceNames.join(' + '),
+      serviceNames,
+      durationMin: totalDuration,
+      price: totalPrice,
+      dateISO,
+      time,
+      endTime: addMinutesToTime(time, totalDuration),
+      clientName: clientName.trim(),
+      clientWhatsapp: clientWhatsapp.trim(),
+      professionalName,
+      paymentStatus,
+      paidAmount,
+      paymentMethod,
+      isManual,
+      status: 'confirmada',
+      createdAt: new Date().toISOString(),
+    };
+    setAppointments((prev) => [newApt, ...prev]);
+    setLastMagicToken(token);
+    return newApt;
+  };
+
+  const rescheduleAppointment: AppContextValue['rescheduleAppointment'] = (
+    token,
+    { services, dateISO, time, clientName, clientWhatsapp, professionalName }
+  ) => {
+    let updated: Appointment | null = null;
+    const totalDuration = services.reduce((sum, s) => sum + s.durationMin, 0);
+    const totalPrice = services.reduce((sum, s) => sum + s.price, 0);
+    const serviceNames = services.map((s) => s.name);
+
+    setAppointments((prev) =>
+      prev.map((apt) => {
+        if (apt.token !== token) return apt;
+        updated = {
+          ...apt,
+          serviceId: services[0]?.id ?? apt.serviceId,
+          serviceIds: services.map((s) => s.id),
+          serviceName: serviceNames.join(' + '),
+          serviceNames,
+          durationMin: totalDuration,
+          price: totalPrice,
+          previousDateISO: apt.dateISO,
+          previousTime: apt.time,
+          dateISO,
+          time,
+          endTime: addMinutesToTime(time, totalDuration),
+          clientName: clientName.trim() || apt.clientName,
+          clientWhatsapp: clientWhatsapp.trim() || apt.clientWhatsapp,
+          professionalName: professionalName ?? apt.professionalName,
+          status: 'reagendada',
+        };
+        return updated;
+      })
+    );
+    setLastMagicToken(token);
+    return updated;
+  };
+
+  const updateAppointmentStatus = (token: string, status: AppointmentStatus) => {
+    setAppointments((prev) =>
+      prev.map((apt) =>
+        apt.token === token
+          ? { ...apt, status, noShowCharged: status === 'no_show' ? apt.noShowCharged : false }
+          : apt
+      )
+    );
+  };
+
+  const markAppointmentNoShow = (token: string) => {
+    setAppointments((prev) =>
+      prev.map((apt) =>
+        apt.token === token
+          ? {
+              ...apt,
+              status: 'no_show',
+              noShowCharged:
+                apt.paymentStatus === 'no_show_authorized' ||
+                business.payment.policy === 'no_show_fee',
+            }
+          : apt
+      )
+    );
+  };
+
+  const getAppointmentByToken = (token: string) => {
+    return appointments.find((apt) => apt.token === token) ?? appointments[0];
+  };
+
+  const currentPath = useMemo(() => routeToUrl(route), [route]);
+  const t = useMemo(() => getTranslations(language), [language]);
+
+  const value: AppContextValue = {
+    language,
+    setLanguage,
+    t,
+    route,
+    currentPath,
+    navigate,
+    business,
+    appointments,
+    adminUnlocked,
+    setAdminUnlocked,
+    lastMagicToken,
+    saveBusinessConfig,
+    updateServices,
+    updateHours,
+    updateBreaks,
+    addBlockedSlot,
+    removeBlockedSlot,
+    updatePayment,
+    updateTeam,
+    updateBusinessProfile,
+    createAppointment,
+    rescheduleAppointment,
+    updateAppointmentStatus,
+    markAppointmentNoShow,
+    getAppointmentByToken,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp debe usarse dentro de AppProvider');
+  return ctx;
+}
