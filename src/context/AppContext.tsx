@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { getNicheConfig } from '../config/niches';
 import { getTranslations } from '../i18n/translations';
 import {
+  AdminNotification,
+  AdminNotificationType,
   AppLanguage,
   AppRoute,
   Appointment,
@@ -11,13 +13,21 @@ import {
   BusinessConfig,
   BusinessNiche,
   DaySchedule,
+  NotificationSettings,
   PaymentConfig,
   PaymentMethodId,
   ProfessionalItem,
   ScheduleBreak,
   ServiceItem,
 } from '../types';
-import { addMinutesToTime, generateMagicToken, getLocalDateISO } from '../utils/scheduling';
+import { triggerOwnerAlert } from '../utils/notificationSound';
+import {
+  addMinutesToTime,
+  formatShortDate,
+  formatTimeRange,
+  generateMagicToken,
+  getLocalDateISO,
+} from '../utils/scheduling';
 
 export const DEFAULT_COVER_IMAGE = '/src/assets/images/studio_hero_backdrop_1796450378454.jpg';
 export const DEFAULT_DETAIL_IMAGE = '/src/assets/images/studio_detail_texture_1796450379326.jpg';
@@ -38,6 +48,16 @@ export const DEFAULT_PAYMENT: PaymentConfig = {
   percentAmount: 30,
   noShowFeeAmount: 150,
   acceptedMethods: ['card', 'pix', 'transfer'],
+};
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  soundEnabled: true,
+  vibrateEnabled: true,
+  browserPushEnabled: false,
+  notifyNewBooking: true,
+  notifyReschedule: true,
+  notifyCancellation: true,
+  tone: 'chime',
 };
 
 const INITIAL_BUSINESS: BusinessConfig = {
@@ -61,6 +81,7 @@ const INITIAL_BUSINESS: BusinessConfig = {
   breaks: [{ id: 'brk-default', label: 'Almuerzo', start: '14:00', end: '15:00' }],
   blockedSlots: [],
   payment: DEFAULT_PAYMENT,
+  notifications: DEFAULT_NOTIFICATION_SETTINGS,
   coverImage: DEFAULT_COVER_IMAGE,
   detailImage: DEFAULT_DETAIL_IMAGE,
   hours: DEFAULT_HOURS,
@@ -316,6 +337,15 @@ interface AppContextValue {
   addBlockedSlot: (slot: Omit<BlockedSlot, 'id'>) => void;
   removeBlockedSlot: (id: string) => void;
   updatePayment: (payment: PaymentConfig) => void;
+  updateNotificationSettings: (settings: NotificationSettings) => void;
+  notificationSettings: NotificationSettings;
+  notifications: AdminNotification[];
+  unreadNotificationCount: number;
+  latestLiveAlert: AdminNotification | null;
+  dismissLiveAlert: () => void;
+  markAllNotificationsRead: () => void;
+  clearNotifications: () => void;
+  sendTestNotification: () => void;
   updateTeam: (hasProfessionals: boolean, professionals: ProfessionalItem[]) => void;
   updateBusinessProfile: (patch: BusinessProfileUpdate) => void;
   createAppointment: (input: AppointmentMutationInput) => Appointment;
@@ -336,6 +366,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [appointments, setAppointments] = useState<Appointment[]>(() => createInitialAppointments());
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [lastMagicToken, setLastMagicToken] = useState('token-demo');
+  const [notifications, setNotifications] = useState<AdminNotification[]>(() => [
+    {
+      id: 'notif-seed-1',
+      type: 'new_booking',
+      title: '¡Nueva cita recibida!',
+      body: 'Mateo Valdivia · Corte de Autor + Barba · 11:30am - 1:00pm',
+      appointmentToken: 'token-demo',
+      createdAt: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
+      read: false,
+    },
+    {
+      id: 'notif-seed-2',
+      type: 'rescheduled',
+      title: 'Cita reagendada',
+      body: 'Diego Alcántara movió su cita a 1:00pm - 1:30pm',
+      appointmentToken: 'cita-3p8w7q',
+      createdAt: new Date(Date.now() - 1000 * 60 * 65).toISOString(),
+      read: true,
+    },
+  ]);
+  const [latestLiveAlert, setLatestLiveAlert] = useState<AdminNotification | null>(null);
+
+  const notificationSettings = useMemo<NotificationSettings>(
+    () => business.notifications ?? DEFAULT_NOTIFICATION_SETTINGS,
+    [business.notifications]
+  );
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -403,6 +464,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updatePayment = (payment: PaymentConfig) => {
     setBusiness((prev) => ({ ...prev, payment }));
+  };
+
+  const updateNotificationSettings = (settings: NotificationSettings) => {
+    setBusiness((prev) => ({ ...prev, notifications: settings }));
+  };
+
+  const pushOwnerNotification = (
+    type: AdminNotificationType,
+    title: string,
+    body: string,
+    appointmentToken?: string,
+    forceSound = false
+  ) => {
+    const cfg = business.notifications ?? DEFAULT_NOTIFICATION_SETTINGS;
+    const isEnabledForEvent =
+      forceSound ||
+      (type === 'new_booking' && cfg.notifyNewBooking) ||
+      (type === 'rescheduled' && cfg.notifyReschedule) ||
+      (type === 'cancelled' && cfg.notifyCancellation);
+
+    if (!isEnabledForEvent) return;
+
+    const notif: AdminNotification = {
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      title,
+      body,
+      appointmentToken,
+      createdAt: new Date().toISOString(),
+      read: false,
+    };
+
+    setNotifications((prev) => [notif, ...prev].slice(0, 30));
+    setLatestLiveAlert(notif);
+    triggerOwnerAlert(cfg, type, title, body);
+  };
+
+  const dismissLiveAlert = () => {
+    setLatestLiveAlert(null);
+  };
+
+  const markAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const clearNotifications = () => {
+    setNotifications([]);
+    setLatestLiveAlert(null);
+  };
+
+  const sendTestNotification = () => {
+    const dict = getTranslations(language);
+    pushOwnerNotification(
+      'new_booking',
+      dict.admin.notifications.testAlertTitle,
+      dict.admin.notifications.testAlertBody,
+      lastMagicToken,
+      true
+    );
   };
 
   const updateTeam = (hasProfessionals: boolean, professionals: ProfessionalItem[]) => {
@@ -488,6 +608,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     setAppointments((prev) => [newApt, ...prev]);
     setLastMagicToken(token);
+
+    // Notify business owner when a client books publicly
+    if (!isManual) {
+      const dict = getTranslations(language);
+      pushOwnerNotification(
+        'new_booking',
+        dict.admin.notifications.liveNewTitle,
+        `${newApt.clientName} · ${newApt.serviceName} · ${formatShortDate(dateISO, language)} (${formatTimeRange(time, newApt.endTime)})`,
+        token
+      );
+    }
+
     return newApt;
   };
 
@@ -499,6 +631,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const totalDuration = services.reduce((sum, s) => sum + s.durationMin, 0);
     const totalPrice = services.reduce((sum, s) => sum + s.price, 0);
     const serviceNames = services.map((s) => s.name);
+    const nextEndTime = addMinutesToTime(time, totalDuration);
 
     setAppointments((prev) =>
       prev.map((apt) => {
@@ -515,7 +648,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           previousTime: apt.time,
           dateISO,
           time,
-          endTime: addMinutesToTime(time, totalDuration),
+          endTime: nextEndTime,
           clientName: clientName.trim() || apt.clientName,
           clientWhatsapp: clientWhatsapp.trim() || apt.clientWhatsapp,
           professionalName: professionalName ?? apt.professionalName,
@@ -525,10 +658,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       })
     );
     setLastMagicToken(token);
+
+    const existing = appointments.find((a) => a.token === token);
+    const who = clientName.trim() || existing?.clientName || '';
+    const dict = getTranslations(language);
+    pushOwnerNotification(
+      'rescheduled',
+      dict.admin.notifications.liveRescheduledTitle,
+      `${who} · ${formatShortDate(dateISO, language)} (${formatTimeRange(time, nextEndTime)})`,
+      token
+    );
+
     return updated;
   };
 
   const updateAppointmentStatus = (token: string, status: AppointmentStatus) => {
+    const existing = appointments.find((a) => a.token === token);
     setAppointments((prev) =>
       prev.map((apt) =>
         apt.token === token
@@ -536,6 +681,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : apt
       )
     );
+    if (status === 'cancelada' && existing && existing.status !== 'cancelada') {
+      const dict = getTranslations(language);
+      pushOwnerNotification(
+        'cancelled',
+        dict.admin.notifications.liveCancelledTitle,
+        `${existing.clientName} · ${existing.serviceName} · ${formatShortDate(existing.dateISO, language)} (${formatTimeRange(existing.time, existing.endTime)})`,
+        token
+      );
+    }
   };
 
   const markAppointmentNoShow = (token: string) => {
@@ -580,6 +734,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     addBlockedSlot,
     removeBlockedSlot,
     updatePayment,
+    updateNotificationSettings,
+    notificationSettings,
+    notifications,
+    unreadNotificationCount,
+    latestLiveAlert,
+    dismissLiveAlert,
+    markAllNotificationsRead,
+    clearNotifications,
+    sendTestNotification,
     updateTeam,
     updateBusinessProfile,
     createAppointment,

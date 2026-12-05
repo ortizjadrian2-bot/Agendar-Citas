@@ -11,8 +11,10 @@ import {
   Copy,
   ExternalLink,
   Loader2,
+  Lock,
   LogOut,
   MapPin,
+  MessageCircle,
   Phone,
   RefreshCw,
   RotateCcw,
@@ -100,6 +102,13 @@ export function MagicPassScreen({ token }: MagicPassScreenProps) {
     return () => unsubscribe();
   }, []);
 
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
   // Reset saved state if appointment schedule changes (e.g. after reschedule)
   useEffect(() => {
     setSavedCalendarEvent(null);
@@ -130,10 +139,41 @@ export function MagicPassScreen({ token }: MagicPassScreenProps) {
   }
 
   const isCancelled = appointment.status === 'cancelada';
+  const isFinished = appointment.status === 'completada' || appointment.status === 'no_show';
+  const [apptYear, apptMonth, apptDay] = appointment.dateISO.split('-').map(Number);
+  const [apptHour, apptMin] = appointment.time.split(':').map(Number);
+  const appointmentStartMs = new Date(
+    apptYear,
+    (apptMonth || 1) - 1,
+    apptDay || 1,
+    apptHour || 0,
+    apptMin || 0,
+    0,
+    0
+  ).getTime();
+  const msUntilStart = appointmentStartMs - nowMs;
+  const lockWindowMs = Math.max(0, business.cancelLimitHours) * 60 * 60 * 1000;
+  const isWithinLockWindow = !isCancelled && !isFinished && msUntilStart < lockWindowMs;
+
+  const ownerWhatsappDigits = business.whatsapp.replace(/\D/g, '');
+  const whatsappMessage = t.magic.contactWhatsappText(
+    appointment.clientName,
+    appointment.serviceName,
+    formatShortDate(appointment.dateISO, language),
+    appointment.time
+  );
+  const ownerWhatsappUrl = ownerWhatsappDigits
+    ? `https://wa.me/${ownerWhatsappDigits}?text=${encodeURIComponent(whatsappMessage)}`
+    : null;
+
   const calendarEventSummary = `${appointment.serviceName} · ${business.name}`;
   const magicPassPublicUrl = buildPublicUrl(`/cita/${appointment.token}`);
 
   const handleConfirmCancel = () => {
+    if (isWithinLockWindow) {
+      setConfirmCancelOpen(false);
+      return;
+    }
     updateAppointmentStatus(appointment.token, 'cancelada');
     setConfirmCancelOpen(false);
   };
@@ -538,7 +578,84 @@ export function MagicPassScreen({ token }: MagicPassScreenProps) {
             <div className="glass-surface rounded-3xl p-5 sm:p-6 space-y-3.5">
               <div className="text-xs text-zinc-400">{t.magic.manageTitle}</div>
 
-              {!isCancelled ? (
+              {isCancelled ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ screen: 'booking', slug: business.slug })}
+                    className="w-full min-h-[56px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                  >
+                    <Calendar className="h-5 w-5" />
+                    <span>{t.magic.bookAnotherBtn}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => updateAppointmentStatus(appointment.token, 'confirmada')}
+                    className="w-full min-h-[48px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-zinc-300 text-sm font-medium flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>{t.magic.restoreDemoBtn}</span>
+                  </button>
+                </>
+              ) : isFinished ? (
+                <button
+                  type="button"
+                  onClick={() => navigate({ screen: 'booking', slug: business.slug })}
+                  className="w-full min-h-[56px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                >
+                  <Calendar className="h-5 w-5" />
+                  <span>{t.magic.bookAnotherBtn}</span>
+                </button>
+              ) : isWithinLockWindow ? (
+                <>
+                  <div className="rounded-2xl bg-amber-500/10 border border-amber-400/25 p-3.5 flex items-start gap-2.5">
+                    <Lock className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="space-y-1">
+                      <div className="text-xs font-semibold text-amber-200">
+                        {t.magic.policyLockedTitle}
+                      </div>
+                      <p className="text-xs text-amber-100/80 leading-relaxed">
+                        {t.magic.policyLockedDesc(business.name, business.cancelLimitHours)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {ownerWhatsappUrl && (
+                    <a
+                      href={ownerWhatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full min-h-[56px] rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-base flex items-center justify-center gap-2.5 transition-all active:scale-[0.98]"
+                    >
+                      <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                      <span>{t.magic.contactWhatsappBtn}</span>
+                    </a>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      className="min-h-[46px] px-3 rounded-2xl bg-white/[0.04] border border-white/10 text-zinc-500 font-medium text-xs flex items-center justify-center gap-1.5 opacity-55 cursor-not-allowed"
+                    >
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t.magic.rescheduleBtn}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      className="min-h-[46px] px-3 rounded-2xl bg-white/[0.04] border border-white/10 text-zinc-500 font-medium text-xs flex items-center justify-center gap-1.5 opacity-55 cursor-not-allowed"
+                    >
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t.magic.cancelBtn}</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
                 <>
                   <button
                     type="button"
@@ -564,31 +681,13 @@ export function MagicPassScreen({ token }: MagicPassScreenProps) {
                     <span>{t.magic.cancelBtn}</span>
                   </button>
                 </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ screen: 'booking', slug: business.slug })}
-                    className="w-full min-h-[56px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-                  >
-                    <Calendar className="h-5 w-5" />
-                    <span>{t.magic.bookAnotherBtn}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => updateAppointmentStatus(appointment.token, 'confirmada')}
-                    className="w-full min-h-[48px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-zinc-300 text-sm font-medium flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>{t.magic.restoreDemoBtn}</span>
-                  </button>
-                </>
               )}
 
-              <p className="pt-2 text-xs text-zinc-400 leading-relaxed">
-                {t.magic.policyNotice(business.name, business.cancelLimitHours)}
-              </p>
+              {!isWithinLockWindow && (
+                <p className="pt-2 text-xs text-zinc-400 leading-relaxed">
+                  {t.magic.policyNotice(business.name, business.cancelLimitHours)}
+                </p>
+              )}
             </div>
 
             <button

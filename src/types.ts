@@ -60,6 +60,30 @@ export interface BlockedSlot {
   professionalName?: string;
 }
 
+export type AlertToneId = 'chime' | 'bell' | 'pulse';
+
+export interface NotificationSettings {
+  soundEnabled: boolean;
+  vibrateEnabled: boolean;
+  browserPushEnabled: boolean;
+  notifyNewBooking: boolean;
+  notifyReschedule: boolean;
+  notifyCancellation: boolean;
+  tone: AlertToneId;
+}
+
+export type AdminNotificationType = 'new_booking' | 'rescheduled' | 'cancelled';
+
+export interface AdminNotification {
+  id: string;
+  type: AdminNotificationType;
+  title: string;
+  body: string;
+  appointmentToken?: string;
+  createdAt: string;
+  read: boolean;
+}
+
 export interface BusinessConfig {
   id: string;
   slug: string;
@@ -78,6 +102,7 @@ export interface BusinessConfig {
   breaks: ScheduleBreak[];
   blockedSlots: BlockedSlot[];
   payment: PaymentConfig;
+  notifications?: NotificationSettings;
   coverImage: string;
   detailImage: string;
   hours: DaySchedule[];

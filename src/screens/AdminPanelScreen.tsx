@@ -3,6 +3,8 @@ import {
   AlertOctagon,
   ArrowLeft,
   Banknote,
+  Bell,
+  BellRing,
   Calendar,
   Check,
   CheckCheck,
@@ -29,8 +31,11 @@ import {
   Ticket,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { AdminNotificationsSheet } from '../components/AdminNotificationsSheet';
+import { AdminNotificationsTab } from '../components/AdminNotificationsTab';
 import { AdminQuickActionSheet, QuickActionMode } from '../components/AdminQuickActionSheet';
 import { AdminSettingsTab } from '../components/AdminSettingsTab';
 import { StatusLabel } from '../components/StatusLabel';
@@ -60,7 +65,7 @@ import {
 } from '../utils/scheduling';
 
 type PrimaryTab = 'agenda' | 'negocio';
-type BusinessSection = 'servicios' | 'horarios' | 'pagos' | 'ajustes';
+type BusinessSection = 'servicios' | 'horarios' | 'pagos' | 'notificaciones' | 'ajustes';
 type DateScope = 'all' | 'today' | 'tomorrow' | 'upcoming';
 type StatusGroupFilter = 'all' | 'active' | 'completed' | 'cancelled';
 
@@ -98,6 +103,10 @@ export function AdminPanelScreen() {
     updateBreaks,
     removeBlockedSlot,
     updatePayment,
+    notificationSettings,
+    unreadNotificationCount,
+    latestLiveAlert,
+    dismissLiveAlert,
     updateAppointmentStatus,
     markAppointmentNoShow,
     navigate,
@@ -119,10 +128,18 @@ export function AdminPanelScreen() {
   const [copiedWaId, setCopiedWaId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  const [notifsSheetOpen, setNotifsSheetOpen] = useState(false);
 
   // Quick Action bottom sheet (Manual Booking / Block Slot)
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [quickSheetMode, setQuickSheetMode] = useState<QuickActionMode>('manual');
+
+  // Auto-dismiss live alert banner after 6 seconds
+  useEffect(() => {
+    if (!latestLiveAlert) return;
+    const timer = window.setTimeout(() => dismissLiveAlert(), 6000);
+    return () => window.clearTimeout(timer);
+  }, [latestLiveAlert, dismissLiveAlert]);
 
   // Quick service editor state
   const [newName, setNewName] = useState('');
@@ -659,6 +676,25 @@ export function AdminPanelScreen() {
 
             <button
               type="button"
+              onClick={() => setNotifsSheetOpen(true)}
+              aria-label={t.admin.notifications.bellAria}
+              title={t.admin.notifications.bellAria}
+              className="relative min-h-[42px] min-w-[42px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 flex items-center justify-center transition-colors"
+            >
+              <Bell
+                className={`h-4 w-4 ${
+                  notificationSettings.soundEnabled ? 'text-[var(--niche-accent)]' : 'text-zinc-500'
+                }`}
+              />
+              {unreadNotificationCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center shadow">
+                  {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => navigate({ screen: 'booking', slug: business.slug })}
               aria-label={t.admin.viewPublic}
               title={t.admin.viewPublic}
@@ -678,6 +714,33 @@ export function AdminPanelScreen() {
             </button>
           </div>
         </header>
+
+        {/* Live Incoming Alert Banner */}
+        {latestLiveAlert && (
+          <div
+            role="status"
+            className="glass-surface rounded-2xl p-3.5 border-[var(--niche-accent-border)] bg-[var(--niche-accent-soft-strong)] flex items-start justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5 min-w-0">
+              <BellRing
+                className="h-4 w-4 text-[var(--niche-accent)] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-white">{latestLiveAlert.title}</div>
+                <div className="text-xs text-zinc-200 truncate">{latestLiveAlert.body}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={dismissLiveAlert}
+              aria-label={t.common.cancel}
+              className="p-1 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 shrink-0"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
         {/* Clean 2-Tab Navigation: Agenda (daily) vs Mi Negocio (setup) */}
         <nav
@@ -1249,6 +1312,17 @@ export function AdminPanelScreen() {
                     subtitle: t.admin.businessMenu.paymentsSub(
                       PAYMENT_POLICY_META[language][business.payment.policy].short
                     ),
+                  },
+                  {
+                    id: 'notificaciones' as const,
+                    Icon: BellRing,
+                    title: t.admin.businessMenu.notificationsTitle,
+                    subtitle: notificationSettings.soundEnabled
+                      ? t.admin.businessMenu.notificationsSubActive(
+                          t.admin.notifications.tones[notificationSettings.tone].label,
+                          notificationSettings.vibrateEnabled
+                        )
+                      : t.admin.businessMenu.notificationsSubMuted,
                   },
                   {
                     id: 'ajustes' as const,
@@ -1832,6 +1906,11 @@ export function AdminPanelScreen() {
           </section>
         )}
 
+        {/* SECTION: NOTIFICATIONS & SOUND SETTINGS */}
+        {primaryTab === 'negocio' && businessSection === 'notificaciones' && (
+          <AdminNotificationsTab onSaved={showSavedToast} />
+        )}
+
         {/* SECTION: TEAM, NICHE APPEARANCE & PIN SETTINGS */}
         {primaryTab === 'negocio' && businessSection === 'ajustes' && (
           <AdminSettingsTab onSaved={showSavedToast} />
@@ -1844,6 +1923,16 @@ export function AdminPanelScreen() {
         initialMode={quickSheetMode}
         onClose={() => setQuickSheetOpen(false)}
         onSuccess={showSavedToast}
+      />
+
+      {/* Notifications Center Drawer */}
+      <AdminNotificationsSheet
+        open={notifsSheetOpen}
+        onClose={() => setNotifsSheetOpen(false)}
+        onOpenSettings={() => {
+          setPrimaryTab('negocio');
+          setBusinessSection('notificaciones');
+        }}
       />
     </main>
   );
