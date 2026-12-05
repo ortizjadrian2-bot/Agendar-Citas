@@ -26,11 +26,27 @@ export interface ProfessionalItem {
   pin: string;
   /** Percentage (0-100) of each completed service earned by this professional */
   commissionPercent: number;
+  /** Automatic ISO date (YYYY-MM-DD) when the business owner added this professional */
+  addedAt: string;
 }
 
 export type PanelSession =
   | { role: 'owner' }
   | { role: 'professional'; professionalId: string };
+
+export type EarningsPeriod = 'today' | 'week' | 'biweekly' | 'month';
+
+export interface ProfessionalPayout {
+  id: string;
+  professionalId: string;
+  professionalName: string;
+  period: EarningsPeriod;
+  startDateISO: string;
+  endDateISO: string;
+  amountPaid: number;
+  completedCount: number;
+  paidAt: string;
+}
 
 export interface ScheduleBreak {
   id: string;

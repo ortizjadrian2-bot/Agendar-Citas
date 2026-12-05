@@ -5,9 +5,11 @@ import {
   BookingConflictReason,
   BusinessConfig,
   DaySchedule,
+  EarningsPeriod,
   PaymentConfig,
   PaymentHold,
   ProfessionalItem,
+  ProfessionalPayout,
 } from '../types';
 
 export function getLocalDateISO(offsetDays = 0, timeZone?: string): string {
@@ -661,6 +663,340 @@ export interface ProfessionalEarningsSummary {
   allCompletedCount: number;
   allGross: number;
   allCommission: number;
+}
+
+export interface PeriodDateRange {
+  period: EarningsPeriod;
+  startDateISO: string;
+  endDateISO: string;
+  /** Number of enabled business working days inside this period */
+  workingDaysCount: number;
+}
+
+function toISODate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function countEnabledDaysInRange(
+  startDateISO: string,
+  endDateISO: string,
+  hours?: DaySchedule[]
+): number {
+  const start = parseLocalDateISO(startDateISO);
+  const end = parseLocalDateISO(endDateISO);
+  const enabledJsDays =
+    hours && hours.length > 0
+      ? new Set(hours.filter((h) => h.enabled).map((h) => h.jsDay))
+      : null;
+
+  let count = 0;
+  const cursor = new Date(start.getTime());
+  while (cursor <= end) {
+    if (!enabledJsDays || enabledJsDays.has(cursor.getDay())) {
+      count += 1;
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return count;
+}
+
+/**
+ * Computes the inclusive [startDateISO, endDateISO] date range for:
+ * - today: single day
+ * - week: business's actual working week (first enabled day -> last enabled day in current Mon–Sun cycle)
+ * - biweekly: current 15-day quincena (days 1–15 or 16–end of month)
+ * - month: current calendar month (day 1 -> end of month)
+ */
+export function getEarningsPeriodRange(
+  period: EarningsPeriod,
+  todayISO = getLocalDateISO(0),
+  hours?: DaySchedule[]
+): PeriodDateRange {
+  const base = parseLocalDateISO(todayISO);
+  const year = base.getFullYear();
+  const month = base.getMonth();
+  const day = base.getDate();
+
+  if (period === 'today') {
+    return {
+      period,
+      startDateISO: todayISO,
+      endDateISO: todayISO,
+      workingDaysCount: countEnabledDaysInRange(todayISO, todayISO, hours),
+    };
+  }
+
+  if (period === 'week') {
+    const jsDay = base.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+    const diffToMonday = jsDay === 0 ? -6 : 1 - jsDay;
+    const monday = new Date(year, month, day + diffToMonday, 12, 0, 0, 0);
+
+    // Map each enabled day in business.hours to its offset from Monday (0 = Mon ... 6 = Sun)
+    const enabledOffsets = (hours ?? [])
+      .filter((h) => h.enabled)
+      .map((h) => (h.jsDay === 0 ? 6 : h.jsDay - 1))
+      .sort((a, b) => a - b);
+
+    const firstOffset = enabledOffsets.length > 0 ? enabledOffsets[0] : 0;
+    const lastOffset =
+      enabledOffsets.length > 0 ? enabledOffsets[enabledOffsets.length - 1] : 6;
+
+    const weekStart = new Date(
+      monday.getFullYear(),
+      monday.getMonth(),
+      monday.getDate() + firstOffset,
+      12,
+      0,
+      0,
+      0
+    );
+    const weekEnd = new Date(
+      monday.getFullYear(),
+      monday.getMonth(),
+      monday.getDate() + lastOffset,
+      12,
+      0,
+      0,
+      0
+    );
+    const startDateISO = toISODate(weekStart);
+    const endDateISO = toISODate(weekEnd);
+
+    return {
+      period,
+      startDateISO,
+      endDateISO,
+      workingDaysCount:
+        enabledOffsets.length > 0
+          ? enabledOffsets.length
+          : countEnabledDaysInRange(startDateISO, endDateISO, hours),
+    };
+  }
+
+  const lastDayOfMonth = new Date(year, month + 1, 0, 12, 0, 0, 0).getDate();
+
+  if (period === 'biweekly') {
+    const startDateISO =
+      day <= 15
+        ? toISODate(new Date(year, month, 1, 12, 0, 0, 0))
+        : toISODate(new Date(year, month, 16, 12, 0, 0, 0));
+    const endDateISO =
+      day <= 15
+        ? toISODate(new Date(year, month, 15, 12, 0, 0, 0))
+        : toISODate(new Date(year, month, lastDayOfMonth, 12, 0, 0, 0));
+    return {
+      period,
+      startDateISO,
+      endDateISO,
+      workingDaysCount: countEnabledDaysInRange(startDateISO, endDateISO, hours),
+    };
+  }
+
+  const startDateISO = toISODate(new Date(year, month, 1, 12, 0, 0, 0));
+  const endDateISO = toISODate(new Date(year, month, lastDayOfMonth, 12, 0, 0, 0));
+  return {
+    period: 'month',
+    startDateISO,
+    endDateISO,
+    workingDaysCount: countEnabledDaysInRange(startDateISO, endDateISO, hours),
+  };
+}
+
+export function calculateTenureDays(
+  addedAtISO: string | undefined,
+  todayISO = getLocalDateISO(0)
+): number {
+  if (!addedAtISO) return 1;
+  const start = parseLocalDateISO(addedAtISO);
+  const today = parseLocalDateISO(todayISO);
+  const diffMs = today.getTime() - start.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  return Math.max(1, diffDays + 1);
+}
+
+export function formatJoinDate(dateISO: string | undefined, lang: AppLanguage = 'es'): string {
+  if (!dateISO) return '';
+  const loc = DATE_STRINGS[lang];
+  const d = parseLocalDateISO(dateISO);
+  return `${d.getDate()} ${loc.shortMonths[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function formatPeriodRangeLabel(
+  startDateISO: string,
+  endDateISO: string,
+  lang: AppLanguage = 'es'
+): string {
+  const loc = DATE_STRINGS[lang];
+  const s = parseLocalDateISO(startDateISO);
+  if (startDateISO === endDateISO) {
+    return `${s.getDate()} ${loc.shortMonths[s.getMonth()]}`;
+  }
+  const e = parseLocalDateISO(endDateISO);
+  if (s.getMonth() === e.getMonth()) {
+    return `${s.getDate()} – ${e.getDate()} ${loc.shortMonths[e.getMonth()]}`;
+  }
+  return `${s.getDate()} ${loc.shortMonths[s.getMonth()]} – ${e.getDate()} ${loc.shortMonths[e.getMonth()]}`;
+}
+
+export interface ProfessionalPeriodEarnings {
+  period: EarningsPeriod;
+  startDateISO: string;
+  endDateISO: string;
+  workingDaysCount: number;
+  commissionPercent: number;
+  completedCount: number;
+  gross: number;
+  commission: number;
+  upcomingCount: number;
+  upcomingGross: number;
+  upcomingCommission: number;
+  alreadyPaid: number;
+  pendingToPay: number;
+  matchingPayoutIds: string[];
+}
+
+export function calculateProfessionalPeriodEarnings(
+  professional: ProfessionalItem,
+  appointments: Appointment[],
+  payouts: ProfessionalPayout[],
+  businessSlug: string,
+  period: EarningsPeriod,
+  todayISO = getLocalDateISO(0),
+  hours?: DaySchedule[]
+): ProfessionalPeriodEarnings {
+  const range = getEarningsPeriodRange(period, todayISO, hours);
+  const pct = Math.min(100, Math.max(0, Number(professional.commissionPercent) || 0));
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+
+  let completedCount = 0;
+  let gross = 0;
+  let upcomingCount = 0;
+  let upcomingGross = 0;
+
+  for (const apt of appointments) {
+    if (apt.businessSlug !== businessSlug || apt.professionalName !== professional.name) continue;
+    if (apt.dateISO < range.startDateISO || apt.dateISO > range.endDateISO) continue;
+
+    if (apt.status === 'completada') {
+      completedCount += 1;
+      gross += apt.price;
+    } else if (apt.status === 'confirmada' || apt.status === 'reagendada') {
+      upcomingCount += 1;
+      upcomingGross += apt.price;
+    }
+  }
+
+  const commission = round2(gross * (pct / 100));
+  const upcomingCommission = round2(upcomingGross * (pct / 100));
+
+  const matchingPayouts = payouts.filter(
+    (p) =>
+      p.professionalId === professional.id &&
+      p.period === period &&
+      p.startDateISO === range.startDateISO &&
+      p.endDateISO === range.endDateISO
+  );
+  const alreadyPaid = round2(matchingPayouts.reduce((sum, p) => sum + p.amountPaid, 0));
+  const pendingToPay = Math.max(0, round2(commission - alreadyPaid));
+
+  return {
+    period,
+    startDateISO: range.startDateISO,
+    endDateISO: range.endDateISO,
+    workingDaysCount: range.workingDaysCount,
+    commissionPercent: pct,
+    completedCount,
+    gross: round2(gross),
+    commission,
+    upcomingCount,
+    upcomingGross: round2(upcomingGross),
+    upcomingCommission,
+    alreadyPaid,
+    pendingToPay,
+    matchingPayoutIds: matchingPayouts.map((p) => p.id),
+  };
+}
+
+export interface BusinessPeriodBalance {
+  period: EarningsPeriod;
+  startDateISO: string;
+  endDateISO: string;
+  workingDaysCount: number;
+  totalGross: number;
+  completedCount: number;
+  totalTeamCommission: number;
+  totalTeamPaid: number;
+  totalTeamPendingToPay: number;
+  ownerNetEarnings: number;
+  perProfessional: Record<string, ProfessionalPeriodEarnings>;
+}
+
+export function calculateBusinessPeriodBalance(
+  business: BusinessConfig,
+  appointments: Appointment[],
+  payouts: ProfessionalPayout[],
+  period: EarningsPeriod,
+  todayISO = getLocalDateISO(0, business.timezone)
+): BusinessPeriodBalance {
+  const range = getEarningsPeriodRange(period, todayISO, business.hours);
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+
+  let totalGross = 0;
+  let completedCount = 0;
+
+  for (const apt of appointments) {
+    if (apt.businessSlug !== business.slug) continue;
+    if (apt.status !== 'completada') continue;
+    if (apt.dateISO < range.startDateISO || apt.dateISO > range.endDateISO) continue;
+    totalGross += apt.price;
+    completedCount += 1;
+  }
+
+  const perProfessional: Record<string, ProfessionalPeriodEarnings> = {};
+  let totalTeamCommission = 0;
+  let totalTeamPaid = 0;
+  let totalTeamPendingToPay = 0;
+
+  if (business.hasProfessionals) {
+    for (const pro of business.professionals) {
+      const summary = calculateProfessionalPeriodEarnings(
+        pro,
+        appointments,
+        payouts,
+        business.slug,
+        period,
+        todayISO,
+        business.hours
+      );
+      perProfessional[pro.id] = summary;
+      totalTeamCommission += summary.commission;
+      totalTeamPaid += summary.alreadyPaid;
+      totalTeamPendingToPay += summary.pendingToPay;
+    }
+  }
+
+  totalGross = round2(totalGross);
+  totalTeamCommission = round2(totalTeamCommission);
+  totalTeamPaid = round2(totalTeamPaid);
+  totalTeamPendingToPay = round2(totalTeamPendingToPay);
+  const ownerNetEarnings = Math.max(0, round2(totalGross - totalTeamCommission));
+
+  return {
+    period,
+    startDateISO: range.startDateISO,
+    endDateISO: range.endDateISO,
+    workingDaysCount: range.workingDaysCount,
+    totalGross,
+    completedCount,
+    totalTeamCommission,
+    totalTeamPaid,
+    totalTeamPendingToPay,
+    ownerNetEarnings,
+    perProfessional,
+  };
 }
 
 export function calculateProfessionalEarnings(

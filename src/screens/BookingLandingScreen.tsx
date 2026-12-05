@@ -6,10 +6,8 @@ import {
   Calendar,
   Check,
   Clock,
-  Coffee,
   Copy,
   CreditCard,
-  Globe,
   Landmark,
   Loader2,
   Lock,
@@ -23,7 +21,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { getTimezoneOptionLabel } from '../config/timezones';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatedMoneyFigure } from '../components/AnimatedEarningsCounter';
+import {
+  NICHE_MOTION_PROFILES,
+  NicheCardSheen,
+  NicheConfirmationBurst,
+  NicheHeroAtmosphere,
+} from '../components/NicheAtmosphereEffects';
 import { useApp } from '../context/AppContext';
 import {
   COUNTRY_CODES,
@@ -37,7 +42,6 @@ import {
   buildUpcomingDays,
   calculatePaymentDue,
   copyToClipboard,
-  formatCompact12h,
   formatCurrency,
   formatDuration,
   formatHoldCountdown,
@@ -88,6 +92,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     getAppointmentByToken,
     navigate,
   } = useApp();
+
+  const prefersReducedMotion = useReducedMotion();
+  const nicheMotion = NICHE_MOTION_PROFILES[business.niche];
 
   // Active checkout hold (blocks slot for 10 min while client completes payment)
   const [activeHold, setActiveHold] = useState<PaymentHold | null>(null);
@@ -519,10 +526,24 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
         className="niche-canvas min-h-dvh px-4 pt-7 pb-28 sm:px-6 lg:pt-14"
       >
         <div className="mx-auto max-w-xl">
-          <div className="glass-surface rounded-3xl p-6 sm:p-8">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 16, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={nicheMotion.spring}
+            className="glass-surface relative overflow-hidden rounded-3xl p-6 sm:p-8"
+          >
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/50 to-transparent" />
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--niche-accent-soft-strong)] border border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)]">
-                <Check className="h-6 w-6" aria-hidden="true" />
+              <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--niche-accent-soft-strong)] border border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)]">
+                <NicheConfirmationBurst niche={business.niche} />
+                <motion.span
+                  initial={prefersReducedMotion ? false : { scale: 0.4, rotate: -18 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={nicheMotion.spring}
+                  className="relative z-10 flex items-center justify-center"
+                >
+                  <Check className="h-6 w-6" aria-hidden="true" />
+                </motion.span>
               </div>
               <div>
                 <p className="text-xs font-medium text-[var(--niche-accent)]">
@@ -609,14 +630,16 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               </div>
 
               <div className="mt-3.5 space-y-2.5">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
+                  transition={nicheMotion.spring}
                   onClick={() => navigate({ screen: 'magic', token: confirmedApt.token })}
-                  className="w-full min-h-[52px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                  className="niche-cta-btn w-full min-h-[52px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-colors"
                 >
                   <span>{t.booking.confirmed.openMagicBtn}</span>
                   <ArrowRight className="h-5 w-5" />
-                </button>
+                </motion.button>
 
                 <a
                   href={selfWhatsappUrl}
@@ -663,7 +686,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 {t.booking.confirmed.backToBooking}
               </button>
             </div>
-          </div>
+          </motion.div>
         </div>
       </main>
     );
@@ -707,27 +730,58 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
 
       {/* Atmospheric Niche Hero Banner */}
       <section className="relative overflow-hidden border-b border-white/[0.07]">
-        <div className="relative h-56 sm:h-64 lg:h-72 w-full bg-[var(--niche-bg)]">
+        <div className="relative h-56 sm:h-64 lg:h-72 w-full bg-[var(--niche-bg)] overflow-hidden">
           {!coverImgFailed ? (
             <img
               src={business.coverImage}
               alt={business.name}
               referrerPolicy="no-referrer"
               onError={() => setCoverImgFailed(true)}
-              className="h-full w-full object-cover object-center opacity-78"
+              className={`h-full w-full object-cover object-center opacity-78 ${
+                prefersReducedMotion ? '' : 'niche-hero-kenburns'
+              }`}
             />
           ) : (
             <div className="h-full w-full bg-white/[0.04]" />
           )}
           <div className="absolute inset-0 niche-hero-fade" />
+          <NicheHeroAtmosphere niche={business.niche} />
 
           <div className="absolute inset-x-0 bottom-0 px-4 pb-5 sm:px-6 lg:pb-7">
             <div className="mx-auto max-w-6xl">
-              <p className="text-xs font-medium text-[var(--niche-accent)]">{business.category}</p>
-              <h1 className="mt-1 niche-display text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+              <motion.p
+                key={`cat-${business.niche}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: nicheMotion.heroRevealDuration, ease: nicheMotion.ease }}
+                className="text-xs font-medium tracking-wide text-[var(--niche-accent)]"
+              >
+                {business.category}
+              </motion.p>
+              <motion.h1
+                key={`title-${business.niche}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: nicheMotion.heroRevealDuration,
+                  delay: prefersReducedMotion ? 0 : 0.06,
+                  ease: nicheMotion.ease,
+                }}
+                className="mt-1 niche-display text-3xl sm:text-4xl font-semibold tracking-tight text-white"
+              >
                 {business.name}
-              </h1>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-zinc-300">
+              </motion.h1>
+              <motion.div
+                key={`meta-${business.niche}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: nicheMotion.heroRevealDuration,
+                  delay: prefersReducedMotion ? 0 : 0.12,
+                  ease: nicheMotion.ease,
+                }}
+                className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-zinc-300"
+              >
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
                   <span>{business.address}</span>
@@ -746,7 +800,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                     </span>
                   </>
                 )}
-              </div>
+              </motion.div>
             </div>
           </div>
         </div>
@@ -768,18 +822,22 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               {business.services.map((srv) => {
                 const isSelected = selectedServices.some((s) => s.id === srv.id);
                 return (
-                  <button
+                  <motion.button
                     key={srv.id}
                     type="button"
                     aria-pressed={isSelected}
+                    whileHover={prefersReducedMotion ? undefined : { y: nicheMotion.cardHoverY }}
+                    whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
+                    transition={nicheMotion.spring}
                     onClick={() => toggleService(srv.id)}
-                    className={`w-full text-left rounded-2xl p-4 sm:p-5 transition-all duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] border ${
+                    className={`relative overflow-hidden w-full text-left rounded-2xl p-4 sm:p-5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] border ${
                       isSelected
-                        ? 'bg-[var(--niche-accent-soft)] border-[var(--niche-accent-border)]'
-                        : 'glass-surface hover:bg-white/[0.07] border-white/[0.09]'
+                        ? 'bg-[var(--niche-accent-soft)] border-[var(--niche-accent-border)] shadow-[0_12px_28px_-14px_var(--niche-accent-shadow)]'
+                        : 'glass-surface hover:bg-white/[0.07] hover:border-white/[0.16] border-white/[0.09]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <NicheCardSheen active={isSelected} />
+                    <div className="relative z-10 flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3 min-w-0">
                         <span
                           className={`mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
@@ -788,7 +846,20 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                               : 'border-white/25 bg-black/30'
                           }`}
                         >
-                          {isSelected && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
+                          <AnimatePresence mode="wait" initial={false}>
+                            {isSelected && (
+                              <motion.span
+                                key="checked"
+                                initial={prefersReducedMotion ? false : { scale: 0.4, rotate: -20 }}
+                                animate={{ scale: 1, rotate: 0 }}
+                                exit={prefersReducedMotion ? undefined : { scale: 0.4, opacity: 0 }}
+                                transition={nicheMotion.spring}
+                                className="flex items-center justify-center"
+                              >
+                                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
                         </span>
                         <div className="min-w-0">
                           <div className="text-base font-semibold text-white">{srv.name}</div>
@@ -809,13 +880,20 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         </div>
                       </div>
                     </div>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
 
             {/* Live Summed Duration & Price Bar */}
-            <div className="rounded-2xl bg-white/[0.045] border border-[var(--niche-accent-border-subtle)] px-4 py-3.5 flex items-center justify-between gap-3">
+            <motion.div
+              key={`${selectedServices.length}-${totalPrice}`}
+              initial={prefersReducedMotion ? false : { scale: 0.988 }}
+              animate={{ scale: 1 }}
+              transition={nicheMotion.spring}
+              className="relative overflow-hidden rounded-2xl bg-white/[0.045] border border-[var(--niche-accent-border-subtle)] px-4 py-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/40 to-transparent" />
               <div className="min-w-0">
                 <div className="text-xs font-medium text-white">
                   {t.booking.selectedServicesSummary(
@@ -828,9 +906,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 </div>
               </div>
               <div className="font-mono text-base font-semibold text-[var(--niche-accent)] tabular-nums shrink-0">
-                {formatCurrency(totalPrice, language)}
+                <AnimatedMoneyFigure value={totalPrice} language={language} />
               </div>
-            </div>
+            </motion.div>
           </section>
 
           {/* Column 2: Professional + Live Available Days + Specific Free Time Ranges */}
@@ -847,23 +925,32 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 </div>
 
                 <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
+                    transition={nicheMotion.spring}
                     onClick={() => {
                       setSelectedProfessional('');
                       setSelectedSlot(null);
                     }}
-                    className={`min-h-[54px] px-4 rounded-2xl flex items-center gap-2.5 transition-all shrink-0 border ${
+                    className={`relative min-h-[54px] px-4 rounded-2xl flex items-center gap-2.5 transition-colors shrink-0 border ${
                       selectedProfessional === ''
-                        ? 'bg-[var(--niche-accent-soft-strong)] border-[var(--niche-accent-border)] text-white'
+                        ? 'border-[var(--niche-accent-border)] text-white'
                         : 'glass-surface text-zinc-300 hover:bg-white/[0.08]'
                     }`}
                   >
+                    {selectedProfessional === '' && (
+                      <motion.span
+                        layoutId="booking-pro-active-bg"
+                        transition={nicheMotion.spring}
+                        className="absolute inset-0 rounded-2xl bg-[var(--niche-accent-soft-strong)] shadow-[0_8px_22px_-12px_var(--niche-accent-shadow)]"
+                      />
+                    )}
                     <Users
-                      className="h-4 w-4 text-[var(--niche-accent)] shrink-0"
+                      className="relative z-10 h-4 w-4 text-[var(--niche-accent)] shrink-0"
                       aria-hidden="true"
                     />
-                    <div className="text-left">
+                    <div className="relative z-10 text-left">
                       <div className="text-xs sm:text-sm font-medium whitespace-nowrap">
                         {t.common.anyProfessional}
                       </div>
@@ -871,7 +958,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         {t.booking.anyProfessionalSub}
                       </div>
                     </div>
-                  </button>
+                  </motion.button>
 
                   {business.professionals.map((pro) => {
                     const active = selectedProfessional === pro.name;
@@ -882,21 +969,30 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                       .join('')
                       .toUpperCase();
                     return (
-                      <button
+                      <motion.button
                         key={pro.id}
                         type="button"
+                        whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
+                        transition={nicheMotion.spring}
                         onClick={() => {
                           setSelectedProfessional(pro.name);
                           setSelectedSlot(null);
                         }}
-                        className={`min-h-[54px] px-4 rounded-2xl flex items-center gap-2.5 transition-all shrink-0 border ${
+                        className={`relative min-h-[54px] px-4 rounded-2xl flex items-center gap-2.5 transition-colors shrink-0 border ${
                           active
-                            ? 'bg-[var(--niche-accent-soft-strong)] border-[var(--niche-accent-border)] text-white'
+                            ? 'border-[var(--niche-accent-border)] text-white'
                             : 'glass-surface text-zinc-300 hover:bg-white/[0.08]'
                         }`}
                       >
+                        {active && (
+                          <motion.span
+                            layoutId="booking-pro-active-bg"
+                            transition={nicheMotion.spring}
+                            className="absolute inset-0 rounded-2xl bg-[var(--niche-accent-soft-strong)] shadow-[0_8px_22px_-12px_var(--niche-accent-shadow)]"
+                          />
+                        )}
                         <span
-                          className={`h-7 w-7 rounded-xl flex items-center justify-center niche-display text-xs font-semibold shrink-0 ${
+                          className={`relative z-10 h-7 w-7 rounded-xl flex items-center justify-center niche-display text-xs font-semibold shrink-0 transition-colors ${
                             active
                               ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)]'
                               : 'bg-white/[0.08] text-zinc-200'
@@ -904,10 +1000,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         >
                           {initials}
                         </span>
-                        <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
+                        <span className="relative z-10 text-xs sm:text-sm font-medium whitespace-nowrap">
                           {pro.name}
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -934,24 +1030,42 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   const hasRoom = day.enabled && day.availableCount > 0;
                   const isSelected = day.dateISO === selectedDateISO && hasRoom;
                   return (
-                    <button
+                    <motion.button
                       key={day.dateISO}
                       type="button"
                       disabled={!hasRoom}
+                      whileHover={
+                        hasRoom && !isSelected && !prefersReducedMotion
+                          ? { y: -2 }
+                          : undefined
+                      }
+                      whileTap={
+                        hasRoom && !prefersReducedMotion
+                          ? { scale: nicheMotion.tapScale }
+                          : undefined
+                      }
+                      transition={nicheMotion.spring}
                       onClick={() => {
                         setSelectedDateISO(day.dateISO);
                         setSelectedSlot(null);
                       }}
-                      className={`min-w-[70px] min-h-[84px] rounded-2xl px-2.5 py-2.5 flex flex-col items-center justify-between transition-all duration-150 shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
+                      className={`relative min-w-[70px] min-h-[84px] rounded-2xl px-2.5 py-2.5 flex flex-col items-center justify-between transition-colors duration-150 shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
                         !hasRoom
                           ? 'bg-white/[0.015] border-white/[0.04] text-zinc-600 cursor-not-allowed'
                           : isSelected
-                            ? 'bg-[var(--niche-accent)] border-[var(--niche-accent)] text-[var(--niche-accent-fg)] shadow-[0_8px_24px_var(--niche-accent-shadow)]'
-                            : 'glass-surface text-zinc-200 hover:bg-white/[0.08] active:scale-[0.97]'
+                            ? 'border-[var(--niche-accent)] text-[var(--niche-accent-fg)]'
+                            : 'glass-surface text-zinc-200 hover:bg-white/[0.08] hover:border-white/[0.18]'
                       }`}
                     >
+                      {isSelected && (
+                        <motion.span
+                          layoutId="booking-day-active-bg"
+                          transition={nicheMotion.spring}
+                          className="absolute inset-0 rounded-2xl bg-[var(--niche-accent)] shadow-[0_10px_26px_-6px_var(--niche-accent-shadow)]"
+                        />
+                      )}
                       <span
-                        className={`text-[11px] font-medium ${
+                        className={`relative z-10 text-[11px] font-medium ${
                           isSelected
                             ? 'opacity-80'
                             : hasRoom
@@ -961,11 +1075,11 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                       >
                         {day.relativeTag ?? day.weekdayShort}
                       </span>
-                      <span className="niche-display text-xl font-bold tabular-nums leading-none">
+                      <span className="relative z-10 niche-display text-xl font-bold tabular-nums leading-none">
                         {day.dayNumber}
                       </span>
                       <span
-                        className={`text-[10px] whitespace-nowrap ${
+                        className={`relative z-10 text-[10px] whitespace-nowrap ${
                           isSelected
                             ? 'opacity-80 font-semibold'
                             : hasRoom
@@ -979,14 +1093,15 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                             ? t.common.full
                             : day.monthShort}
                       </span>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
             </div>
 
             {/* Specific Free Time Ranges (e.g. 9am - 10:30am) */}
-            <div className="glass-surface rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 space-y-4">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/35 to-transparent" />
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="niche-display text-lg sm:text-xl font-semibold text-white">
                   {t.booking.stepTime(timeStepNum)}
@@ -997,39 +1112,6 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 </span>
               </div>
 
-              {business.timezone && (
-                <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                  <Globe
-                    className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {t.booking.timezoneNotice(
-                      getTimezoneOptionLabel(business.timezone, language).shortLabel
-                    )}
-                  </span>
-                </div>
-              )}
-
-              {business.hasBreak && business.breaks.length > 0 && (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
-                  <Coffee
-                    className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{t.booking.blockedBreaksNote}</span>
-                  {business.breaks.map((brk, idx) => (
-                    <span key={brk.id} className="text-zinc-300 tabular-nums">
-                      {idx > 0 ? '· ' : ''}
-                      {brk.label}{' '}
-                      <span className="font-mono text-zinc-400">
-                        {formatCompact12h(brk.start)} - {formatCompact12h(brk.end)}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              )}
-
               {!anyDayHasSlots ? (
                 <div className="rounded-2xl border border-dashed border-white/12 p-6 text-center text-sm text-zinc-400">
                   {t.booking.noDaysAvailable}
@@ -1039,22 +1121,40 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   {t.booking.noSlots}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {freeSlots.map((slot) => {
+                <div
+                  key={`${selectedDateISO}-${selectedProfessional}-${totalDurationMin}`}
+                  className="grid grid-cols-2 sm:grid-cols-3 gap-2.5"
+                >
+                  {freeSlots.map((slot, idx) => {
                     const isPicked = selectedSlot?.time === slot.time && sheetOpen;
                     return (
-                      <button
+                      <motion.button
                         key={slot.time}
                         type="button"
+                        initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.22,
+                          delay: prefersReducedMotion
+                            ? 0
+                            : Math.min(idx * nicheMotion.slotStagger, 0.14),
+                          ease: nicheMotion.ease,
+                        }}
+                        whileHover={
+                          prefersReducedMotion ? undefined : { y: nicheMotion.cardHoverY }
+                        }
+                        whileTap={
+                          prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }
+                        }
                         onClick={() => handleSelectSlot(slot)}
-                        className={`min-h-[50px] rounded-xl px-3 font-mono text-xs sm:text-sm font-medium tabular-nums whitespace-nowrap transition-all duration-150 border flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
+                        className={`niche-slot-btn min-h-[50px] rounded-xl px-3 font-mono text-xs sm:text-sm font-medium tabular-nums whitespace-nowrap border flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
                           isPicked
-                            ? 'bg-[var(--niche-accent)] border-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
-                            : 'bg-white/[0.05] hover:bg-[var(--niche-accent-soft-strong)] hover:border-[var(--niche-accent-border)] border-white/10 text-white active:scale-[0.97]'
+                            ? 'bg-[var(--niche-accent)] border-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold shadow-[0_8px_22px_-8px_var(--niche-accent-shadow)]'
+                            : 'bg-white/[0.05] hover:bg-[var(--niche-accent-soft-strong)] hover:border-[var(--niche-accent-border)] border-white/10 text-white'
                         }`}
                       >
                         {slot.rangeLabel}
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -1075,7 +1175,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 </span>
                 <span className="tabular-nums font-medium text-[var(--niche-accent)]">
                   {formatDuration(totalDurationMin, language)} ·{' '}
-                  {formatCurrency(totalPrice, language)}
+                  <AnimatedMoneyFigure value={totalPrice} language={language} />
                 </span>
               </div>
             </div>
@@ -1084,18 +1184,32 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       </div>
 
       {/* Bottom Sheet: Step A (Name & WhatsApp) -> Step B (Pay First to Lock Calendar) */}
-      {sheetOpen && selectedSlot && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="booking-sheet-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !isProcessingPayment) closeSheetSafely();
-          }}
-        >
-          <div className="w-full sm:max-w-md glass-surface-strong rounded-t-3xl sm:rounded-3xl p-6 pb-8 sm:pb-6 shadow-2xl border-t sm:border border-white/15 max-h-[92dvh] overflow-y-auto">
-            <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5 sm:hidden" />
+      <AnimatePresence>
+        {sheetOpen && selectedSlot && (
+          <motion.div
+            key="booking-sheet-backdrop"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-sheet-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isProcessingPayment) closeSheetSafely();
+            }}
+          >
+            <motion.div
+              key="booking-sheet-card"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 40, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: 28, scale: 0.98 }}
+              transition={nicheMotion.spring}
+              className="relative w-full sm:max-w-md glass-surface-strong rounded-t-3xl sm:rounded-3xl p-6 pb-8 sm:pb-6 shadow-2xl border-t sm:border border-white/15 max-h-[92dvh] overflow-y-auto"
+            >
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/55 to-transparent" />
+              <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5 sm:hidden" />
 
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1131,9 +1245,18 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               </button>
             </div>
 
-            {/* SHEET STEP A: CLIENT DETAILS */}
+            {/* SHEET STEP A / STEP B with smooth niche transition */}
+            <AnimatePresence mode="wait" initial={false}>
             {sheetStep === 'details' && (
-              <form onSubmit={handleSubmitDetails} className="mt-5 space-y-4">
+              <motion.form
+                key="sheet-step-details"
+                initial={prefersReducedMotion ? false : { opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, x: -12 }}
+                transition={{ duration: 0.18, ease: nicheMotion.ease }}
+                onSubmit={handleSubmitDetails}
+                className="mt-5 space-y-4"
+              >
                 {formError && (
                   <div className="rounded-xl bg-rose-500/12 border border-rose-400/25 px-3.5 py-2.5 text-xs text-rose-200">
                     {formError}
@@ -1216,9 +1339,11 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   </div>
                 )}
 
-                <button
+                <motion.button
                   type="submit"
-                  className="w-full min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                  whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
+                  transition={nicheMotion.spring}
+                  className="niche-cta-btn w-full min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-colors"
                 >
                   <span>
                     {isRescheduleMode
@@ -1238,13 +1363,20 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   ) : (
                     <Check className="h-5 w-5" />
                   )}
-                </button>
-              </form>
+                </motion.button>
+              </motion.form>
             )}
 
             {/* SHEET STEP B: PAY FIRST -> 10-MINUTE TEMPORARY HOLD LOCK */}
             {sheetStep === 'payment' && (
-              <div className="mt-5 space-y-4">
+              <motion.div
+                key="sheet-step-payment"
+                initial={prefersReducedMotion ? false : { opacity: 0, x: 14 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, x: 14 }}
+                transition={{ duration: 0.18, ease: nicheMotion.ease }}
+                className="mt-5 space-y-4"
+              >
                 {/* Temporary Payment Hold Countdown Banner */}
                 {isHoldExpired ? (
                   <div className="rounded-2xl bg-rose-500/12 border border-rose-400/30 p-4 space-y-3">
@@ -1421,11 +1553,17 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         <span>{t.common.back}</span>
                       </button>
 
-                      <button
+                      <motion.button
                         type="button"
                         disabled={isProcessingPayment || isHoldExpired}
+                        whileTap={
+                          prefersReducedMotion || isProcessingPayment || isHoldExpired
+                            ? undefined
+                            : { scale: nicheMotion.tapScale }
+                        }
+                        transition={nicheMotion.spring}
                         onClick={handlePayAndLock}
-                        className="flex-1 min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-75"
+                        className="niche-cta-btn flex-1 min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors disabled:opacity-75"
                       >
                         {isProcessingPayment ? (
                           <>
@@ -1446,15 +1584,17 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                             </span>
                           </>
                         )}
-                      </button>
+                      </motion.button>
                     </div>
                   </>
                 )}
-              </div>
+              </motion.div>
             )}
-          </div>
-        </div>
-      )}
+            </AnimatePresence>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }

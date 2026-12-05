@@ -63,6 +63,7 @@ import {
   copyToClipboard,
   formatCurrency,
   generateUniqueProfessionalPin,
+  getLocalDateISO,
   slugifyBusinessName,
   timeToMinutes,
 } from '../utils/scheduling';
@@ -254,6 +255,7 @@ export function CreateBusinessScreen() {
         name: clean,
         pin: generateUniqueProfessionalPin(pin || '1234', prev),
         commissionPercent: 40,
+        addedAt: getLocalDateISO(0, timezone),
       },
     ]);
     setNewProName('');
@@ -291,6 +293,7 @@ export function CreateBusinessScreen() {
             name: pending,
             pin: generateUniqueProfessionalPin(pin || '1234', prev),
             commissionPercent: 40,
+            addedAt: getLocalDateISO(0, timezone),
           },
         ]);
         setNewProName('');
@@ -537,6 +540,7 @@ export function CreateBusinessScreen() {
         name: proName,
         pin: generateUniqueProfessionalPin('2468', demoPros),
         commissionPercent: 40,
+        addedAt: getLocalDateISO(0, getDefaultTimezoneForLanguage(language)),
       });
     });
     setProfessionals(demoPros);

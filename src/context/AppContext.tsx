@@ -21,6 +21,7 @@ import {
   PaymentHold,
   PaymentMethodId,
   ProfessionalItem,
+  ProfessionalPayout,
   ScheduleBreak,
   ServiceItem,
 } from '../types';
@@ -82,8 +83,20 @@ const INITIAL_BUSINESS: BusinessConfig = {
   cancelLimitHours: 4,
   hasProfessionals: true,
   professionals: [
-    { id: 'pro-1', name: 'Mateo Ríos', pin: '2222', commissionPercent: 40 },
-    { id: 'pro-2', name: 'Camila Duarte', pin: '3333', commissionPercent: 45 },
+    {
+      id: 'pro-1',
+      name: 'Mateo Ríos',
+      pin: '2222',
+      commissionPercent: 40,
+      addedAt: getLocalDateISO(-44),
+    },
+    {
+      id: 'pro-2',
+      name: 'Camila Duarte',
+      pin: '3333',
+      commissionPercent: 45,
+      addedAt: getLocalDateISO(-17),
+    },
   ],
   hasBreak: true,
   breaks: [{ id: 'brk-default', label: 'Almuerzo', start: '14:00', end: '15:00' }],
@@ -129,6 +142,9 @@ function createInitialAppointments(): Appointment[] {
   const today = getLocalDateISO(0);
   const tomorrow = getLocalDateISO(1);
   const inTwoDays = getLocalDateISO(2);
+  const oneDayAgo = getLocalDateISO(-1);
+  const threeDaysAgo = getLocalDateISO(-3);
+  const nineDaysAgo = getLocalDateISO(-9);
 
   return [
     {
@@ -315,6 +331,144 @@ function createInitialAppointments(): Appointment[] {
       status: 'confirmada',
       createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
     },
+    {
+      id: 'apt-hist-week-1',
+      token: 'cita-hw1a',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-3',
+      serviceIds: ['srv-3'],
+      serviceName: 'Ritual Corte + Barba',
+      serviceNames: ['Ritual Corte + Barba'],
+      durationMin: 90,
+      price: 70,
+      dateISO: oneDayAgo,
+      time: '11:00',
+      endTime: '12:30',
+      clientName: 'Javier Ortega',
+      clientWhatsapp: '+1 305 555 0121',
+      professionalName: 'Mateo Ríos',
+      bookedBy: { role: 'client' },
+      paymentStatus: 'deposit_paid',
+      paidAmount: 21,
+      paymentMethod: 'card',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 28).toISOString(),
+    },
+    {
+      id: 'apt-hist-week-2',
+      token: 'cita-hw2b',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-1',
+      serviceIds: ['srv-1'],
+      serviceName: 'Corte de Autor',
+      serviceNames: ['Corte de Autor'],
+      durationMin: 60,
+      price: 45,
+      dateISO: oneDayAgo,
+      time: '16:00',
+      endTime: '17:00',
+      clientName: 'Rodrigo Castillo',
+      clientWhatsapp: '+1 305 555 0166',
+      professionalName: 'Camila Duarte',
+      bookedBy: { role: 'client' },
+      paymentStatus: 'deposit_paid',
+      paidAmount: 14,
+      paymentMethod: 'card',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 26).toISOString(),
+    },
+    {
+      id: 'apt-hist-biw-1',
+      token: 'cita-hb1c',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-3',
+      serviceIds: ['srv-3'],
+      serviceName: 'Ritual Corte + Barba',
+      serviceNames: ['Ritual Corte + Barba'],
+      durationMin: 90,
+      price: 70,
+      dateISO: threeDaysAgo,
+      time: '10:00',
+      endTime: '11:30',
+      clientName: 'Fernando Salas',
+      clientWhatsapp: '+1 305 555 0171',
+      professionalName: 'Mateo Ríos',
+      bookedBy: { role: 'owner' },
+      paymentStatus: 'deposit_paid',
+      paidAmount: 21,
+      paymentMethod: 'transfer',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 75).toISOString(),
+    },
+    {
+      id: 'apt-hist-biw-2',
+      token: 'cita-hb2d',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-4',
+      serviceIds: ['srv-4'],
+      serviceName: 'Limpieza Facial Express',
+      serviceNames: ['Limpieza Facial Express'],
+      durationMin: 30,
+      price: 40,
+      dateISO: threeDaysAgo,
+      time: '12:30',
+      endTime: '13:00',
+      clientName: 'Gabriel Núñez',
+      clientWhatsapp: '+1 305 555 0188',
+      professionalName: 'Camila Duarte',
+      bookedBy: { role: 'professional', actorName: 'Camila Duarte' },
+      paymentStatus: 'deposit_paid',
+      paidAmount: 12,
+      paymentMethod: 'pix',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 74).toISOString(),
+    },
+    {
+      id: 'apt-hist-mon-1',
+      token: 'cita-hm1e',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-3',
+      serviceIds: ['srv-3'],
+      serviceName: 'Ritual Corte + Barba',
+      serviceNames: ['Ritual Corte + Barba'],
+      durationMin: 90,
+      price: 70,
+      dateISO: nineDaysAgo,
+      time: '15:00',
+      endTime: '16:30',
+      clientName: 'Alejandro Silva',
+      clientWhatsapp: '+1 305 555 0199',
+      professionalName: 'Mateo Ríos',
+      bookedBy: { role: 'client' },
+      paymentStatus: 'deposit_paid',
+      paidAmount: 21,
+      paymentMethod: 'card',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 216).toISOString(),
+    },
+    {
+      id: 'apt-hist-mon-2',
+      token: 'cita-hm2f',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-1',
+      serviceIds: ['srv-1'],
+      serviceName: 'Corte de Autor',
+      serviceNames: ['Corte de Autor'],
+      durationMin: 60,
+      price: 45,
+      dateISO: nineDaysAgo,
+      time: '17:00',
+      endTime: '18:00',
+      clientName: 'Esteban Ríos',
+      clientWhatsapp: '+1 305 555 0140',
+      professionalName: 'Camila Duarte',
+      bookedBy: { role: 'client' },
+      paymentStatus: 'deposit_paid',
+      paidAmount: 14,
+      paymentMethod: 'card',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 214).toISOString(),
+    },
   ];
 }
 
@@ -413,6 +567,7 @@ interface AppContextValue {
   business: BusinessConfig;
   appointments: Appointment[];
   paymentHolds: PaymentHold[];
+  payouts: ProfessionalPayout[];
   adminUnlocked: boolean;
   setAdminUnlocked: (val: boolean) => void;
   panelSession: PanelSession | null;
@@ -435,6 +590,8 @@ interface AppContextValue {
   clearNotifications: () => void;
   sendTestNotification: () => void;
   updateTeam: (hasProfessionals: boolean, professionals: ProfessionalItem[]) => void;
+  recordProfessionalPayout: (input: Omit<ProfessionalPayout, 'id' | 'paidAt'>) => ProfessionalPayout;
+  undoProfessionalPayouts: (payoutIds: string[]) => void;
   updateBusinessProfile: (patch: BusinessProfileUpdate) => void;
   validateSlotAvailability: (
     input: SlotCheckInput
@@ -460,6 +617,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusiness] = useState<BusinessConfig>(INITIAL_BUSINESS);
   const [appointments, setAppointments] = useState<Appointment[]>(() => createInitialAppointments());
   const [paymentHolds, setPaymentHolds] = useState<PaymentHold[]>([]);
+  const [payouts, setPayouts] = useState<ProfessionalPayout[]>([]);
   const [panelSession, setPanelSession] = useState<PanelSession | null>(null);
   const adminUnlocked = panelSession !== null;
   const setAdminUnlocked = (val: boolean) => {
@@ -695,6 +853,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return curr;
     });
+  };
+
+  const recordProfessionalPayout: AppContextValue['recordProfessionalPayout'] = (input) => {
+    const created: ProfessionalPayout = {
+      ...input,
+      id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      paidAt: new Date().toISOString(),
+    };
+    setPayouts((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const undoProfessionalPayouts = (payoutIds: string[]) => {
+    const removeSet = new Set(payoutIds);
+    setPayouts((prev) => prev.filter((p) => !removeSet.has(p.id)));
   };
 
   const updateBusinessProfile = (patch: BusinessProfileUpdate) => {
@@ -972,6 +1145,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     business,
     appointments,
     paymentHolds,
+    payouts,
     adminUnlocked,
     setAdminUnlocked,
     panelSession,
@@ -994,6 +1168,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     clearNotifications,
     sendTestNotification,
     updateTeam,
+    recordProfessionalPayout,
+    undoProfessionalPayouts,
     updateBusinessProfile,
     validateSlotAvailability,
     createPaymentHold,

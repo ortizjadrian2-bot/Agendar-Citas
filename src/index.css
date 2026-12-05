@@ -175,6 +175,257 @@
   );
 }
 
+/* --- Niche-adaptive compositor-only GPU animations (transform & opacity only) --- */
+
+@keyframes nicheKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.065) translate3d(-1%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nicheHorizonGlint {
+  0% {
+    transform: translate3d(-140%, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(920%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes nicheBarberSheen {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  42% {
+    transform: translate3d(380%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(380%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes nicheAuroraDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(-18px, 12px, 0) scale(1.1);
+    opacity: 0.23;
+  }
+}
+
+@keyframes nicheAuroraDriftReverse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.1;
+  }
+  50% {
+    transform: translate3d(20px, -10px, 0) scale(1.12);
+    opacity: 0.18;
+  }
+}
+
+@keyframes nicheSparkleGlint {
+  0%, 100% {
+    transform: translate3d(0, 6px, 0) scale(0.55) rotate(0deg);
+    opacity: 0;
+  }
+  35% {
+    transform: translate3d(0, -2px, 0) scale(1.05) rotate(28deg);
+    opacity: 0.85;
+  }
+  70% {
+    transform: translate3d(0, -10px, 0) scale(0.75) rotate(60deg);
+    opacity: 0.25;
+  }
+}
+
+@keyframes nicheSpaBreathe {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.12;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 0.22;
+  }
+}
+
+@keyframes nicheSpaRipple {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes nicheClinicScan {
+  0% {
+    transform: translate3d(-180%, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  55% {
+    transform: translate3d(1100%, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(1100%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes nicheFitnessStreak {
+  0% {
+    transform: translate3d(-220%, 0, 0) skewX(-32deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.95;
+  }
+  34% {
+    transform: translate3d(1100%, 0, 0) skewX(-32deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(1100%, 0, 0) skewX(-32deg);
+    opacity: 0;
+  }
+}
+
+@keyframes nicheStudioSpotlight {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(42px, 14px, 0) scale(1.12);
+    opacity: 0.24;
+  }
+}
+
+.niche-hero-kenburns {
+  animation: nicheKenBurns 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.niche-horizon-glint {
+  animation: nicheHorizonGlint 5.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.niche-barber-sheen {
+  animation: nicheBarberSheen 7.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.niche-aurora-drift {
+  animation: nicheAuroraDrift 9.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.niche-aurora-drift-reverse {
+  animation: nicheAuroraDriftReverse 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.niche-sparkle-glint {
+  animation: nicheSparkleGlint 5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.niche-spa-breathe {
+  animation: nicheSpaBreathe 8.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.niche-spa-ripple {
+  animation: nicheSpaRipple 7.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.niche-clinic-scan {
+  animation: nicheClinicScan 8s linear infinite;
+  will-change: transform, opacity;
+}
+
+.niche-fitness-streak {
+  animation: nicheFitnessStreak 4.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.niche-studio-spotlight {
+  animation: nicheStudioSpotlight 10.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Specular sweep on primary niche CTA buttons */
+.niche-cta-btn {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 28px -10px var(--niche-accent-shadow);
+}
+
+.niche-cta-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  transform: translate3d(-160%, 0, 0) skewX(-20deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.32),
+    transparent
+  );
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.niche-cta-btn:hover::after {
+  transform: translate3d(340%, 0, 0) skewX(-20deg);
+}
+
+/* Subtle niche glow on interactive slot buttons */
+.niche-slot-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 180ms ease;
+}
+
+.niche-slot-btn:hover {
+  box-shadow: 0 8px 22px -10px var(--niche-accent-shadow);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

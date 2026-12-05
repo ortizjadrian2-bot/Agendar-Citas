@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AppLanguage } from '../types';
-import { formatPreciseCurrency, ProfessionalEarningsSummary } from '../utils/scheduling';
+import { AppLanguage, EarningsPeriod } from '../types';
+import { formatPreciseCurrency, ProfessionalPeriodEarnings } from '../utils/scheduling';
 
 interface AnimatedMoneyFigureProps {
   value: number;
@@ -68,42 +69,45 @@ export function AnimatedMoneyFigure({ value, language, className }: AnimatedMone
   );
 }
 
+const PERIODS: EarningsPeriod[] = ['today', 'week', 'biweekly', 'month'];
+
 interface AnimatedEarningsCounterProps {
-  earnings: ProfessionalEarningsSummary;
+  period: EarningsPeriod;
+  onPeriodChange: (period: EarningsPeriod) => void;
+  periodEarnings: ProfessionalPeriodEarnings;
+  periodRangeLabel: string;
   language: AppLanguage;
   labels: {
-    earningsTodayLabel: string;
-    earningsAllLabel: string;
-    scopeToday: string;
-    scopeAll: string;
+    periodTitle: string;
+    periodTabsShort: Record<EarningsPeriod, string>;
     breakdownLine: (pct: number, gross: string, count: number) => string;
     pendingTodayLine: (amount: string, count: number) => string;
+    paidByBossLine: (amount: string) => string;
   };
 }
 
 export function AnimatedEarningsCounter({
-  earnings,
+  period,
+  onPeriodChange,
+  periodEarnings,
+  periodRangeLabel,
   language,
   labels,
 }: AnimatedEarningsCounterProps) {
-  const [scope, setScope] = useState<'today' | 'all'>('today');
-  const activeAmount = scope === 'today' ? earnings.todayCommission : earnings.allCommission;
-  const activeGross = scope === 'today' ? earnings.todayGross : earnings.allGross;
-  const activeCount =
-    scope === 'today' ? earnings.todayCompletedCount : earnings.allCompletedCount;
+  const activeAmount = periodEarnings.commission;
 
   const prevAmountRef = useRef(activeAmount);
-  const prevScopeRef = useRef(scope);
+  const prevPeriodRef = useRef(period);
   const [pulseKey, setPulseKey] = useState(0);
   const [deltaPop, setDeltaPop] = useState<{ id: number; amount: number } | null>(null);
 
   useEffect(() => {
-    const scopeChanged = prevScopeRef.current !== scope;
+    const periodChanged = prevPeriodRef.current !== period;
     const prev = prevAmountRef.current;
-    prevScopeRef.current = scope;
+    prevPeriodRef.current = period;
     prevAmountRef.current = activeAmount;
 
-    if (scopeChanged) return;
+    if (periodChanged) return;
 
     const diff = Math.round((activeAmount - prev) * 100) / 100;
     if (diff > 0) {
@@ -115,7 +119,7 @@ export function AnimatedEarningsCounter({
       }, 1700);
       return () => window.clearTimeout(timer);
     }
-  }, [activeAmount, scope]);
+  }, [activeAmount, period]);
 
   return (
     <div className="relative overflow-hidden glass-surface rounded-3xl p-4 sm:p-5 border border-[var(--niche-accent-border-subtle)] bg-[var(--niche-accent-soft)]">
@@ -134,35 +138,33 @@ export function AnimatedEarningsCounter({
         )}
       </AnimatePresence>
 
-      {/* Top row: Label + Scope Toggle */}
-      <div className="relative flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-zinc-300">
-          {scope === 'today' ? labels.earningsTodayLabel : labels.earningsAllLabel}
-        </span>
+      {/* Top row: Period Title + Compact 4-Period Toggle (Hoy · Sem · 15d · Mes) */}
+      <div className="relative flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <span className="text-xs font-medium text-zinc-200">{labels.periodTitle}</span>
+          <span className="ml-1.5 font-mono text-[11px] text-zinc-400 tabular-nums">
+            · {periodRangeLabel}
+          </span>
+        </div>
 
         <div className="flex items-center gap-0.5 rounded-lg bg-black/35 p-0.5 border border-white/[0.08]">
-          <button
-            type="button"
-            onClick={() => setScope('today')}
-            className={`min-h-[28px] px-2.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
-              scope === 'today'
-                ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            {labels.scopeToday}
-          </button>
-          <button
-            type="button"
-            onClick={() => setScope('all')}
-            className={`min-h-[28px] px-2.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
-              scope === 'all'
-                ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            {labels.scopeAll}
-          </button>
+          {PERIODS.map((opt) => {
+            const active = period === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => onPeriodChange(opt)}
+                className={`min-h-[28px] px-2 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {labels.periodTabsShort[opt]}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -198,18 +200,27 @@ export function AnimatedEarningsCounter({
       <div className="relative mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-zinc-400 tabular-nums">
         <span>
           {labels.breakdownLine(
-            earnings.commissionPercent,
-            formatPreciseCurrency(activeGross, language),
-            activeCount
+            periodEarnings.commissionPercent,
+            formatPreciseCurrency(periodEarnings.gross, language),
+            periodEarnings.completedCount
           )}
         </span>
-        {scope === 'today' && earnings.todayPendingCount > 0 && (
-          <span className="text-[var(--niche-accent)] font-medium">
-            {labels.pendingTodayLine(
-              formatPreciseCurrency(earnings.todayPendingCommission, language),
-              earnings.todayPendingCount
-            )}
+        {periodEarnings.alreadyPaid > 0 ? (
+          <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {labels.paidByBossLine(formatPreciseCurrency(periodEarnings.alreadyPaid, language))}
+            </span>
           </span>
+        ) : (
+          periodEarnings.upcomingCount > 0 && (
+            <span className="text-[var(--niche-accent)] font-medium">
+              {labels.pendingTodayLine(
+                formatPreciseCurrency(periodEarnings.upcomingCommission, language),
+                periodEarnings.upcomingCount
+              )}
+            </span>
+          )
         )}
       </div>
     </div>

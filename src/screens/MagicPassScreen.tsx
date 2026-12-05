@@ -283,32 +283,46 @@ export function MagicPassScreen({ token }: MagicPassScreenProps) {
               }`}
             >
               {/* Header */}
-              <div className="p-5 sm:p-7 flex items-start justify-between gap-4 border-b border-white/[0.08]">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="h-12 w-12 rounded-2xl overflow-hidden shrink-0 border border-white/12 bg-black/40">
-                    {!thumbFailed ? (
-                      <img
-                        src={business.detailImage}
-                        alt={business.name}
-                        referrerPolicy="no-referrer"
-                        onError={() => setThumbFailed(true)}
-                        className={`h-full w-full object-cover ${isCancelled ? 'grayscale opacity-50' : ''}`}
-                      />
-                    ) : (
-                      <div className="h-full w-full flex items-center justify-center niche-display text-lg font-bold text-[var(--niche-accent)]">
-                        {business.name.slice(0, 1)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-[var(--niche-accent)]">{t.magic.passKicker}</p>
+              <div className="p-5 sm:p-7 space-y-4 border-b border-white/[0.08]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="h-12 w-12 rounded-2xl overflow-hidden shrink-0 border border-white/12 bg-black/40">
+                      {!thumbFailed ? (
+                        <img
+                          src={business.detailImage}
+                          alt={business.name}
+                          referrerPolicy="no-referrer"
+                          onError={() => setThumbFailed(true)}
+                          className={`h-full w-full object-cover ${isCancelled ? 'grayscale opacity-50' : ''}`}
+                        />
+                      ) : (
+                        <div className="h-full w-full flex items-center justify-center niche-display text-lg font-bold text-[var(--niche-accent)]">
+                          {business.name.slice(0, 1)}
+                        </div>
+                      )}
+                    </div>
                     <h1 className="niche-display text-xl sm:text-2xl font-semibold text-white truncate">
                       {business.name}
                     </h1>
                   </div>
+
+                  <StatusLabel status={appointment.status} size="md" />
                 </div>
 
-                <StatusLabel status={appointment.status} size="md" />
+                {/* Prominent Client Name */}
+                <div className="pt-3 border-t border-white/[0.06]">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
+                    <User className="h-3.5 w-3.5 text-[var(--niche-accent)]" aria-hidden="true" />
+                    <span>{t.magic.clientLabel}</span>
+                  </div>
+                  <div
+                    className={`mt-0.5 niche-display text-2xl sm:text-3xl font-bold tracking-tight truncate ${
+                      isCancelled ? 'text-zinc-400 line-through' : 'text-white'
+                    }`}
+                  >
+                    {appointment.clientName}
+                  </div>
+                </div>
               </div>
 
               {/* Cancelled Alert Banner */}
@@ -397,15 +411,8 @@ export function MagicPassScreen({ token }: MagicPassScreenProps) {
                   )}
                 </div>
 
-                {/* Client, Payment & Location Details */}
+                {/* Payment & Location Details */}
                 <div className="pt-5 border-t border-white/[0.08] space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-2 text-zinc-400">
-                      <User className="h-4 w-4" aria-hidden="true" />
-                      <span>{t.magic.clientLabel}</span>
-                    </span>
-                    <span className="font-medium text-white">{appointment.clientName}</span>
-                  </div>
 
                   {appointment.professionalName && (
                     <div className="flex items-center justify-between gap-3">

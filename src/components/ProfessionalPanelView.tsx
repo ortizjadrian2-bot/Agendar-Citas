@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertOctagon,
   CalendarClock,
+  CalendarDays,
   Check,
   CheckCheck,
   ChevronDown,
@@ -15,15 +16,18 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { Appointment, BlockedSlot, PaymentHold, ProfessionalItem } from '../types';
+import { Appointment, BlockedSlot, EarningsPeriod, PaymentHold, ProfessionalItem } from '../types';
 import {
   buildPublicUrl,
-  calculateProfessionalEarnings,
+  calculateProfessionalPeriodEarnings,
+  calculateTenureDays,
   copyToClipboard,
   formatCompact12h,
   formatCurrency,
   formatHoldCountdown,
   formatHumanDate,
+  formatJoinDate,
+  formatPeriodRangeLabel,
   formatPreciseCurrency,
   formatShortDate,
   formatTimeRange,
@@ -53,6 +57,7 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
     business,
     appointments,
     paymentHolds,
+    payouts,
     setPanelSession,
     updateAppointmentStatus,
     markAppointmentNoShow,
@@ -61,6 +66,7 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
   } = useApp();
 
   const [dateScope, setDateScope] = useState<DateScope>('today');
+  const [earningsPeriod, setEarningsPeriod] = useState<EarningsPeriod>('today');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [whatsappOpenId, setWhatsappOpenId] = useState<string | null>(null);
   const [copiedWaId, setCopiedWaId] = useState<string | null>(null);
@@ -74,8 +80,8 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
     setQuickSheetOpen(true);
   };
 
-  const todayISO = getLocalDateISO(0);
-  const tomorrowISO = getLocalDateISO(1);
+  const todayISO = getLocalDateISO(0, business.timezone);
+  const tomorrowISO = getLocalDateISO(1, business.timezone);
 
   useEffect(() => {
     if (paymentHolds.length === 0) return;
@@ -89,10 +95,47 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
     window.setTimeout(() => setSavedBanner(null), 2600);
   };
 
-  // Single source of truth synced with Boss Panel
-  const earnings = useMemo(
-    () => calculateProfessionalEarnings(professional, appointments, business.slug, todayISO),
-    [professional, appointments, business.slug, todayISO]
+  // Single source of truth synced with Boss Panel (Hoy · Semana · 15 días · Mes)
+  const periodEarnings = useMemo(
+    () =>
+      calculateProfessionalPeriodEarnings(
+        professional,
+        appointments,
+        payouts,
+        business.slug,
+        earningsPeriod,
+        todayISO,
+        business.hours
+      ),
+    [professional, appointments, payouts, business.slug, earningsPeriod, todayISO, business.hours]
+  );
+
+  const periodRangeLabel = useMemo(() => {
+    const baseRange = formatPeriodRangeLabel(
+      periodEarnings.startDateISO,
+      periodEarnings.endDateISO,
+      language
+    );
+    if (earningsPeriod === 'week') {
+      return `${baseRange} · ${t.admin.proPanel.workingDaysLabel(periodEarnings.workingDaysCount)}`;
+    }
+    return baseRange;
+  }, [
+    periodEarnings.startDateISO,
+    periodEarnings.endDateISO,
+    periodEarnings.workingDaysCount,
+    earningsPeriod,
+    language,
+    t.admin.proPanel,
+  ]);
+
+  const tenureDays = useMemo(
+    () => calculateTenureDays(professional.addedAt, todayISO),
+    [professional.addedAt, todayISO]
+  );
+  const joinedDateText = useMemo(
+    () => formatJoinDate(professional.addedAt || todayISO, language),
+    [professional.addedAt, todayISO, language]
   );
 
   // Strictly scoped to ONLY this professional's appointments
@@ -224,14 +267,27 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
               <div className="text-xs font-medium text-[var(--niche-accent)]">
                 {t.admin.proPanel.roleLabel}
               </div>
-              <h1 className="mt-0.5 niche-display text-2xl sm:text-3xl font-semibold tracking-tight text-white truncate">
+              <h1 className="mt-0.5 niche-display text-3xl sm:text-4xl font-bold tracking-tight text-white truncate">
                 {professional.name}
               </h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-zinc-200 tabular-nums">
+                <span className="inline-flex items-center gap-1.5 font-medium text-white">
+                  <CalendarDays
+                    className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t.admin.proPanel.tenureWorkedLabel(tenureDays)}</span>
+                </span>
+                <span className="text-zinc-500" aria-hidden="true">·</span>
+                <span className="text-xs text-zinc-400">
+                  {t.admin.proPanel.sinceDateShort(joinedDateText)}
+                </span>
+              </div>
               <div className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
                 <span className="truncate">{business.name}</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono text-zinc-300 tabular-nums whitespace-nowrap">
-                  {t.admin.proPanel.commissionTag(earnings.commissionPercent)}
+                  {t.admin.proPanel.commissionTag(periodEarnings.commissionPercent)}
                 </span>
               </div>
             </div>
@@ -251,15 +307,17 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
           {/* Corner Animated Commission Earnings Counter (Prominent Focal Anchor) */}
           <div className="md:col-span-6">
             <AnimatedEarningsCounter
-              earnings={earnings}
+              period={earningsPeriod}
+              onPeriodChange={setEarningsPeriod}
+              periodEarnings={periodEarnings}
+              periodRangeLabel={periodRangeLabel}
               language={language}
               labels={{
-                earningsTodayLabel: t.admin.proPanel.earningsTodayLabel,
-                earningsAllLabel: t.admin.proPanel.earningsAllLabel,
-                scopeToday: t.admin.proPanel.scopeToday,
-                scopeAll: t.admin.proPanel.scopeAll,
+                periodTitle: t.admin.proPanel.earningsPeriodLabels[earningsPeriod],
+                periodTabsShort: t.admin.proPanel.periodTabsShort,
                 breakdownLine: t.admin.proPanel.breakdownLine,
                 pendingTodayLine: t.admin.proPanel.pendingTodayLine,
+                paidByBossLine: t.admin.proPanel.proPaidByBossLine,
               }}
             />
           </div>
@@ -497,7 +555,7 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
                               </span>
                               <span>·</span>
                               <span className="text-[var(--niche-accent)] font-semibold">
-                                {earnings.commissionPercent}% ={' '}
+                                {periodEarnings.commissionPercent}% ={' '}
                                 {formatPreciseCurrency(aptCommission, language)}
                               </span>
                               <span>·</span>
