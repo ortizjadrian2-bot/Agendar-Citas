@@ -145,6 +145,31 @@ export interface Appointment {
   previousTime?: string;
 }
 
+export interface PaymentHold {
+  id: string;
+  businessSlug: string;
+  dateISO: string;
+  time: string;
+  endTime: string;
+  durationMin: number;
+  professionalName?: string;
+  clientName: string;
+  clientWhatsapp: string;
+  serviceName: string;
+  price: number;
+  dueNow: number;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export type BookingConflictReason =
+  | 'past_time'
+  | 'slot_booked'
+  | 'slot_held'
+  | 'slot_blocked'
+  | 'duplicate_slot'
+  | 'daily_limit';
+
 export type AppRoute =
   | { screen: 'crear' }
   | { screen: 'admin' }

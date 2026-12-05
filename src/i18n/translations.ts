@@ -8,6 +8,7 @@ export interface CountryCodeOption {
 }
 
 export const COUNTRY_CODES: CountryCodeOption[] = [
+  { code: '+1', iso: 'US', labelEs: 'EE. UU. (+1)', labelPt: 'EUA (+1)' },
   { code: '+55', iso: 'BR', labelEs: 'Brasil (+55)', labelPt: 'Brasil (+55)' },
   { code: '+52', iso: 'MX', labelEs: 'México (+52)', labelPt: 'México (+52)' },
   { code: '+57', iso: 'CO', labelEs: 'Colombia (+57)', labelPt: 'Colômbia (+57)' },
@@ -16,10 +17,13 @@ export const COUNTRY_CODES: CountryCodeOption[] = [
   { code: '+51', iso: 'PE', labelEs: 'Perú (+51)', labelPt: 'Peru (+51)' },
   { code: '+593', iso: 'EC', labelEs: 'Ecuador (+593)', labelPt: 'Equador (+593)' },
   { code: '+598', iso: 'UY', labelEs: 'Uruguay (+598)', labelPt: 'Uruguai (+598)' },
-  { code: '+1', iso: 'US', labelEs: 'EE. UU. (+1)', labelPt: 'EUA (+1)' },
   { code: '+34', iso: 'ES', labelEs: 'España (+34)', labelPt: 'Espanha (+34)' },
   { code: '+351', iso: 'PT', labelEs: 'Portugal (+351)', labelPt: 'Portugal (+351)' },
 ];
+
+export function getDefaultCountryCodeForLanguage(language: AppLanguage): string {
+  return language === 'pt-BR' ? '+55' : '+1';
+}
 
 export const DAY_LABELS: Record<AppLanguage, Record<DayKey, { full: string; short: string }>> = {
   es: {
@@ -190,7 +194,7 @@ export const TRANSLATIONS = {
       slugPreview: (slug: string) => `Tu enlace será: /b/${slug}`,
       whatsappLabel: 'WhatsApp del negocio',
       whatsappCountryAria: 'Código de país',
-      whatsappNumberPlaceholder: '55 1234 5678',
+      whatsappNumberPlaceholder: '(305) 555-0192',
       pinLabel: 'PIN de Jefe (4 dígitos)',
       categoryLabel: 'Giro o especialidad',
       categoryPlaceholder: 'Barbería, Uñas, Fisioterapia...',
@@ -358,6 +362,64 @@ export const TRANSLATIONS = {
         liveRescheduledTitle: 'Cita reagendada',
         liveCancelledTitle: 'Cita cancelada',
       },
+      agent: {
+        headerBtn: 'Agente IA',
+        headerAria: 'Abrir Agente IA',
+        title: 'Agente IA del Negocio',
+        subtitle: 'Consulta, audita, analiza y ejecuta acciones',
+        clearBtn: 'Nueva charla',
+        welcomeTitle: '¿En qué te ayudo hoy?',
+        welcomeDesc:
+          'Tengo acceso a tu agenda, servicios, horarios y métricas en tiempo real. Pídeme un análisis o indícame qué cambio quieres hacer.',
+        placeholder: 'Ej. Audita mi semana o bloquea hoy de 2 a 4pm...',
+        sendAria: 'Enviar mensaje',
+        thinking: 'Analizando tu negocio...',
+        confirmActionBtn: 'Confirmar y ejecutar',
+        discardActionBtn: 'Descartar',
+        executedBadge: 'Ejecutado',
+        discardedBadge: 'Descartado',
+        cautionLabel: 'Requiere confirmación',
+        actionReadyLabel: 'Acción lista',
+        whatsappDraftLabel: 'Mensaje listo para WhatsApp',
+        whatsappOpenBtn: 'Abrir WhatsApp',
+        copyBtn: 'Copiar',
+        copiedBtn: 'Copiado',
+        quickPrompts: [
+          {
+            label: 'Auditar mi negocio',
+            desc: 'Ingresos, cancelaciones y mejoras',
+            prompt:
+              'Haz una auditoría completa de mi negocio: analiza ingresos, cancelaciones, servicios más fuertes, horas libres y dime 3 acciones concretas para mejorar.',
+          },
+          {
+            label: 'Resumen de hoy',
+            desc: 'Citas, huecos y cobros del día',
+            prompt:
+              'Dame el resumen operativo de hoy: qué citas tengo, cuánto llevo previsto y qué horarios libres me quedan.',
+          },
+          {
+            label: 'Huecos libres mañana',
+            desc: 'Ver espacios para llenar agenda',
+            prompt:
+              'Revisa qué horarios libres tengo mañana y sugiéreme un mensaje corto de WhatsApp para llenar esos espacios.',
+          },
+          {
+            label: 'Evaluar cancelaciones',
+            desc: 'Revisar riesgos y política actual',
+            prompt:
+              'Evalúa mis cancelaciones e inasistencias actuales y dime si debería ajustar mi límite de horas o política de anticipo.',
+          },
+        ],
+        toastExecuted: (title: string) => `Agente IA: ${title}`,
+      },
+      shield: {
+        holdBadge: 'Esperando pago',
+        holdExpiresIn: (mmss: string) => `Bloqueado · expira en ${mmss}`,
+        releaseHoldBtn: 'Liberar',
+        holdReleasedToast: 'Retención liberada y horario disponible de nuevo.',
+        noShowHistoryBadge: (n: number) =>
+          n === 1 ? '1 falta previa' : `${n} faltas previas`,
+      },
       dateScopes: {
         today: 'Hoy',
         tomorrow: 'Mañana',
@@ -495,7 +557,7 @@ export const TRANSLATIONS = {
       clientNameLabel: 'Tu nombre',
       clientNamePlaceholder: 'Ej. Andrea Morales',
       clientWhatsappLabel: 'Tu WhatsApp',
-      clientWhatsappPlaceholder: '55 1234 5678',
+      clientWhatsappPlaceholder: '(305) 555-0192',
       confirmRescheduleBtn: 'Confirmar nuevo horario',
       confirmNewBtn: 'Confirmar cita',
       continueToPaymentBtn: (amount: string) => `Continuar al pago (${amount})`,
@@ -515,6 +577,28 @@ export const TRANSLATIONS = {
       errors: {
         nameRequired: 'Escribe tu nombre para registrar la cita.',
         whatsappRequired: 'Ingresa un número de WhatsApp válido.',
+        past_time:
+          'Ese horario ya pasó o está muy próximo. Elige un horario con al menos 30 minutos de anticipación.',
+        slot_booked:
+          'Ese horario acaba de ser tomado por otro cliente. Por favor elige otro espacio libre.',
+        slot_held:
+          'Otro cliente está completando el pago de este horario ahora mismo. Prueba otro horario o intenta en unos minutos.',
+        slot_blocked:
+          'Este horario ya no está disponible en la agenda del negocio. Elige otro espacio libre.',
+        duplicate_slot:
+          'Ya tienes una cita activa con este WhatsApp en ese mismo horario.',
+        daily_limit:
+          'Ya tienes el máximo de 2 citas activas permitidas para ese día con este número de WhatsApp.',
+      },
+      hold: {
+        bannerTitle: 'Horario reservado temporalmente para ti',
+        bannerDesc:
+          'Mientras realizas el pago, nadie más puede tomar este espacio. Si el reloj llega a 00:00, el horario se libera automáticamente.',
+        timeLeftLabel: 'Tiempo para pagar',
+        expiredTitle: 'Se agotó el tiempo de pago',
+        expiredDesc:
+          'Tu bloqueo temporal venció y el horario se liberó automáticamente. Vuelve a elegir un horario disponible para continuar.',
+        pickAnotherBtn: 'Elegir horario nuevamente',
       },
       confirmed: {
         rescheduledKicker: 'Cita reagendada',
@@ -528,6 +612,15 @@ export const TRANSLATIONS = {
         magicNoPassword: 'Sin contraseñas',
         magicDesc: 'Guarda este enlace para consultar, reagendar o cancelar tu cita con un toque.',
         openMagicBtn: 'Abrir mi Panel Mágico',
+        sendWhatsappBtn: 'Enviarme confirmación por WhatsApp',
+        whatsappSelfText: (
+          bizName: string,
+          service: string,
+          date: string,
+          timeRange: string,
+          magicUrl: string
+        ) =>
+          `Mi cita confirmada en ${bizName}\nServicio: ${service}\nFecha: ${date} (${timeRange})\nMi enlace mágico para ver, reagendar o cancelar:\n${magicUrl}`,
         copyMagicBtn: 'Copiar Link Mágico',
         copiedMagicBtn: '¡Link Mágico copiado!',
         backToBooking: 'Volver a la página de reservas',
@@ -863,6 +956,64 @@ export const TRANSLATIONS = {
         liveRescheduledTitle: 'Horário reagendado',
         liveCancelledTitle: 'Horário cancelado',
       },
+      agent: {
+        headerBtn: 'Agente IA',
+        headerAria: 'Abrir Agente IA',
+        title: 'Agente IA do Negócio',
+        subtitle: 'Consulta, audita, analisa e executa ações',
+        clearBtn: 'Nova conversa',
+        welcomeTitle: 'Como posso ajudar hoje?',
+        welcomeDesc:
+          'Tenho acesso à sua agenda, serviços, horários e métricas em tempo real. Peça uma análise ou diga qual ação deseja executar.',
+        placeholder: 'Ex.: Audite minha semana ou bloqueie hoje das 14h às 16h...',
+        sendAria: 'Enviar mensagem',
+        thinking: 'Analisando seu negócio...',
+        confirmActionBtn: 'Confirmar e executar',
+        discardActionBtn: 'Descartar',
+        executedBadge: 'Executado',
+        discardedBadge: 'Descartado',
+        cautionLabel: 'Requer confirmação',
+        actionReadyLabel: 'Ação pronta',
+        whatsappDraftLabel: 'Mensagem pronta para WhatsApp',
+        whatsappOpenBtn: 'Abrir WhatsApp',
+        copyBtn: 'Copiar',
+        copiedBtn: 'Copiado',
+        quickPrompts: [
+          {
+            label: 'Auditar meu negócio',
+            desc: 'Receita, cancelamentos e melhorias',
+            prompt:
+              'Faça uma auditoria completa do meu negócio: analise faturamento, cancelamentos, serviços mais fortes, horários livres e sugira 3 melhorias práticas.',
+          },
+          {
+            label: 'Resumo de hoje',
+            desc: 'Horários, vagas e previsão do dia',
+            prompt:
+              'Me dê o resumo operacional de hoje: quais horários tenho, quanto está previsto e quais horários livres ainda restam.',
+          },
+          {
+            label: 'Horários livres amanhã',
+            desc: 'Ver vagas para preencher a agenda',
+            prompt:
+              'Verifique quais horários livres tenho amanhã e sugira uma mensagem curta de WhatsApp para preencher essas vagas.',
+          },
+          {
+            label: 'Avaliar cancelamentos',
+            desc: 'Revisar riscos e política atual',
+            prompt:
+              'Avalie meus cancelamentos e faltas atuais e diga se devo ajustar meu limite de horas ou política de sinal.',
+          },
+        ],
+        toastExecuted: (title: string) => `Agente IA: ${title}`,
+      },
+      shield: {
+        holdBadge: 'Aguardando pagamento',
+        holdExpiresIn: (mmss: string) => `Bloqueado · expira em ${mmss}`,
+        releaseHoldBtn: 'Liberar',
+        holdReleasedToast: 'Retenção liberada e horário disponível novamente.',
+        noShowHistoryBadge: (n: number) =>
+          n === 1 ? '1 falta anterior' : `${n} faltas anteriores`,
+      },
       dateScopes: {
         today: 'Hoje',
         tomorrow: 'Amanhã',
@@ -1020,6 +1171,28 @@ export const TRANSLATIONS = {
       errors: {
         nameRequired: 'Digite seu nome para concluir o agendamento.',
         whatsappRequired: 'Informe um número de WhatsApp válido.',
+        past_time:
+          'Esse horário já passou ou está muito próximo. Escolha um horário com pelo menos 30 minutos de antecedência.',
+        slot_booked:
+          'Esse horário acabou de ser reservado por outro cliente. Escolha outro horário livre.',
+        slot_held:
+          'Outro cliente está concluindo o pagamento deste horário agora. Escolha outro horário ou tente em alguns minutos.',
+        slot_blocked:
+          'Este horário não está mais disponível na agenda do negócio. Escolha outro horário livre.',
+        duplicate_slot:
+          'Você já possui um agendamento ativo com este WhatsApp nesse mesmo horário.',
+        daily_limit:
+          'Você já atingiu o limite de 2 agendamentos ativos no mesmo dia com este número de WhatsApp.',
+      },
+      hold: {
+        bannerTitle: 'Horário reservado temporariamente para você',
+        bannerDesc:
+          'Enquanto você conclui o pagamento, ninguém mais pode pegar este horário. Se o relógio zerar, o horário é liberado automaticamente.',
+        timeLeftLabel: 'Tempo para pagar',
+        expiredTitle: 'Tempo de pagamento expirado',
+        expiredDesc:
+          'Seu bloqueio temporário venceu e o horário foi liberado automaticamente. Escolha um horário disponível para continuar.',
+        pickAnotherBtn: 'Escolher horário novamente',
       },
       confirmed: {
         rescheduledKicker: 'Horário reagendado',
@@ -1034,6 +1207,15 @@ export const TRANSLATIONS = {
         magicDesc:
           'Guarde este link para consultar, reagendar ou cancelar seu horário com um toque.',
         openMagicBtn: 'Abrir meu Painel Mágico',
+        sendWhatsappBtn: 'Enviar confirmação no meu WhatsApp',
+        whatsappSelfText: (
+          bizName: string,
+          service: string,
+          date: string,
+          timeRange: string,
+          magicUrl: string
+        ) =>
+          `Meu horário confirmado em ${bizName}\nServiço: ${service}\nData: ${date} (${timeRange})\nMeu link mágico para ver, reagendar ou cancelar:\n${magicUrl}`,
         copyMagicBtn: 'Copiar Link Mágico',
         copiedMagicBtn: 'Link Mágico copiado!',
         backToBooking: 'Voltar para a página de agendamento',

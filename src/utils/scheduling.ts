@@ -1,4 +1,12 @@
-import { AppLanguage, Appointment, BusinessConfig, DaySchedule, PaymentConfig } from '../types';
+import {
+  AppLanguage,
+  Appointment,
+  BookingConflictReason,
+  BusinessConfig,
+  DaySchedule,
+  PaymentConfig,
+  PaymentHold,
+} from '../types';
 
 export function getLocalDateISO(offsetDays = 0): string {
   const date = new Date();
@@ -138,8 +146,201 @@ export interface TimeSlotOption {
   endTime: string;
   rangeLabel: string;
   available: boolean;
-  blockedReason?: 'booked' | 'break';
+  blockedReason?: 'booked' | 'break' | 'held' | 'past';
   breakLabel?: string;
+}
+
+export const DEFAULT_PAYMENT_HOLD_MINUTES = 10;
+export const DEFAULT_MIN_LEAD_TIME_MINUTES = 30;
+export const MAX_ACTIVE_APPOINTMENTS_PER_CLIENT_PER_DAY = 2;
+
+export function normalizeWhatsappDigits(phone: string): string {
+  return (phone || '').replace(/\D/g, '');
+}
+
+export function isHoldActive(hold: PaymentHold, nowMs = Date.now()): boolean {
+  return new Date(hold.expiresAt).getTime() > nowMs;
+}
+
+export function formatHoldCountdown(
+  expiresAtISO: string,
+  nowMs = Date.now()
+): { remainingMs: number; expired: boolean; label: string } {
+  const remainingMs = Math.max(0, new Date(expiresAtISO).getTime() - nowMs);
+  const totalSec = Math.ceil(remainingMs / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return {
+    remainingMs,
+    expired: remainingMs <= 0,
+    label: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+  };
+}
+
+export function getClientNoShowCount(
+  appointments: Appointment[],
+  clientWhatsapp: string,
+  excludeAppointmentId?: string
+): number {
+  const targetDigits = normalizeWhatsappDigits(clientWhatsapp);
+  if (targetDigits.length < 8) return 0;
+  return appointments.filter((apt) => {
+    if (excludeAppointmentId && apt.id === excludeAppointmentId) return false;
+    if (apt.status !== 'no_show') return false;
+    return normalizeWhatsappDigits(apt.clientWhatsapp) === targetDigits;
+  }).length;
+}
+
+export interface ValidateBookingSlotInput {
+  business: BusinessConfig;
+  appointments: Appointment[];
+  paymentHolds: PaymentHold[];
+  dateISO: string;
+  time: string;
+  durationMin: number;
+  professionalName?: string;
+  clientWhatsapp?: string;
+  ignoreToken?: string;
+  ignoreHoldId?: string;
+  isManual?: boolean;
+  nowMs?: number;
+}
+
+export function validateBookingSlot({
+  business,
+  appointments,
+  paymentHolds,
+  dateISO,
+  time,
+  durationMin,
+  professionalName,
+  clientWhatsapp,
+  ignoreToken,
+  ignoreHoldId,
+  isManual = false,
+  nowMs = Date.now(),
+}: ValidateBookingSlotInput): { ok: true } | { ok: false; reason: BookingConflictReason } {
+  const date = parseLocalDateISO(dateISO);
+  const schedule = business.hours.find((h) => h.jsDay === date.getDay());
+  if (!schedule || !schedule.enabled) {
+    return { ok: false, reason: 'slot_blocked' };
+  }
+
+  const start = timeToMinutes(time);
+  const end = start + Math.max(15, durationMin);
+  const openMin = timeToMinutes(schedule.open);
+  const closeMin = timeToMinutes(schedule.close);
+  if (start < openMin || end > closeMin) {
+    return { ok: false, reason: 'slot_blocked' };
+  }
+
+  if (!isManual) {
+    const todayISO = getLocalDateISO(0);
+    if (dateISO < todayISO) {
+      return { ok: false, reason: 'past_time' };
+    }
+    if (dateISO === todayISO) {
+      const now = new Date(nowMs);
+      const minAllowedStart =
+        now.getHours() * 60 + now.getMinutes() + DEFAULT_MIN_LEAD_TIME_MINUTES;
+      if (start < minAllowedStart) {
+        return { ok: false, reason: 'past_time' };
+      }
+    }
+  }
+
+  const activeBreaks = business.hasBreak ? business.breaks : [];
+  if (
+    activeBreaks.some((b) => {
+      const bStart = timeToMinutes(b.start);
+      const bEnd = timeToMinutes(b.end);
+      return bEnd > bStart && start < bEnd && end > bStart;
+    })
+  ) {
+    return { ok: false, reason: 'slot_blocked' };
+  }
+
+  const blockingManual = (business.blockedSlots ?? []).some((blk) => {
+    if (blk.dateISO !== dateISO) return false;
+    if (professionalName && blk.professionalName && blk.professionalName !== professionalName) {
+      return false;
+    }
+    const bStart = timeToMinutes(blk.start);
+    const bEnd = timeToMinutes(blk.end);
+    return bEnd > bStart && start < bEnd && end > bStart;
+  });
+  if (blockingManual) {
+    return { ok: false, reason: 'slot_blocked' };
+  }
+
+  const clientDigits = normalizeWhatsappDigits(clientWhatsapp ?? '');
+  if (!isManual && clientDigits.length >= 8) {
+    const sameClientDayActive = appointments.filter(
+      (apt) =>
+        apt.businessSlug === business.slug &&
+        apt.dateISO === dateISO &&
+        apt.status !== 'cancelada' &&
+        apt.status !== 'completada' &&
+        apt.status !== 'no_show' &&
+        apt.token !== ignoreToken &&
+        normalizeWhatsappDigits(apt.clientWhatsapp) === clientDigits
+    );
+
+    const hasOwnOverlap = sameClientDayActive.some((apt) => {
+      const bStart = timeToMinutes(apt.time);
+      const bEnd = bStart + apt.durationMin;
+      return start < bEnd && end > bStart;
+    });
+    if (hasOwnOverlap) {
+      return { ok: false, reason: 'duplicate_slot' };
+    }
+
+    if (sameClientDayActive.length >= MAX_ACTIVE_APPOINTMENTS_PER_CLIENT_PER_DAY) {
+      return { ok: false, reason: 'daily_limit' };
+    }
+  }
+
+  const hasBookingConflict = appointments.some((apt) => {
+    if (
+      apt.businessSlug !== business.slug ||
+      apt.dateISO !== dateISO ||
+      apt.status === 'cancelada' ||
+      apt.token === ignoreToken
+    ) {
+      return false;
+    }
+    if (professionalName && apt.professionalName && apt.professionalName !== professionalName) {
+      return false;
+    }
+    const bStart = timeToMinutes(apt.time);
+    const bEnd = bStart + apt.durationMin;
+    return start < bEnd && end > bStart;
+  });
+  if (hasBookingConflict) {
+    return { ok: false, reason: 'slot_booked' };
+  }
+
+  const hasHoldConflict = paymentHolds.some((hold) => {
+    if (
+      hold.businessSlug !== business.slug ||
+      hold.dateISO !== dateISO ||
+      hold.id === ignoreHoldId ||
+      !isHoldActive(hold, nowMs)
+    ) {
+      return false;
+    }
+    if (professionalName && hold.professionalName && hold.professionalName !== professionalName) {
+      return false;
+    }
+    const hStart = timeToMinutes(hold.time);
+    const hEnd = hStart + hold.durationMin;
+    return start < hEnd && end > hStart;
+  });
+  if (hasHoldConflict) {
+    return { ok: false, reason: 'slot_held' };
+  }
+
+  return { ok: true };
 }
 
 export function getTimeSlotsForDay(
@@ -148,7 +349,10 @@ export function getTimeSlotsForDay(
   durationMin: number,
   appointments: Appointment[],
   ignoreToken?: string,
-  selectedProfessionalName?: string
+  selectedProfessionalName?: string,
+  paymentHolds: PaymentHold[] = [],
+  ignoreHoldId?: string,
+  enforceLeadTime = false
 ): TimeSlotOption[] {
   if (durationMin <= 0) return [];
 
@@ -159,6 +363,14 @@ export function getTimeSlotsForDay(
   const openMin = timeToMinutes(schedule.open);
   const closeMin = timeToMinutes(schedule.close);
   if (closeMin <= openMin) return [];
+
+  const nowMs = Date.now();
+  const todayISO = getLocalDateISO(0);
+  const isToday = dateISO === todayISO;
+  const isPastDay = dateISO < todayISO;
+  const nowDate = new Date(nowMs);
+  const minLeadMinute =
+    nowDate.getHours() * 60 + nowDate.getMinutes() + DEFAULT_MIN_LEAD_TIME_MINUTES;
 
   const activeBookings = appointments.filter((appt) => {
     if (
@@ -171,6 +383,21 @@ export function getTimeSlotsForDay(
     }
     if (selectedProfessionalName && appt.professionalName) {
       return appt.professionalName === selectedProfessionalName;
+    }
+    return true;
+  });
+
+  const activeHolds = paymentHolds.filter((hold) => {
+    if (
+      hold.businessSlug !== business.slug ||
+      hold.dateISO !== dateISO ||
+      hold.id === ignoreHoldId ||
+      !isHoldActive(hold, nowMs)
+    ) {
+      return false;
+    }
+    if (selectedProfessionalName && hold.professionalName) {
+      return hold.professionalName === selectedProfessionalName;
     }
     return true;
   });
@@ -209,6 +436,17 @@ export function getTimeSlotsForDay(
     const endStr = minutesToTime(end);
     const rangeLabel = formatTimeRange(startStr, endStr);
 
+    if (enforceLeadTime && (isPastDay || (isToday && start < minLeadMinute))) {
+      slots.push({
+        time: startStr,
+        endTime: endStr,
+        rangeLabel,
+        available: false,
+        blockedReason: 'past',
+      });
+      continue;
+    }
+
     const matchingBreak =
       activeBreaks.find((brk) => start < brk.endMin && end > brk.startMin) ??
       manualBlocks.find((blk) => start < blk.endMin && end > blk.startMin);
@@ -229,13 +467,29 @@ export function getTimeSlotsForDay(
       const bEnd = bStart + booking.durationMin;
       return start < bEnd && end > bStart;
     });
+    if (isConflict) {
+      slots.push({
+        time: startStr,
+        endTime: endStr,
+        rangeLabel,
+        available: false,
+        blockedReason: 'booked',
+      });
+      continue;
+    }
+
+    const isHeld = activeHolds.some((hold) => {
+      const hStart = timeToMinutes(hold.time);
+      const hEnd = hStart + hold.durationMin;
+      return start < hEnd && end > hStart;
+    });
 
     slots.push({
       time: startStr,
       endTime: endStr,
       rangeLabel,
-      available: !isConflict,
-      blockedReason: isConflict ? 'booked' : undefined,
+      available: !isHeld,
+      blockedReason: isHeld ? 'held' : undefined,
     });
   }
 
@@ -249,7 +503,10 @@ export function buildUpcomingDays(
   lang: AppLanguage = 'es',
   count = 14,
   ignoreToken?: string,
-  selectedProfessionalName?: string
+  selectedProfessionalName?: string,
+  paymentHolds: PaymentHold[] = [],
+  ignoreHoldId?: string,
+  enforceLeadTime = false
 ): SelectableDay[] {
   const loc = DATE_STRINGS[lang];
   const days: SelectableDay[] = [];
@@ -266,7 +523,10 @@ export function buildUpcomingDays(
           durationMin,
           appointments,
           ignoreToken,
-          selectedProfessionalName
+          selectedProfessionalName,
+          paymentHolds,
+          ignoreHoldId,
+          enforceLeadTime
         ).filter((s) => s.available).length
       : 0;
 

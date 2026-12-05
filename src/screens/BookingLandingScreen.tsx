@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Calendar,
@@ -10,7 +11,9 @@ import {
   CreditCard,
   Landmark,
   Loader2,
+  Lock,
   MapPin,
+  MessageCircle,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -22,10 +25,11 @@ import {
 import { useApp } from '../context/AppContext';
 import {
   COUNTRY_CODES,
+  getDefaultCountryCodeForLanguage,
   PAYMENT_METHOD_LABELS,
   PAYMENT_POLICY_META,
 } from '../i18n/translations';
-import { Appointment, PaymentMethodId } from '../types';
+import { Appointment, PaymentHold, PaymentMethodId } from '../types';
 import {
   buildPublicUrl,
   buildUpcomingDays,
@@ -34,6 +38,7 @@ import {
   formatCompact12h,
   formatCurrency,
   formatDuration,
+  formatHoldCountdown,
   formatHumanDate,
   formatShortDate,
   formatTimeRange,
@@ -72,11 +77,32 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     t,
     business,
     appointments,
+    paymentHolds,
+    validateSlotAvailability,
+    createPaymentHold,
+    releasePaymentHold,
     createAppointment,
     rescheduleAppointment,
     getAppointmentByToken,
     navigate,
   } = useApp();
+
+  // Active checkout hold (blocks slot for 10 min while client completes payment)
+  const [activeHold, setActiveHold] = useState<PaymentHold | null>(null);
+  const activeHoldRef = useRef<PaymentHold | null>(null);
+  const [holdNowMs, setHoldNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    activeHoldRef.current = activeHold;
+  }, [activeHold]);
+
+  useEffect(() => {
+    return () => {
+      if (activeHoldRef.current) {
+        releasePaymentHold(activeHoldRef.current.id);
+      }
+    };
+  }, [releasePaymentHold]);
 
   const rescheduleTarget = useMemo(
     () => (rescheduleToken ? getAppointmentByToken(rescheduleToken) : undefined),
@@ -124,7 +150,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     [selectedServices]
   );
 
-  // Days calculated specifically for the summed totalDurationMin
+  // Days calculated specifically for the summed totalDurationMin (respecting holds & lead time)
   const upcomingDays = useMemo(
     () =>
       buildUpcomingDays(
@@ -134,7 +160,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
         language,
         14,
         rescheduleTarget?.token,
-        selectedProfessional || undefined
+        selectedProfessional || undefined,
+        paymentHolds,
+        activeHold?.id,
+        true
       ),
     [
       business,
@@ -143,6 +172,8 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       language,
       rescheduleTarget?.token,
       selectedProfessional,
+      paymentHolds,
+      activeHold?.id,
     ]
   );
 
@@ -157,8 +188,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
   const [selectedDateISO, setSelectedDateISO] = useState<string>(firstAvailableDay);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlotOption | null>(null);
 
-  const defaultCountryCode =
-    business.whatsappCountryCode || (language === 'pt-BR' ? '+55' : '+52');
+  const defaultCountryCode = getDefaultCountryCodeForLanguage(language);
   const initialPhone = splitPhoneParts(rescheduleTarget?.clientWhatsapp ?? '', defaultCountryCode);
 
   // Client & payment checkout sheet state
@@ -168,6 +198,12 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
   const [clientCountryCode, setClientCountryCode] = useState(initialPhone.code);
   const [clientWhatsappNum, setClientWhatsappNum] = useState(initialPhone.num);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!rescheduleTarget) {
+      setClientCountryCode(getDefaultCountryCodeForLanguage(language));
+    }
+  }, [language, rescheduleTarget]);
 
   // Payment step state
   const digitalMethods = useMemo(() => {
@@ -243,7 +279,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       totalDurationMin,
       appointments,
       rescheduleTarget?.token,
-      selectedProfessional || undefined
+      selectedProfessional || undefined,
+      paymentHolds,
+      activeHold?.id,
+      true
     );
   }, [
     business,
@@ -253,6 +292,8 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     appointments,
     rescheduleTarget?.token,
     selectedProfessional,
+    paymentHolds,
+    activeHold?.id,
   ]);
 
   const freeSlots = useMemo(() => timeSlots.filter((s) => s.available), [timeSlots]);
@@ -282,7 +323,40 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     });
   };
 
+  const holdCountdown = activeHold
+    ? formatHoldCountdown(activeHold.expiresAt, holdNowMs)
+    : null;
+  const isHoldExpired = Boolean(activeHold && holdCountdown?.expired);
+
+  // Live 1-second timer while in payment checkout hold
+  useEffect(() => {
+    if (!activeHold || sheetStep !== 'payment') return;
+    setHoldNowMs(Date.now());
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setHoldNowMs(now);
+      if (new Date(activeHold.expiresAt).getTime() <= now) {
+        releasePaymentHold(activeHold.id);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeHold, sheetStep, releasePaymentHold]);
+
+  const releaseActiveHoldNow = () => {
+    if (activeHold) {
+      releasePaymentHold(activeHold.id);
+      setActiveHold(null);
+    }
+  };
+
+  const closeSheetSafely = () => {
+    if (isProcessingPayment) return;
+    releaseActiveHoldNow();
+    setSheetOpen(false);
+  };
+
   const handleSelectSlot = (slot: TimeSlotOption) => {
+    releaseActiveHoldNow();
     setSelectedSlot(slot);
     setFormError(null);
     setSheetStep('details');
@@ -297,6 +371,25 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     const resolvedProfessional = showProfessionals
       ? selectedProfessional || business.professionals[0]?.name
       : undefined;
+
+    // Final atomic anti-conflict validation before saving
+    const check = validateSlotAvailability({
+      dateISO: selectedDateISO,
+      time: selectedSlot.time,
+      durationMin: totalDurationMin,
+      professionalName: resolvedProfessional,
+      clientWhatsapp: fullClientWhatsapp,
+      ignoreToken: isRescheduleMode ? rescheduleTarget?.token : undefined,
+      ignoreHoldId: activeHold?.id,
+      isManual: false,
+    });
+
+    if (!check.ok) {
+      releaseActiveHoldNow();
+      setSheetStep('details');
+      setFormError(t.booking.errors[check.reason]);
+      return;
+    }
 
     if (isRescheduleMode && rescheduleTarget) {
       const updated = rescheduleAppointment(rescheduleTarget.token, {
@@ -328,7 +421,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
         : 'none',
       paidAmount: requiresPaymentNow ? paymentDue.dueNow : undefined,
       paymentMethod: requiresPaymentNow ? paidMethod ?? chosenPaymentMethod : undefined,
+      ignoreHoldId: activeHold?.id,
     });
+    setActiveHold(null);
     setSheetOpen(false);
     setConfirmedApt(created);
   };
@@ -347,7 +442,28 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     }
     setFormError(null);
 
+    const fullClientWhatsapp = `${clientCountryCode} ${clientWhatsappNum.trim()}`;
+    const resolvedProfessional = showProfessionals
+      ? selectedProfessional || business.professionals[0]?.name
+      : undefined;
+
     if (requiresPaymentNow) {
+      // Lock the slot temporarily for 10 minutes while client completes payment
+      const holdRes = createPaymentHold({
+        services: selectedServices,
+        dateISO: selectedDateISO,
+        time: selectedSlot.time,
+        clientName,
+        clientWhatsapp: fullClientWhatsapp,
+        professionalName: resolvedProfessional,
+        dueNow: paymentDue.dueNow,
+      });
+      if (!holdRes.ok) {
+        setFormError(t.booking.errors[holdRes.reason]);
+        return;
+      }
+      setActiveHold(holdRes.hold);
+      setHoldNowMs(Date.now());
       setSheetStep('payment');
       return;
     }
@@ -356,7 +472,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
   };
 
   const handlePayAndLock = () => {
-    if (isProcessingPayment) return;
+    if (isProcessingPayment || isHoldExpired) return;
     setIsProcessingPayment(true);
     window.setTimeout(() => {
       setIsProcessingPayment(false);
@@ -383,6 +499,17 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     const magicUrl = buildPublicUrl(`/cita/${confirmedApt.token}`);
     const wasRescheduled = confirmedApt.status === 'reagendada';
     const confirmedRange = formatTimeRange(confirmedApt.time, confirmedApt.endTime);
+    const clientWhatsappDigits = confirmedApt.clientWhatsapp.replace(/\D/g, '');
+    const selfWhatsappMessage = t.booking.confirmed.whatsappSelfText(
+      business.name,
+      confirmedApt.serviceName,
+      formatHumanDate(confirmedApt.dateISO, language),
+      confirmedRange,
+      magicUrl
+    );
+    const selfWhatsappUrl = clientWhatsappDigits
+      ? `https://wa.me/${clientWhatsappDigits}?text=${encodeURIComponent(selfWhatsappMessage)}`
+      : `https://wa.me/?text=${encodeURIComponent(selfWhatsappMessage)}`;
 
     return (
       <main
@@ -488,6 +615,16 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   <span>{t.booking.confirmed.openMagicBtn}</span>
                   <ArrowRight className="h-5 w-5" />
                 </button>
+
+                <a
+                  href={selfWhatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-[50px] rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-sm font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t.booking.confirmed.sendWhatsappBtn}</span>
+                </a>
 
                 <button
                   type="button"
@@ -938,7 +1075,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
           aria-modal="true"
           aria-labelledby="booking-sheet-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !isProcessingPayment) setSheetOpen(false);
+            if (e.target === e.currentTarget && !isProcessingPayment) closeSheetSafely();
           }}
         >
           <div className="w-full sm:max-w-md glass-surface-strong rounded-t-3xl sm:rounded-3xl p-6 pb-8 sm:pb-6 shadow-2xl border-t sm:border border-white/15 max-h-[92dvh] overflow-y-auto">
@@ -970,7 +1107,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               <button
                 type="button"
                 disabled={isProcessingPayment}
-                onClick={() => setSheetOpen(false)}
+                onClick={closeSheetSafely}
                 aria-label={t.common.cancel}
                 className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/[0.08]"
               >
@@ -1089,127 +1226,214 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               </form>
             )}
 
-            {/* SHEET STEP B: PAY FIRST -> AUTO LOCK CALENDAR */}
+            {/* SHEET STEP B: PAY FIRST -> 10-MINUTE TEMPORARY HOLD LOCK */}
             {sheetStep === 'payment' && (
               <div className="mt-5 space-y-4">
-                <div className="rounded-2xl bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs text-zinc-300">
-                      {paymentDue.isNoShowHold
-                        ? t.booking.paymentDueNowNoShow
-                        : t.booking.paymentDueNowDeposit}
-                    </div>
-                    <div className="text-[11px] text-zinc-400 mt-0.5">
-                      {t.booking.paymentLockedBanner}
-                    </div>
-                  </div>
-                  <div className="font-mono text-xl font-bold text-[var(--niche-accent)] tabular-nums shrink-0">
-                    {formatCurrency(paymentDue.dueNow, language)}
-                  </div>
-                </div>
-
-                {/* Method selector */}
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-zinc-300">
-                    {t.booking.choosePaymentMethod}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {digitalMethods.map((method) => {
-                      const active = chosenPaymentMethod === method;
-                      return (
-                        <button
-                          key={method}
-                          type="button"
-                          onClick={() => setChosenPaymentMethod(method)}
-                          className={`min-h-[46px] px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-                            active
-                              ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] border-[var(--niche-accent)] font-semibold'
-                              : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]'
-                          }`}
-                        >
-                          <CheckoutMethodIcon method={method} />
-                          <span className="truncate">{PAYMENT_METHOD_LABELS[language][method]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Simulated payment method instructions */}
-                <div className="rounded-2xl bg-black/40 border border-white/[0.08] p-4 space-y-2.5">
-                  {chosenPaymentMethod === 'pix' && (
-                    <>
-                      <div className="flex items-center justify-between gap-2 text-xs text-zinc-300">
-                        <span>{t.booking.pixSimulatedCodeLabel}</span>
-                        <button
-                          type="button"
-                          onClick={handleCopyPixCode}
-                          className="text-[var(--niche-accent)] hover:underline font-medium"
-                        >
-                          {copiedPix ? t.common.copied : t.common.copyLink}
-                        </button>
+                {/* Temporary Payment Hold Countdown Banner */}
+                {isHoldExpired ? (
+                  <div className="rounded-2xl bg-rose-500/12 border border-rose-400/30 p-4 space-y-3">
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle
+                        className="h-5 w-5 text-rose-300 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div className="space-y-1">
+                        <div className="text-sm font-semibold text-rose-100">
+                          {t.booking.hold.expiredTitle}
+                        </div>
+                        <p className="text-xs text-rose-200/85 leading-relaxed">
+                          {t.booking.hold.expiredDesc}
+                        </p>
                       </div>
-                      <div className="font-mono text-[11px] text-zinc-400 break-all bg-black/40 rounded-xl px-3 py-2 border border-white/[0.06]">
-                        00020126580014BR.GOV.BCB.PIX0136turno-demo-pix-reserva
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        releaseActiveHoldNow();
+                        setSelectedSlot(null);
+                        setSheetOpen(false);
+                      }}
+                      className="w-full min-h-[46px] rounded-xl bg-white text-[#090A0F] font-semibold text-sm"
+                    >
+                      {t.booking.hold.pickAnotherBtn}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {holdCountdown && (
+                      <div
+                        className={`rounded-2xl p-3.5 border flex items-center justify-between gap-3 ${
+                          holdCountdown.remainingMs <= 120_000
+                            ? 'bg-amber-500/12 border-amber-400/30'
+                            : 'bg-emerald-500/10 border-emerald-400/25'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <Lock
+                            className={`h-4 w-4 shrink-0 mt-0.5 ${
+                              holdCountdown.remainingMs <= 120_000
+                                ? 'text-amber-300'
+                                : 'text-emerald-300'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <div
+                              className={`text-xs font-semibold ${
+                                holdCountdown.remainingMs <= 120_000
+                                  ? 'text-amber-100'
+                                  : 'text-emerald-100'
+                              }`}
+                            >
+                              {t.booking.hold.bannerTitle}
+                            </div>
+                            <p className="text-[11px] text-zinc-300 leading-relaxed mt-0.5">
+                              {t.booking.hold.bannerDesc}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                            {t.booking.hold.timeLeftLabel}
+                          </div>
+                          <div
+                            className={`font-mono text-lg font-bold tabular-nums ${
+                              holdCountdown.remainingMs <= 120_000
+                                ? 'text-amber-300'
+                                : 'text-emerald-300'
+                            }`}
+                          >
+                            {holdCountdown.label}
+                          </div>
+                        </div>
                       </div>
-                    </>
-                  )}
-
-                  {chosenPaymentMethod === 'card' && (
-                    <div className="flex items-center justify-between gap-3 text-xs sm:text-sm text-zinc-200">
-                      <span className="inline-flex items-center gap-2">
-                        <CreditCard className="h-4 w-4 text-[var(--niche-accent)]" />
-                        <span>{t.booking.cardSimulatedLabel}</span>
-                      </span>
-                      <span className="font-mono text-xs text-zinc-400">12/28</span>
-                    </div>
-                  )}
-
-                  {chosenPaymentMethod === 'transfer' && (
-                    <div className="text-xs text-zinc-300 font-mono leading-relaxed">
-                      {t.booking.transferSimulatedLabel}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    disabled={isProcessingPayment}
-                    onClick={() => setSheetStep('details')}
-                    className="min-h-[54px] px-4 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-sm font-medium flex items-center justify-center gap-1.5"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    <span>{t.common.back}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isProcessingPayment}
-                    onClick={handlePayAndLock}
-                    className="flex-1 min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-75"
-                  >
-                    {isProcessingPayment ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>{t.booking.processingPayment}</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck className="h-4 w-4" />
-                        <span>
-                          {paymentDue.isNoShowHold
-                            ? t.booking.authorizeAndLockBtn(
-                                formatCurrency(paymentDue.dueNow, language)
-                              )
-                            : t.booking.payAndLockBtn(
-                                formatCurrency(paymentDue.dueNow, language)
-                              )}
-                        </span>
-                      </>
                     )}
-                  </button>
-                </div>
+
+                    <div className="rounded-2xl bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] p-4 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs text-zinc-300">
+                          {paymentDue.isNoShowHold
+                            ? t.booking.paymentDueNowNoShow
+                            : t.booking.paymentDueNowDeposit}
+                        </div>
+                        <div className="text-[11px] text-zinc-400 mt-0.5">
+                          {t.booking.paymentLockedBanner}
+                        </div>
+                      </div>
+                      <div className="font-mono text-xl font-bold text-[var(--niche-accent)] tabular-nums shrink-0">
+                        {formatCurrency(paymentDue.dueNow, language)}
+                      </div>
+                    </div>
+
+                    {/* Method selector */}
+                    <div className="space-y-2">
+                      <div className="text-xs font-medium text-zinc-300">
+                        {t.booking.choosePaymentMethod}
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {digitalMethods.map((method) => {
+                          const active = chosenPaymentMethod === method;
+                          return (
+                            <button
+                              key={method}
+                              type="button"
+                              onClick={() => setChosenPaymentMethod(method)}
+                              className={`min-h-[46px] px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
+                                active
+                                  ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] border-[var(--niche-accent)] font-semibold'
+                                  : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]'
+                              }`}
+                            >
+                              <CheckoutMethodIcon method={method} />
+                              <span className="truncate">
+                                {PAYMENT_METHOD_LABELS[language][method]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Simulated payment method instructions */}
+                    <div className="rounded-2xl bg-black/40 border border-white/[0.08] p-4 space-y-2.5">
+                      {chosenPaymentMethod === 'pix' && (
+                        <>
+                          <div className="flex items-center justify-between gap-2 text-xs text-zinc-300">
+                            <span>{t.booking.pixSimulatedCodeLabel}</span>
+                            <button
+                              type="button"
+                              onClick={handleCopyPixCode}
+                              className="text-[var(--niche-accent)] hover:underline font-medium"
+                            >
+                              {copiedPix ? t.common.copied : t.common.copyLink}
+                            </button>
+                          </div>
+                          <div className="font-mono text-[11px] text-zinc-400 break-all bg-black/40 rounded-xl px-3 py-2 border border-white/[0.06]">
+                            00020126580014BR.GOV.BCB.PIX0136turno-demo-pix-reserva
+                          </div>
+                        </>
+                      )}
+
+                      {chosenPaymentMethod === 'card' && (
+                        <div className="flex items-center justify-between gap-3 text-xs sm:text-sm text-zinc-200">
+                          <span className="inline-flex items-center gap-2">
+                            <CreditCard className="h-4 w-4 text-[var(--niche-accent)]" />
+                            <span>{t.booking.cardSimulatedLabel}</span>
+                          </span>
+                          <span className="font-mono text-xs text-zinc-400">12/28</span>
+                        </div>
+                      )}
+
+                      {chosenPaymentMethod === 'transfer' && (
+                        <div className="text-xs text-zinc-300 font-mono leading-relaxed">
+                          {t.booking.transferSimulatedLabel}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={isProcessingPayment}
+                        onClick={() => {
+                          releaseActiveHoldNow();
+                          setSheetStep('details');
+                        }}
+                        className="min-h-[54px] px-4 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-sm font-medium flex items-center justify-center gap-1.5"
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                        <span>{t.common.back}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isProcessingPayment || isHoldExpired}
+                        onClick={handlePayAndLock}
+                        className="flex-1 min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-75"
+                      >
+                        {isProcessingPayment ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>{t.booking.processingPayment}</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="h-4 w-4" />
+                            <span>
+                              {paymentDue.isNoShowHold
+                                ? t.booking.authorizeAndLockBtn(
+                                    formatCurrency(paymentDue.dueNow, language)
+                                  )
+                                : t.booking.payAndLockBtn(
+                                    formatCurrency(paymentDue.dueNow, language)
+                                  )}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>

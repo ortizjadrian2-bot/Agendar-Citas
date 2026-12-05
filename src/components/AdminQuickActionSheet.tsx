@@ -201,7 +201,16 @@ export function AdminQuickActionSheet({
   onClose,
   onSuccess,
 }: AdminQuickActionSheetProps) {
-  const { language, t, business, appointments, createAppointment, addBlockedSlot } = useApp();
+  const {
+    language,
+    t,
+    business,
+    appointments,
+    paymentHolds,
+    validateSlotAvailability,
+    createAppointment,
+    addBlockedSlot,
+  } = useApp();
 
   const [mode, setMode] = useState<QuickActionMode>(initialMode);
   const [dateISO, setDateISO] = useState<string>(() => getLocalDateISO(0));
@@ -281,9 +290,10 @@ export function AdminQuickActionSheet({
       totalDurationMin,
       appointments,
       undefined,
-      professionalName || undefined
+      professionalName || undefined,
+      paymentHolds
     ).filter((s) => s.available);
-  }, [business, dateISO, totalDurationMin, appointments, professionalName]);
+  }, [business, dateISO, totalDurationMin, appointments, professionalName, paymentHolds]);
 
   useEffect(() => {
     if (availableSlots.length > 0) {
@@ -327,15 +337,29 @@ export function AdminQuickActionSheet({
         : `${business.whatsappCountryCode} ${clientWhatsapp.trim()}`
       : `${business.whatsappCountryCode} —`;
 
+    const resolvedPro = business.hasProfessionals
+      ? professionalName || business.professionals[0]?.name
+      : undefined;
+
+    const slotCheck = validateSlotAvailability({
+      dateISO,
+      time: selectedTime,
+      durationMin: totalDurationMin,
+      professionalName: resolvedPro,
+      isManual: true,
+    });
+    if (!slotCheck.ok) {
+      setErrorMsg(t.booking.errors[slotCheck.reason]);
+      return;
+    }
+
     createAppointment({
       services: selectedServices,
       dateISO,
       time: selectedTime,
       clientName: clientName.trim(),
       clientWhatsapp: fullPhone,
-      professionalName: business.hasProfessionals
-        ? professionalName || business.professionals[0]?.name
-        : undefined,
+      professionalName: resolvedPro,
       paymentStatus: 'none',
       isManual: true,
     });

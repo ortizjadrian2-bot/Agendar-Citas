@@ -10,11 +10,13 @@ import {
   AppointmentPaymentStatus,
   AppointmentStatus,
   BlockedSlot,
+  BookingConflictReason,
   BusinessConfig,
   BusinessNiche,
   DaySchedule,
   NotificationSettings,
   PaymentConfig,
+  PaymentHold,
   PaymentMethodId,
   ProfessionalItem,
   ScheduleBreak,
@@ -23,10 +25,13 @@ import {
 import { triggerOwnerAlert } from '../utils/notificationSound';
 import {
   addMinutesToTime,
+  DEFAULT_PAYMENT_HOLD_MINUTES,
   formatShortDate,
   formatTimeRange,
   generateMagicToken,
   getLocalDateISO,
+  isHoldActive,
+  validateBookingSlot,
 } from '../utils/scheduling';
 
 export const DEFAULT_COVER_IMAGE = '/src/assets/images/studio_hero_backdrop_1796450378454.jpg';
@@ -67,9 +72,9 @@ const INITIAL_BUSINESS: BusinessConfig = {
   name: 'Atelier Brava',
   category: 'Barbería & Cuidado Personal',
   address: 'Av. Álvaro Obregón 142, Roma Norte',
-  whatsappCountryCode: '+52',
-  whatsappNumber: '55 4892 1034',
-  whatsapp: '+52 55 4892 1034',
+  whatsappCountryCode: '+1',
+  whatsappNumber: '(305) 555-0148',
+  whatsapp: '+1 305 555 0148',
   pin: '1234',
   cancelLimitHours: 4,
   hasProfessionals: true,
@@ -306,6 +311,29 @@ interface AppointmentMutationInput {
   paidAmount?: number;
   paymentMethod?: PaymentMethodId;
   isManual?: boolean;
+  ignoreHoldId?: string;
+}
+
+interface CreatePaymentHoldInput {
+  services: ServiceItem[];
+  dateISO: string;
+  time: string;
+  clientName: string;
+  clientWhatsapp: string;
+  professionalName?: string;
+  dueNow: number;
+  holdMinutes?: number;
+}
+
+interface SlotCheckInput {
+  dateISO: string;
+  time: string;
+  durationMin: number;
+  professionalName?: string;
+  clientWhatsapp?: string;
+  ignoreToken?: string;
+  ignoreHoldId?: string;
+  isManual?: boolean;
 }
 
 interface BusinessProfileUpdate {
@@ -327,6 +355,7 @@ interface AppContextValue {
   navigate: (nextRoute: AppRoute) => void;
   business: BusinessConfig;
   appointments: Appointment[];
+  paymentHolds: PaymentHold[];
   adminUnlocked: boolean;
   setAdminUnlocked: (val: boolean) => void;
   lastMagicToken: string;
@@ -348,6 +377,13 @@ interface AppContextValue {
   sendTestNotification: () => void;
   updateTeam: (hasProfessionals: boolean, professionals: ProfessionalItem[]) => void;
   updateBusinessProfile: (patch: BusinessProfileUpdate) => void;
+  validateSlotAvailability: (
+    input: SlotCheckInput
+  ) => { ok: true } | { ok: false; reason: BookingConflictReason };
+  createPaymentHold: (
+    input: CreatePaymentHoldInput
+  ) => { ok: true; hold: PaymentHold } | { ok: false; reason: BookingConflictReason };
+  releasePaymentHold: (holdId: string) => void;
   createAppointment: (input: AppointmentMutationInput) => Appointment;
   rescheduleAppointment: (token: string, input: AppointmentMutationInput) => Appointment | null;
   updateAppointmentStatus: (token: string, status: AppointmentStatus) => void;
@@ -364,7 +400,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [business, setBusiness] = useState<BusinessConfig>(INITIAL_BUSINESS);
   const [appointments, setAppointments] = useState<Appointment[]>(() => createInitialAppointments());
+  const [paymentHolds, setPaymentHolds] = useState<PaymentHold[]>([]);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
+
+  // Automatically release expired payment checkout holds every 5 seconds
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setPaymentHolds((prev) => {
+        const active = prev.filter((h) => isHoldActive(h, now));
+        return active.length === prev.length ? prev : active;
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [lastMagicToken, setLastMagicToken] = useState('token-demo');
   const [notifications, setNotifications] = useState<AdminNotification[]>(() => [
     {
@@ -566,6 +615,71 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const validateSlotAvailability: AppContextValue['validateSlotAvailability'] = (input) => {
+    return validateBookingSlot({
+      business,
+      appointments,
+      paymentHolds,
+      ...input,
+    });
+  };
+
+  const createPaymentHold: AppContextValue['createPaymentHold'] = ({
+    services,
+    dateISO,
+    time,
+    clientName,
+    clientWhatsapp,
+    professionalName,
+    dueNow,
+    holdMinutes = DEFAULT_PAYMENT_HOLD_MINUTES,
+  }) => {
+    const totalDuration = services.reduce((sum, s) => sum + s.durationMin, 0);
+    const totalPrice = services.reduce((sum, s) => sum + s.price, 0);
+    const nowMs = Date.now();
+
+    const check = validateBookingSlot({
+      business,
+      appointments,
+      paymentHolds,
+      dateISO,
+      time,
+      durationMin: totalDuration,
+      professionalName,
+      clientWhatsapp,
+      isManual: false,
+      nowMs,
+    });
+
+    if (!check.ok) {
+      return check;
+    }
+
+    const hold: PaymentHold = {
+      id: `hold-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+      businessSlug: business.slug,
+      dateISO,
+      time,
+      endTime: addMinutesToTime(time, totalDuration),
+      durationMin: totalDuration,
+      professionalName,
+      clientName: clientName.trim(),
+      clientWhatsapp: clientWhatsapp.trim(),
+      serviceName: services.map((s) => s.name).join(' + '),
+      price: totalPrice,
+      dueNow,
+      createdAt: new Date(nowMs).toISOString(),
+      expiresAt: new Date(nowMs + holdMinutes * 60 * 1000).toISOString(),
+    };
+
+    setPaymentHolds((prev) => [...prev.filter((h) => isHoldActive(h, nowMs)), hold]);
+    return { ok: true, hold };
+  };
+
+  const releasePaymentHold = (holdId: string) => {
+    setPaymentHolds((prev) => prev.filter((h) => h.id !== holdId));
+  };
+
   const createAppointment: AppContextValue['createAppointment'] = ({
     services,
     dateISO,
@@ -577,6 +691,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     paidAmount,
     paymentMethod,
     isManual = false,
+    ignoreHoldId,
   }) => {
     const token = generateMagicToken();
     const totalDuration = services.reduce((sum, s) => sum + s.durationMin, 0);
@@ -607,6 +722,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setAppointments((prev) => [newApt, ...prev]);
+    if (ignoreHoldId) {
+      setPaymentHolds((prev) => prev.filter((h) => h.id !== ignoreHoldId));
+    }
     setLastMagicToken(token);
 
     // Notify business owner when a client books publicly
@@ -724,6 +842,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     navigate,
     business,
     appointments,
+    paymentHolds,
     adminUnlocked,
     setAdminUnlocked,
     lastMagicToken,
@@ -745,6 +864,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     sendTestNotification,
     updateTeam,
     updateBusinessProfile,
+    validateSlotAvailability,
+    createPaymentHold,
+    releasePaymentHold,
     createAppointment,
     rescheduleAppointment,
     updateAppointmentStatus,

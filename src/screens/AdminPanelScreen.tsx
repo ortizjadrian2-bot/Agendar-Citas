@@ -27,6 +27,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Store,
   Ticket,
   Trash2,
@@ -34,6 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { AdminAgentSheet } from '../components/AdminAgentSheet';
 import { AdminNotificationsSheet } from '../components/AdminNotificationsSheet';
 import { AdminNotificationsTab } from '../components/AdminNotificationsTab';
 import { AdminQuickActionSheet, QuickActionMode } from '../components/AdminQuickActionSheet';
@@ -49,6 +51,7 @@ import {
   Appointment,
   BlockedSlot,
   DaySchedule,
+  PaymentHold,
   PaymentMethodId,
   PaymentPolicyType,
   ServiceItem,
@@ -56,12 +59,16 @@ import {
 import {
   buildPublicUrl,
   copyToClipboard,
+  formatCompact12h,
   formatCurrency,
   formatDuration,
+  formatHoldCountdown,
   formatHumanDate,
   formatShortDate,
   formatTimeRange,
+  getClientNoShowCount,
   getLocalDateISO,
+  isHoldActive,
 } from '../utils/scheduling';
 
 type PrimaryTab = 'agenda' | 'negocio';
@@ -71,6 +78,7 @@ type StatusGroupFilter = 'all' | 'active' | 'completed' | 'cancelled';
 
 type TimelineEntry =
   | { kind: 'appointment'; sortTime: string; dateISO: string; item: Appointment }
+  | { kind: 'hold'; sortTime: string; dateISO: string; item: PaymentHold }
   | { kind: 'block'; sortTime: string; dateISO: string; item: BlockedSlot };
 
 const CANCEL_OPTIONS = [2, 4, 12, 24, 48];
@@ -96,6 +104,8 @@ export function AdminPanelScreen() {
     t,
     business,
     appointments,
+    paymentHolds,
+    releasePaymentHold,
     adminUnlocked,
     setAdminUnlocked,
     updateServices,
@@ -119,7 +129,7 @@ export function AdminPanelScreen() {
   // Dashboard state (clean 2-mode structure)
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('agenda');
   const [businessSection, setBusinessSection] = useState<BusinessSection | null>(null);
-  const [dateScope, setDateScope] = useState<DateScope>('all');
+  const [dateScope, setDateScope] = useState<DateScope>('today');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [proFilter, setProFilter] = useState<string>(''); // '' = all professionals
   const [statusFilter, setStatusFilter] = useState<StatusGroupFilter>('all');
@@ -129,10 +139,25 @@ export function AdminPanelScreen() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [notifsSheetOpen, setNotifsSheetOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [holdClockMs, setHoldClockMs] = useState<number>(() => Date.now());
 
   // Quick Action bottom sheet (Manual Booking / Block Slot)
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [quickSheetMode, setQuickSheetMode] = useState<QuickActionMode>('manual');
+
+  const publicBookingUrl = useMemo(
+    () => buildPublicUrl(`/b/${business.slug}`),
+    [business.slug]
+  );
+
+  // Tick every second only when there are active payment checkout holds
+  useEffect(() => {
+    if (paymentHolds.length === 0) return;
+    setHoldClockMs(Date.now());
+    const id = window.setInterval(() => setHoldClockMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [paymentHolds.length]);
 
   // Auto-dismiss live alert banner after 6 seconds
   useEffect(() => {
@@ -282,6 +307,13 @@ export function AdminPanelScreen() {
     }
 
     if (statusFilter === 'all' || statusFilter === 'active') {
+      for (const hold of paymentHolds) {
+        if (hold.businessSlug !== business.slug) continue;
+        if (!isHoldActive(hold, holdClockMs)) continue;
+        if (!matchesDateScope(hold.dateISO)) continue;
+        if (proFilter && hold.professionalName && hold.professionalName !== proFilter) continue;
+        entries.push({ kind: 'hold', sortTime: hold.time, dateISO: hold.dateISO, item: hold });
+      }
       for (const blk of business.blockedSlots ?? []) {
         if (!matchesDateScope(blk.dateISO)) continue;
         if (proFilter && blk.professionalName && blk.professionalName !== proFilter) continue;
@@ -307,6 +339,9 @@ export function AdminPanelScreen() {
   }, [
     businessAppointments,
     business.blockedSlots,
+    business.slug,
+    paymentHolds,
+    holdClockMs,
     dateScope,
     proFilter,
     statusFilter,
@@ -646,32 +681,41 @@ export function AdminPanelScreen() {
       className="niche-canvas min-h-dvh px-4 pt-5 pb-28 sm:px-6 lg:py-9"
     >
       <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
-        {/* Clean Compact Header with Direct Copy Link CTA */}
+        {/* Minimal Header: Business Title + Quiet Copy Link & 3 Clean Utility Icons */}
         <header className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="niche-display text-xl sm:text-2xl font-semibold tracking-tight text-white truncate">
               {business.name}
             </h1>
-            <p className="text-xs text-zinc-400 truncate">{t.admin.title}</p>
+            <button
+              type="button"
+              onClick={handleCopyBookingLink}
+              className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-[var(--niche-accent)] transition-colors"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                  <span className="text-emerald-300 font-medium">{t.admin.copiedBookingLink}</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" aria-hidden="true" />
+                  <span className="truncate">{t.admin.copyBookingLink}</span>
+                </>
+              )}
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={handleCopyBookingLink}
-              className="min-h-[42px] px-3.5 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98]"
+              onClick={() => setAgentOpen(true)}
+              aria-label={t.admin.agent.headerAria}
+              title={t.admin.agent.headerAria}
+              className="min-h-[40px] min-w-[40px] sm:px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5" />
-                  <span>{t.admin.copiedShort}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>{t.admin.copyLinkShort}</span>
-                </>
-              )}
+              <Sparkles className="h-4 w-4 text-[var(--niche-accent)] shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.admin.agent.headerBtn}</span>
             </button>
 
             <button
@@ -679,15 +723,15 @@ export function AdminPanelScreen() {
               onClick={() => setNotifsSheetOpen(true)}
               aria-label={t.admin.notifications.bellAria}
               title={t.admin.notifications.bellAria}
-              className="relative min-h-[42px] min-w-[42px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 flex items-center justify-center transition-colors"
+              className="relative min-h-[40px] min-w-[40px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 flex items-center justify-center transition-colors"
             >
               <Bell
                 className={`h-4 w-4 ${
-                  notificationSettings.soundEnabled ? 'text-[var(--niche-accent)]' : 'text-zinc-500'
+                  notificationSettings.soundEnabled ? 'text-zinc-200' : 'text-zinc-500'
                 }`}
               />
               {unreadNotificationCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center shadow">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center">
                   {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
                 </span>
               )}
@@ -695,20 +739,10 @@ export function AdminPanelScreen() {
 
             <button
               type="button"
-              onClick={() => navigate({ screen: 'booking', slug: business.slug })}
-              aria-label={t.admin.viewPublic}
-              title={t.admin.viewPublic}
-              className="min-h-[42px] min-w-[42px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 flex items-center justify-center transition-colors"
-            >
-              <ExternalLink className="h-4 w-4 text-[var(--niche-accent)]" />
-            </button>
-
-            <button
-              type="button"
               onClick={() => setAdminUnlocked(false)}
               aria-label={t.admin.lock}
               title={t.admin.lock}
-              className="min-h-[42px] min-w-[42px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-300 flex items-center justify-center transition-colors"
+              className="min-h-[40px] min-w-[40px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors"
             >
               <Lock className="h-4 w-4" />
             </button>
@@ -742,7 +776,7 @@ export function AdminPanelScreen() {
           </div>
         )}
 
-        {/* Clean 2-Tab Navigation: Agenda (daily) vs Mi Negocio (setup) */}
+        {/* Calm 2-Tab Navigation: Agenda vs Mi Negocio */}
         <nav
           aria-label={t.admin.title}
           className="glass-surface rounded-2xl p-1 grid grid-cols-2 gap-1"
@@ -750,9 +784,9 @@ export function AdminPanelScreen() {
           <button
             type="button"
             onClick={() => setPrimaryTab('agenda')}
-            className={`min-h-[44px] rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-colors ${
+            className={`min-h-[40px] rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-colors ${
               primaryTab === 'agenda'
-                ? 'bg-white/[0.13] text-white font-semibold'
+                ? 'bg-white/[0.12] text-white font-semibold'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -769,9 +803,9 @@ export function AdminPanelScreen() {
               setPrimaryTab('negocio');
               setBusinessSection(null);
             }}
-            className={`min-h-[44px] rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-colors ${
+            className={`min-h-[40px] rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-colors ${
               primaryTab === 'negocio'
-                ? 'bg-white/[0.13] text-white font-semibold'
+                ? 'bg-white/[0.12] text-white font-semibold'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -791,36 +825,41 @@ export function AdminPanelScreen() {
           </div>
         )}
 
-        {/* ==================== VIEW 1: AGENDA (Daily Focus) ==================== */}
+        {/* ==================== VIEW 1: AGENDA (Calm Daily Focus) ==================== */}
         {primaryTab === 'agenda' && (
           <section className="space-y-4">
-            {/* Compact 3-Metric Today Strip */}
-            <div className="glass-surface rounded-2xl px-4 py-3.5 grid grid-cols-3 divide-x divide-white/[0.08]">
-              <div className="pr-3">
-                <div className="text-[11px] text-zinc-400">{t.admin.kpiToday}</div>
-                <div className="mt-0.5 niche-display text-xl sm:text-2xl font-semibold text-white tabular-nums">
-                  {todayStats.todayCount}
+            {/* Single Breathable Summary Line + One Primary CTA */}
+            <div className="flex items-center justify-between gap-3 px-0.5 pt-1">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="niche-display text-lg sm:text-xl font-semibold text-white tabular-nums">
+                    {todayStats.todayCount} {t.admin.kpiToday.toLowerCase()}
+                  </span>
+                  <span className="text-sm font-medium text-zinc-400 tabular-nums">
+                    · {formatCurrency(todayStats.totalToday, language)}
+                  </span>
                 </div>
+                {todayStats.depositsToday > 0 && (
+                  <p className="text-xs text-zinc-500 tabular-nums mt-0.5">
+                    {t.admin.kpiDeposits}: {formatCurrency(todayStats.depositsToday, language)} ·{' '}
+                    {t.admin.kpiBalance}: {formatCurrency(todayStats.balanceToday, language)}
+                  </p>
+                )}
               </div>
 
-              <div className="px-3">
-                <div className="text-[11px] text-zinc-400">{t.admin.kpiDeposits}</div>
-                <div className="mt-0.5 niche-display text-xl sm:text-2xl font-semibold text-emerald-300 tabular-nums truncate">
-                  {formatCurrency(todayStats.depositsToday, language)}
-                </div>
-              </div>
-
-              <div className="pl-3">
-                <div className="text-[11px] text-zinc-400">{t.admin.kpiBalance}</div>
-                <div className="mt-0.5 niche-display text-xl sm:text-2xl font-semibold text-[var(--niche-accent)] tabular-nums truncate">
-                  {formatCurrency(todayStats.balanceToday, language)}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => openQuickSheet('manual')}
+                className="min-h-[42px] px-4 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{t.admin.newActionBtn}</span>
+              </button>
             </div>
 
-            {/* Single Clean Control Row: Day Selector + Filter Toggle + "+ Nuevo" */}
+            {/* Minimal Day Bar: Hoy / Mañana / Todas + Quiet Filter Icon */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1">
                 {(
                   [
                     { id: 'today', label: t.admin.dateScopes.today, count: scopeCounts.today },
@@ -828,11 +867,6 @@ export function AdminPanelScreen() {
                       id: 'tomorrow',
                       label: t.admin.dateScopes.tomorrow,
                       count: scopeCounts.tomorrow,
-                    },
-                    {
-                      id: 'upcoming',
-                      label: t.admin.dateScopes.upcoming,
-                      count: scopeCounts.upcoming,
                     },
                     { id: 'all', label: t.admin.dateScopes.all, count: scopeCounts.all },
                   ] as const
@@ -843,17 +877,17 @@ export function AdminPanelScreen() {
                       key={item.id}
                       type="button"
                       onClick={() => setDateScope(item.id)}
-                      className={`min-h-[40px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      className={`min-h-[36px] px-3 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
                         active
                           ? 'bg-white text-[#090A0F] font-semibold'
-                          : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+                          : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
                       }`}
                     >
                       {item.label}
                       {item.count > 0 && (
                         <span
                           className={`ml-1 font-mono text-[11px] ${
-                            active ? 'text-[#090A0F]/70' : 'text-zinc-500'
+                            active ? 'text-[#090A0F]/65' : 'text-zinc-500'
                           }`}
                         >
                           {item.count}
@@ -864,36 +898,24 @@ export function AdminPanelScreen() {
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setFiltersOpen((prev) => !prev)}
-                  aria-expanded={filtersOpen}
-                  aria-label={t.admin.filtersBtn}
-                  className={`relative min-h-[40px] px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
-                    filtersOpen || activeFilterCount > 0
-                      ? 'bg-[var(--niche-accent-soft-strong)] border-[var(--niche-accent-border)] text-white'
-                      : 'bg-white/[0.05] border-white/10 text-zinc-300 hover:bg-white/[0.09]'
-                  }`}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t.admin.filtersBtn}</span>
-                  {activeFilterCount > 0 && (
-                    <span className="h-4 min-w-[16px] px-1 rounded-full bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-mono text-[10px] font-bold flex items-center justify-center">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openQuickSheet('manual')}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-all active:scale-[0.98]"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>{t.admin.newActionBtn}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                aria-expanded={filtersOpen}
+                aria-label={t.admin.filtersBtn}
+                className={`relative min-h-[36px] min-w-[36px] px-2.5 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                  filtersOpen || activeFilterCount > 0
+                    ? 'bg-white/[0.12] border-white/20 text-white'
+                    : 'bg-transparent border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                {activeFilterCount > 0 && (
+                  <span className="font-mono text-[11px] text-[var(--niche-accent)] font-semibold">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
             </div>
 
             {/* Collapsible Filters Drawer (Hidden by default for a clutter-free view) */}
@@ -1037,54 +1059,103 @@ export function AdminPanelScreen() {
                           );
                         }
 
+                        if (entry.kind === 'hold') {
+                          const hold = entry.item;
+                          const cd = formatHoldCountdown(hold.expiresAt, holdClockMs);
+                          return (
+                            <div
+                              key={hold.id}
+                              className="px-4 py-3.5 flex items-center justify-between gap-3 bg-amber-500/[0.06]"
+                            >
+                              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                <div className="w-[58px] shrink-0 font-mono text-xs font-semibold text-amber-300 tabular-nums">
+                                  {formatCompact12h(hold.time)}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm font-medium text-white truncate">
+                                      {hold.clientName}
+                                    </span>
+                                    <span className="text-[11px] font-medium text-amber-300 shrink-0">
+                                      {t.admin.shield.holdBadge}
+                                    </span>
+                                  </div>
+                                  <div className="text-xs text-zinc-400 truncate mt-0.5">
+                                    {hold.serviceName} ·{' '}
+                                    <span className="font-mono text-amber-200/90 tabular-nums">
+                                      {t.admin.shield.holdExpiresIn(cd.label)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  releasePaymentHold(hold.id);
+                                  showSavedToast(t.admin.shield.holdReleasedToast);
+                                }}
+                                className="min-h-[34px] px-3 rounded-xl bg-white/[0.06] hover:bg-rose-500/15 hover:text-rose-200 border border-white/10 text-xs font-medium text-zinc-300 transition-colors shrink-0"
+                              >
+                                {t.admin.shield.releaseHoldBtn}
+                              </button>
+                            </div>
+                          );
+                        }
+
                         const apt = entry.item;
                         const isExpanded = expandedId === apt.id;
                         const isWaOpen = whatsappOpenId === apt.id;
                         const isClosedState =
                           apt.status === 'cancelada' || apt.status === 'no_show';
                         const reminder = isWaOpen ? buildWhatsappReminder(apt) : null;
+                        const priorNoShows = getClientNoShowCount(
+                          businessAppointments,
+                          apt.clientWhatsapp,
+                          apt.id
+                        );
 
                         return (
                           <div key={apt.id} className="transition-colors hover:bg-white/[0.02]">
-                            {/* Clean, Scannable Collapsed Row */}
+                            {/* Whisper-Clean Collapsed Row */}
                             <button
                               type="button"
                               onClick={() => {
                                 setExpandedId(isExpanded ? null : apt.id);
                                 if (isExpanded) setWhatsappOpenId(null);
                               }}
-                              className="w-full p-4 text-left flex items-center justify-between gap-3"
+                              className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3"
                             >
-                              <div className="min-w-0 flex-1 space-y-1">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
-                                      isClosedState
-                                        ? 'text-zinc-500 line-through'
-                                        : 'text-[var(--niche-accent)]'
-                                    }`}
-                                  >
-                                    {formatTimeRange(apt.time, apt.endTime)}
-                                  </span>
-                                  <span className="text-sm font-semibold text-white truncate">
-                                    {apt.clientName}
-                                  </span>
+                              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                <div
+                                  className={`w-[58px] shrink-0 font-mono text-xs font-semibold tabular-nums ${
+                                    isClosedState ? 'text-zinc-500 line-through' : 'text-zinc-200'
+                                  }`}
+                                >
+                                  {formatCompact12h(apt.time)}
                                 </div>
-
-                                <div className="flex items-center gap-2 text-xs text-zinc-400 truncate">
-                                  <span className="truncate text-zinc-300">{apt.serviceName}</span>
-                                  {apt.professionalName && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="shrink-0">{apt.professionalName}</span>
-                                    </>
-                                  )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-sm font-medium text-white truncate">
+                                      {apt.clientName}
+                                    </span>
+                                    {priorNoShows > 0 && (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 shrink-0">
+                                        <AlertOctagon className="h-3 w-3" aria-hidden="true" />
+                                        <span>{t.admin.shield.noShowHistoryBadge(priorNoShows)}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-zinc-400 truncate mt-0.5">
+                                    {apt.serviceName}
+                                    {apt.professionalName ? ` · ${apt.professionalName}` : ''}
+                                  </div>
                                 </div>
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0">
                                 <StatusLabel status={apt.status} />
-                                <span className="text-zinc-500">
+                                <span className="text-zinc-600">
                                   {isExpanded ? (
                                     <ChevronUp className="h-4 w-4" />
                                   ) : (
@@ -1094,138 +1165,120 @@ export function AdminPanelScreen() {
                               </div>
                             </button>
 
-                            {/* Expanded Details & Actions */}
+                            {/* Clean Expanded Details & Focused Actions */}
                             {isExpanded && (
                               <div className="px-4 pb-4 pt-3 space-y-3 border-t border-white/[0.06] bg-black/25">
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-                                    <span className="font-semibold text-[var(--niche-accent)]">
-                                      {formatCurrency(apt.price, language)}
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400 tabular-nums">
+                                  <span className="font-mono text-zinc-200">
+                                    {formatTimeRange(apt.time, apt.endTime)}
+                                  </span>
+                                  <span>·</span>
+                                  <span className="font-semibold text-white">
+                                    {formatCurrency(apt.price, language)}
+                                  </span>
+                                  <span>·</span>
+                                  <span className="font-mono text-zinc-300">
+                                    {apt.clientWhatsapp}
+                                  </span>
+                                  {!apt.noShowCharged &&
+                                    apt.paymentStatus !== 'none' &&
+                                    apt.paidAmount && (
+                                      <span className="text-emerald-300 font-medium">
+                                        ·{' '}
+                                        {apt.paymentStatus === 'no_show_authorized'
+                                          ? t.admin.noShowAuthTag(
+                                              formatCurrency(apt.paidAmount, language)
+                                            )
+                                          : t.admin.paidDepositTag(
+                                              formatCurrency(apt.paidAmount, language)
+                                            )}
+                                      </span>
+                                    )}
+                                  {apt.noShowCharged && (
+                                    <span className="text-orange-300 font-medium">
+                                      ·{' '}
+                                      {t.admin.noShowChargedTag(
+                                        formatCurrency(
+                                          apt.paidAmount ?? business.payment.noShowFeeAmount,
+                                          language
+                                        )
+                                      )}
                                     </span>
-                                    <span className="text-zinc-500">
-                                      {formatDuration(apt.durationMin, language)}
-                                      {apt.isManual ? ` · ${t.admin.manualTag}` : ''}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1">
-                                      <Phone className="h-3.5 w-3.5 text-zinc-400" />
-                                      <span className="font-mono">{apt.clientWhatsapp}</span>
-                                    </span>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => navigate({ screen: 'magic', token: apt.token })}
-                                    className="text-xs text-zinc-300 hover:text-white inline-flex items-center gap-1 underline underline-offset-4"
-                                  >
-                                    <Ticket className="h-3.5 w-3.5 text-[var(--niche-accent)]" />
-                                    <span>{t.admin.viewMagicLink}</span>
-                                  </button>
+                                  )}
                                 </div>
 
-                                {(apt.noShowCharged ||
-                                  (apt.paymentStatus !== 'none' && apt.paidAmount) ||
-                                  (apt.previousTime && apt.status === 'reagendada')) && (
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                                    {apt.noShowCharged && (
-                                      <span className="text-orange-300 font-medium">
-                                        {t.admin.noShowChargedTag(
-                                          formatCurrency(
-                                            apt.paidAmount ?? business.payment.noShowFeeAmount,
-                                            language
-                                          )
-                                        )}
-                                      </span>
-                                    )}
-                                    {!apt.noShowCharged &&
-                                      apt.paymentStatus !== 'none' &&
-                                      apt.paidAmount && (
-                                        <span className="text-emerald-300 font-medium">
-                                          {apt.paymentStatus === 'no_show_authorized'
-                                            ? t.admin.noShowAuthTag(
-                                                formatCurrency(apt.paidAmount, language)
-                                              )
-                                            : t.admin.paidDepositTag(
-                                                formatCurrency(apt.paidAmount, language)
-                                              )}
-                                        </span>
-                                      )}
-                                    {apt.previousTime && apt.status === 'reagendada' && (
-                                      <span className="text-zinc-400">
-                                        {t.admin.previousSlot}{' '}
-                                        {formatShortDate(
-                                          apt.previousDateISO || apt.dateISO,
-                                          language
-                                        )}{' '}
-                                        {apt.previousTime}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-
-                                {/* Owner Action Buttons */}
-                                <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setWhatsappOpenId(isWaOpen ? null : apt.id)
-                                    }
-                                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
-                                      isWaOpen
-                                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100'
-                                        : 'bg-emerald-500/10 hover:bg-emerald-500/18 border-emerald-400/25 text-emerald-200'
-                                    }`}
-                                  >
-                                    <MessageCircle className="h-3.5 w-3.5" />
-                                    <span>{t.admin.whatsappBtn}</span>
-                                  </button>
-
-                                  {apt.status !== 'completada' && apt.status !== 'cancelada' && (
+                                {/* Primary 2 Actions */}
+                                <div className="flex items-center gap-2">
+                                  {apt.status !== 'completada' && apt.status !== 'cancelada' ? (
                                     <button
                                       type="button"
                                       onClick={() => handleMarkAttended(apt)}
-                                      className="min-h-[38px] px-3 rounded-xl bg-sky-500/12 hover:bg-sky-500/22 border border-sky-400/25 text-xs font-medium text-sky-200 flex items-center gap-1.5 transition-colors"
+                                      className="flex-1 min-h-[38px] px-3 rounded-xl bg-white/[0.09] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
                                     >
-                                      <CheckCheck className="h-3.5 w-3.5" />
+                                      <CheckCheck className="h-3.5 w-3.5 text-emerald-300" />
                                       <span>{t.admin.attendedAction}</span>
                                     </button>
-                                  )}
-
-                                  {apt.status !== 'no_show' &&
-                                    apt.status !== 'completada' &&
-                                    apt.status !== 'cancelada' && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleMarkNoShow(apt)}
-                                        className="min-h-[38px] px-3 rounded-xl bg-orange-500/12 hover:bg-orange-500/22 border border-orange-400/25 text-xs font-medium text-orange-200 flex items-center gap-1.5 transition-colors"
-                                      >
-                                        <AlertOctagon className="h-3.5 w-3.5" />
-                                        <span>{t.admin.noShowAction}</span>
-                                      </button>
-                                    )}
-
-                                  {apt.status !== 'confirmada' && (
+                                  ) : (
                                     <button
                                       type="button"
                                       onClick={() =>
                                         updateAppointmentStatus(apt.token, 'confirmada')
                                       }
-                                      className="min-h-[38px] px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-zinc-200"
+                                      className="flex-1 min-h-[38px] px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-zinc-200"
                                     >
                                       {t.admin.confirmAction}
                                     </button>
                                   )}
 
-                                  {apt.status !== 'cancelada' && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateAppointmentStatus(apt.token, 'cancelada')
-                                      }
-                                      className="min-h-[38px] px-3 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-400/25 text-xs font-medium text-rose-200"
-                                    >
-                                      {t.admin.cancelAction}
-                                    </button>
-                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setWhatsappOpenId(isWaOpen ? null : apt.id)}
+                                    className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                                      isWaOpen
+                                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100'
+                                        : 'bg-white/[0.05] hover:bg-white/[0.09] border-white/10 text-zinc-200'
+                                    }`}
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
+                                    <span>{t.admin.whatsappBtn}</span>
+                                  </button>
+                                </div>
+
+                                {/* Subtle Secondary Links Row */}
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+                                  <div className="flex items-center gap-3">
+                                    {apt.status !== 'no_show' &&
+                                      apt.status !== 'completada' &&
+                                      apt.status !== 'cancelada' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleMarkNoShow(apt)}
+                                          className="text-zinc-400 hover:text-orange-300 transition-colors"
+                                        >
+                                          {t.admin.noShowAction}
+                                        </button>
+                                      )}
+                                    {apt.status !== 'cancelada' && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateAppointmentStatus(apt.token, 'cancelada')
+                                        }
+                                        className="text-zinc-400 hover:text-rose-300 transition-colors"
+                                      >
+                                        {t.admin.cancelAction}
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => navigate({ screen: 'magic', token: apt.token })}
+                                    className="text-zinc-400 hover:text-white inline-flex items-center gap-1 transition-colors"
+                                  >
+                                    <Ticket className="h-3.5 w-3.5 text-[var(--niche-accent)]" />
+                                    <span>{t.admin.viewMagicLink}</span>
+                                  </button>
                                 </div>
 
                                 {/* Inline WhatsApp Reminder Drawer */}
@@ -1240,7 +1293,7 @@ export function AdminPanelScreen() {
                                         onClick={() =>
                                           handleCopyWhatsappMsg(apt.id, reminder.message)
                                         }
-                                        className="min-h-[38px] px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 text-xs font-medium inline-flex items-center gap-1.5"
+                                        className="min-h-[36px] px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 text-xs font-medium inline-flex items-center gap-1.5"
                                       >
                                         {copiedWaId === apt.id ? (
                                           <>
@@ -1258,7 +1311,7 @@ export function AdminPanelScreen() {
                                         href={reminder.waUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="min-h-[38px] px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] text-zinc-100 text-xs font-medium inline-flex items-center gap-1.5"
+                                        className="min-h-[36px] px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] text-zinc-100 text-xs font-medium inline-flex items-center gap-1.5"
                                       >
                                         <ExternalLink className="h-3.5 w-3.5" />
                                         <span>{t.admin.whatsappOpenApp}</span>
@@ -1281,10 +1334,39 @@ export function AdminPanelScreen() {
 
         {/* ==================== VIEW 2: MI NEGOCIO (Organized Settings Menu) ==================== */}
         {primaryTab === 'negocio' && businessSection === null && (
-          <section className="space-y-3">
-            <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              {t.admin.businessMenuTitle}
-            </h2>
+          <section className="space-y-4">
+            {/* Compact Public Page Share Strip */}
+            <div className="glass-surface rounded-2xl p-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-zinc-400">{t.admin.bookingLinkLabel}</div>
+                <div className="text-xs font-mono text-zinc-200 truncate mt-0.5">
+                  {publicBookingUrl}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyBookingLink}
+                  className="min-h-[38px] px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors"
+                >
+                  {copiedLink ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedLink ? t.admin.copiedShort : t.admin.copyLinkShort}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ screen: 'booking', slug: business.slug })}
+                  aria-label={t.admin.viewPublic}
+                  title={t.admin.viewPublic}
+                  className="min-h-[38px] min-w-[38px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 flex items-center justify-center transition-colors"
+                >
+                  <ExternalLink className="h-4 w-4 text-[var(--niche-accent)]" />
+                </button>
+              </div>
+            </div>
 
             <div className="glass-surface rounded-3xl divide-y divide-white/[0.07] overflow-hidden">
               {(
@@ -1933,6 +2015,13 @@ export function AdminPanelScreen() {
           setPrimaryTab('negocio');
           setBusinessSection('notificaciones');
         }}
+      />
+
+      {/* Boss AI Agent Drawer */}
+      <AdminAgentSheet
+        open={agentOpen}
+        onClose={() => setAgentOpen(false)}
+        onActionExecuted={showSavedToast}
       />
     </main>
   );

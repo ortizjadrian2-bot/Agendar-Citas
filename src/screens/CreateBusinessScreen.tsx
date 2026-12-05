@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,6 +32,7 @@ import { DEFAULT_HOURS, useApp } from '../context/AppContext';
 import {
   COUNTRY_CODES,
   DAY_LABELS,
+  getDefaultCountryCodeForLanguage,
   PAYMENT_METHOD_LABELS,
   PAYMENT_POLICY_META,
 } from '../i18n/translations';
@@ -111,7 +112,7 @@ export function CreateBusinessScreen() {
   const [name, setName] = useState('');
   const [category, setCategory] = useState(() => getNicheConfig('barberia').category[language]);
   const [address, setAddress] = useState('');
-  const [countryCode, setCountryCode] = useState(language === 'pt-BR' ? '+55' : '+52');
+  const [countryCode, setCountryCode] = useState(() => getDefaultCountryCodeForLanguage(language));
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [pin, setPin] = useState('');
   const [cancelLimitHours, setCancelLimitHours] = useState(4);
@@ -173,11 +174,13 @@ export function CreateBusinessScreen() {
     setErrorMsg(null);
   };
 
+  useEffect(() => {
+    setCountryCode(getDefaultCountryCodeForLanguage(language));
+  }, [language]);
+
   const handleLanguageSwitch = (nextLang: AppLanguage) => {
     setLanguage(nextLang);
-    if (!whatsappNumber.trim()) {
-      setCountryCode(nextLang === 'pt-BR' ? '+55' : '+52');
-    }
+    setCountryCode(getDefaultCountryCodeForLanguage(nextLang));
     const cfg = getNicheConfig(selectedNiche);
     if (category === cfg.category.es || category === cfg.category['pt-BR']) {
       setCategory(cfg.category[nextLang]);
@@ -450,8 +453,8 @@ export function CreateBusinessScreen() {
     setName(cfg.sampleName[language]);
     setCategory(cfg.category[language]);
     setAddress(cfg.sampleAddress[language]);
-    setCountryCode(language === 'pt-BR' ? '+55' : '+52');
-    setWhatsappNumber(language === 'pt-BR' ? '11 98420-3319' : '55 4190 8821');
+    setCountryCode(getDefaultCountryCodeForLanguage(language));
+    setWhatsappNumber(language === 'pt-BR' ? '11 98420-3319' : '(305) 555-0192');
     setPin('2468');
     setCancelLimitHours(4);
     setHasProfessionals(true);
@@ -795,18 +798,10 @@ export function CreateBusinessScreen() {
             {step === 1 && (
               <div className="space-y-5">
                 {/* Business Niche Selector (BEFORE Business Name) */}
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-zinc-200">
-                        {t.create.nicheLabel}
-                      </span>
-                      <span className="text-[11px] text-zinc-400">
-                        {t.create.nicheStyleBadge(activeNiche.fontLabel)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">{t.create.nicheHint}</p>
-                  </div>
+                <div className="space-y-2.5">
+                  <span className="block text-sm font-medium text-zinc-200">
+                    {t.create.nicheLabel}
+                  </span>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {NICHE_LIST.map((nicheId) => {
@@ -819,66 +814,27 @@ export function CreateBusinessScreen() {
                           data-niche={nicheId}
                           aria-pressed={isActive}
                           onClick={() => handleSelectNiche(nicheId)}
-                          className={`niche-canvas min-h-[60px] rounded-2xl px-3 py-2.5 text-left transition-all duration-150 active:scale-[0.98] border flex items-center gap-2.5 ${
+                          className={`niche-canvas min-h-[48px] rounded-2xl px-3 py-2 text-left transition-all duration-150 active:scale-[0.98] border flex items-center gap-2.5 ${
                             isActive
                               ? 'border-[var(--niche-accent-border)] bg-[var(--niche-accent-soft)] text-white shadow-[0_6px_18px_var(--niche-accent-shadow)]'
                               : 'border-white/[0.09] bg-black/30 text-zinc-300 hover:bg-white/[0.06] hover:text-white'
                           }`}
                         >
                           <span
-                            className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
+                            className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
                               isActive
                                 ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] border-[var(--niche-accent)]'
                                 : 'bg-white/[0.05] text-[var(--niche-accent)] border-white/10'
                             }`}
                           >
-                            <NicheIcon niche={nicheId} className="h-4 w-4" />
+                            <NicheIcon niche={nicheId} className="h-3.5 w-3.5" />
                           </span>
-                          <div className="min-w-0">
-                            <div className="niche-display text-xs sm:text-sm font-semibold leading-tight truncate">
-                              {cfg.label[language]}
-                            </div>
-                            <div className="text-[10px] text-zinc-400 truncate mt-0.5">
-                              4 {language === 'pt-BR' ? 'serviços' : 'servicios'}
-                            </div>
-                          </div>
+                          <span className="niche-display text-xs sm:text-sm font-semibold leading-tight truncate">
+                            {cfg.label[language]}
+                          </span>
                         </button>
                       );
                     })}
-                  </div>
-
-                  {/* Compact Hero & Theme Preview Strip (mobile + desktop visual feedback) */}
-                  <div
-                    data-niche={selectedNiche}
-                    className="niche-canvas lg:hidden rounded-2xl overflow-hidden border border-[var(--niche-accent-border-subtle)]"
-                  >
-                    <div className="relative h-24 w-full">
-                      {!previewImgFailed ? (
-                        <img
-                          src={activeNiche.coverImage}
-                          alt={activeNiche.label[language]}
-                          referrerPolicy="no-referrer"
-                          onError={() => setPreviewImgFailed(true)}
-                          className="h-full w-full object-cover object-center opacity-80"
-                        />
-                      ) : (
-                        <div className="h-full w-full bg-white/[0.04]" />
-                      )}
-                      <div className="absolute inset-0 niche-hero-fade" />
-                      <div className="absolute inset-x-0 bottom-0 px-3.5 pb-2.5 flex items-end justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-medium text-[var(--niche-accent)] truncate">
-                            {activeNiche.category[language]}
-                          </div>
-                          <div className="niche-display text-base font-semibold text-white truncate">
-                            {name.trim() || activeNiche.sampleName[language]}
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-mono text-zinc-300 whitespace-nowrap shrink-0">
-                          {activeNiche.fontLabel}
-                        </span>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
