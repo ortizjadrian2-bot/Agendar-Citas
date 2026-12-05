@@ -9,6 +9,7 @@ import {
   Coffee,
   Copy,
   CreditCard,
+  Globe,
   Landmark,
   Loader2,
   Lock,
@@ -22,6 +23,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { getTimezoneOptionLabel } from '../config/timezones';
 import { useApp } from '../context/AppContext';
 import {
   COUNTRY_CODES,
@@ -994,6 +996,20 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   {t.booking.slotsCount(freeSlots.length)}
                 </span>
               </div>
+
+              {business.timezone && (
+                <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                  <Globe
+                    className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {t.booking.timezoneNotice(
+                      getTimezoneOptionLabel(business.timezone, language).shortLabel
+                    )}
+                  </span>
+                </div>
+              )}
 
               {business.hasBreak && business.breaks.length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">

@@ -237,7 +237,7 @@ export function AdminQuickActionSheet({
 
   useEffect(() => {
     if (open) {
-      setMode(lockedProfessionalName ? 'block' : initialMode);
+      setMode(initialMode);
       // Default to today if open, otherwise next open day within 7 days
       let defaultDate = getLocalDateISO(0);
       for (let i = 0; i < 7; i++) {
@@ -343,9 +343,9 @@ export function AdminQuickActionSheet({
         : `${business.whatsappCountryCode} ${clientWhatsapp.trim()}`
       : `${business.whatsappCountryCode} —`;
 
-    const resolvedPro = business.hasProfessionals
-      ? professionalName || business.professionals[0]?.name
-      : undefined;
+    const resolvedPro =
+      lockedProfessionalName ||
+      (business.hasProfessionals ? professionalName || business.professionals[0]?.name : undefined);
 
     const slotCheck = validateSlotAvailability({
       dateISO,
@@ -368,6 +368,9 @@ export function AdminQuickActionSheet({
       professionalName: resolvedPro,
       paymentStatus: 'none',
       isManual: true,
+      bookedBy: lockedProfessionalName
+        ? { role: 'professional', actorName: lockedProfessionalName }
+        : { role: 'owner' },
     });
 
     onSuccess(t.admin.toasts.manualCreated);
@@ -425,41 +428,39 @@ export function AdminQuickActionSheet({
             </button>
           </div>
 
-          {/* Mode Switcher (hidden when professional is locked to self-blocking) */}
-          {!lockedProfessionalName && (
-            <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/35 p-1 border border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('manual');
-                  setErrorMsg(null);
-                }}
-                className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
-                  mode === 'manual'
-                    ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
-              >
-                <CalendarPlus className="h-4 w-4 shrink-0" />
-                <span>{t.admin.sheetTabManual}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('block');
-                  setErrorMsg(null);
-                }}
-                className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
-                  mode === 'block'
-                    ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
-              >
-                <Lock className="h-4 w-4 shrink-0" />
-                <span>{t.admin.sheetTabBlock}</span>
-              </button>
-            </div>
-          )}
+          {/* Mode Switcher */}
+          <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/35 p-1 border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('manual');
+                setErrorMsg(null);
+              }}
+              className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                mode === 'manual'
+                  ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
+                  : 'text-zinc-300 hover:text-white'
+              }`}
+            >
+              <CalendarPlus className="h-4 w-4 shrink-0" />
+              <span>{t.admin.sheetTabManual}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('block');
+                setErrorMsg(null);
+              }}
+              className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                mode === 'block'
+                  ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
+                  : 'text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Lock className="h-4 w-4 shrink-0" />
+              <span>{t.admin.sheetTabBlock}</span>
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Body */}
@@ -530,28 +531,30 @@ export function AdminQuickActionSheet({
                 </div>
               </div>
 
-              {business.hasProfessionals && business.professionals.length > 0 && (
-                <div>
-                  <label
-                    htmlFor="manual-pro"
-                    className="block text-xs font-medium text-zinc-300 mb-1.5"
-                  >
-                    {t.common.professional}
-                  </label>
-                  <select
-                    id="manual-pro"
-                    value={professionalName}
-                    onChange={(e) => setProfessionalName(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl bg-black/45 border border-white/12 px-3 text-sm text-white focus:outline-none focus:border-[var(--niche-accent)]"
-                  >
-                    {business.professionals.map((pro) => (
-                      <option key={pro.id} value={pro.name} className="bg-[#11131B]">
-                        {pro.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+              {!lockedProfessionalName &&
+                business.hasProfessionals &&
+                business.professionals.length > 0 && (
+                  <div>
+                    <label
+                      htmlFor="manual-pro"
+                      className="block text-xs font-medium text-zinc-300 mb-1.5"
+                    >
+                      {t.common.professional}
+                    </label>
+                    <select
+                      id="manual-pro"
+                      value={professionalName}
+                      onChange={(e) => setProfessionalName(e.target.value)}
+                      className="w-full min-h-[44px] rounded-xl bg-black/45 border border-white/12 px-3 text-sm text-white focus:outline-none focus:border-[var(--niche-accent)]"
+                    >
+                      {business.professionals.map((pro) => (
+                        <option key={pro.id} value={pro.name} className="bg-[#11131B]">
+                          {pro.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
               {/* Compact Mini Calendar */}
               <div>

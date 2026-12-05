@@ -11,6 +11,7 @@ import {
   AppointmentStatus,
   BlockedSlot,
   BookingConflictReason,
+  BookingOrigin,
   BusinessConfig,
   BusinessNiche,
   DaySchedule,
@@ -50,9 +51,9 @@ export const DEFAULT_HOURS: DaySchedule[] = [
 
 export const DEFAULT_PAYMENT: PaymentConfig = {
   policy: 'percent_deposit',
-  fixedAmount: 100,
+  fixedAmount: 20,
   percentAmount: 30,
-  noShowFeeAmount: 150,
+  noShowFeeAmount: 25,
   acceptedMethods: ['card', 'pix', 'transfer'],
 };
 
@@ -76,6 +77,7 @@ const INITIAL_BUSINESS: BusinessConfig = {
   whatsappCountryCode: '+1',
   whatsappNumber: '(305) 555-0148',
   whatsapp: '+1 305 555 0148',
+  timezone: 'America/New_York',
   pin: '1234',
   cancelLimitHours: 4,
   hasProfessionals: true,
@@ -97,28 +99,28 @@ const INITIAL_BUSINESS: BusinessConfig = {
       name: 'Corte de Autor',
       description: 'Diagnóstico capilar, corte a tijera y máquina, lavado relajante y peinado.',
       durationMin: 60,
-      price: 380,
+      price: 45,
     },
     {
       id: 'srv-2',
       name: 'Barba & Toalla Caliente',
       description: 'Perfilado a navaja, aromaterapia con toallas calientes y bálsamo hidratante.',
       durationMin: 30,
-      price: 260,
+      price: 30,
     },
     {
       id: 'srv-3',
       name: 'Ritual Corte + Barba',
       description: 'Servicio integral de corte personalizado, diseño de barba y exfoliación suave.',
       durationMin: 90,
-      price: 580,
+      price: 70,
     },
     {
       id: 'srv-4',
       name: 'Limpieza Facial Express',
       description: 'Vapor ozono, mascarilla purificante de carbón y masaje craneal.',
       durationMin: 30,
-      price: 320,
+      price: 40,
     },
   ],
 };
@@ -138,15 +140,16 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Corte de Autor',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
-      price: 380,
+      price: 45,
       dateISO: today,
       time: '09:00',
       endTime: '10:00',
       clientName: 'Andrés Morales',
       clientWhatsapp: '+1 305 555 0112',
       professionalName: 'Mateo Ríos',
+      bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
-      paidAmount: 114,
+      paidAmount: 14,
       paymentMethod: 'card',
       status: 'completada',
       createdAt: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
@@ -160,15 +163,16 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Barba & Toalla Caliente',
       serviceNames: ['Barba & Toalla Caliente'],
       durationMin: 30,
-      price: 260,
+      price: 30,
       dateISO: today,
       time: '09:30',
       endTime: '10:00',
       clientName: 'Carlos Vega',
       clientWhatsapp: '+1 305 555 0184',
       professionalName: 'Camila Duarte',
+      bookedBy: { role: 'professional', actorName: 'Camila Duarte' },
       paymentStatus: 'deposit_paid',
-      paidAmount: 78,
+      paidAmount: 9,
       paymentMethod: 'card',
       status: 'completada',
       createdAt: new Date(Date.now() - 1000 * 60 * 210).toISOString(),
@@ -182,15 +186,16 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Corte de Autor + Barba & Toalla Caliente',
       serviceNames: ['Corte de Autor', 'Barba & Toalla Caliente'],
       durationMin: 90,
-      price: 640,
+      price: 75,
       dateISO: tomorrow,
       time: '11:30',
       endTime: '13:00',
       clientName: 'Mateo Valdivia',
       clientWhatsapp: '+1 305 555 0131',
       professionalName: 'Mateo Ríos',
+      bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
-      paidAmount: 192,
+      paidAmount: 23,
       paymentMethod: 'card',
       status: 'confirmada',
       createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
@@ -204,15 +209,16 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Corte de Autor',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
-      price: 380,
+      price: 45,
       dateISO: today,
       time: '10:30',
       endTime: '11:30',
       clientName: 'Sebastián Paredes',
-      clientWhatsapp: '+52 55 6741 2290',
+      clientWhatsapp: '+1 305 555 0144',
       professionalName: 'Mateo Ríos',
+      bookedBy: { role: 'professional', actorName: 'Mateo Ríos' },
       paymentStatus: 'deposit_paid',
-      paidAmount: 114,
+      paidAmount: 14,
       paymentMethod: 'pix',
       status: 'confirmada',
       createdAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
@@ -226,15 +232,16 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Barba & Toalla Caliente',
       serviceNames: ['Barba & Toalla Caliente'],
       durationMin: 30,
-      price: 260,
+      price: 30,
       dateISO: today,
       time: '13:00',
       endTime: '13:30',
       clientName: 'Diego Alcántara',
-      clientWhatsapp: '+52 55 9012 4518',
+      clientWhatsapp: '+1 305 555 0162',
       professionalName: 'Camila Duarte',
+      bookedBy: { role: 'owner' },
       paymentStatus: 'deposit_paid',
-      paidAmount: 78,
+      paidAmount: 9,
       paymentMethod: 'card',
       status: 'reagendada',
       createdAt: new Date(Date.now() - 1000 * 60 * 500).toISOString(),
@@ -250,15 +257,16 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Corte de Autor',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
-      price: 380,
+      price: 45,
       dateISO: today,
       time: '16:30',
       endTime: '17:30',
       clientName: 'Emiliano Cruz',
-      clientWhatsapp: '+52 55 2450 7731',
+      clientWhatsapp: '+1 305 555 0177',
       professionalName: 'Camila Duarte',
+      bookedBy: { role: 'client' },
       paymentStatus: 'no_show_authorized',
-      paidAmount: 150,
+      paidAmount: 25,
       paymentMethod: 'card',
       status: 'confirmada',
       createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
@@ -272,13 +280,14 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Limpieza Facial Express',
       serviceNames: ['Limpieza Facial Express'],
       durationMin: 30,
-      price: 320,
+      price: 40,
       dateISO: today,
       time: '18:00',
       endTime: '18:30',
       clientName: 'Lucas Mendoza',
-      clientWhatsapp: '+52 55 8114 3902',
+      clientWhatsapp: '+1 305 555 0195',
       professionalName: 'Mateo Ríos',
+      bookedBy: { role: 'client' },
       paymentStatus: 'none',
       status: 'cancelada',
       createdAt: new Date(Date.now() - 1000 * 60 * 720).toISOString(),
@@ -292,15 +301,16 @@ function createInitialAppointments(): Appointment[] {
       serviceName: 'Ritual Corte + Barba',
       serviceNames: ['Ritual Corte + Barba'],
       durationMin: 90,
-      price: 580,
+      price: 70,
       dateISO: inTwoDays,
       time: '15:00',
       endTime: '16:30',
       clientName: 'Nicolás Herrera',
-      clientWhatsapp: '+52 55 5389 1640',
+      clientWhatsapp: '+1 305 555 0153',
       professionalName: 'Camila Duarte',
+      bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
-      paidAmount: 174,
+      paidAmount: 21,
       paymentMethod: 'transfer',
       status: 'confirmada',
       createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
@@ -356,6 +366,7 @@ interface AppointmentMutationInput {
   paidAmount?: number;
   paymentMethod?: PaymentMethodId;
   isManual?: boolean;
+  bookedBy?: BookingOrigin;
   ignoreHoldId?: string;
 }
 
@@ -385,6 +396,7 @@ interface BusinessProfileUpdate {
   name?: string;
   category?: string;
   address?: string;
+  timezone?: string;
   pin?: string;
   niche?: BusinessNiche;
   coverImage?: string;
@@ -441,7 +453,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguage] = useState<AppLanguage>('es');
+  const [language, setLanguageState] = useState<AppLanguage>('es');
   const [route, setRoute] = useState<AppRoute>(() =>
     parseLocationToRoute(window.location.pathname, window.location.search)
   );
@@ -497,6 +509,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => notifications.filter((n) => !n.read).length,
     [notifications]
   );
+
+  const setLanguage = (nextLang: AppLanguage) => {
+    if (nextLang === language) return;
+    setLanguageState(nextLang);
+
+    // Sync demo business & appointment figures cleanly between USD ($) and BRL (R$)
+    if (business.id === 'biz-demo') {
+      const nicheCfg = getNicheConfig(business.niche);
+      const priceById: Record<string, number> = {};
+      const updatedServices = business.services.map((srv) => {
+        const preset = nicheCfg.presetServices.find((p) => p.key === srv.id);
+        const nextPrice = preset ? preset.price[nextLang] : srv.price;
+        priceById[srv.id] = nextPrice;
+        return { ...srv, price: nextPrice };
+      });
+
+      setBusiness((currBiz) => {
+        if (currBiz.id !== 'biz-demo') return currBiz;
+        return {
+          ...currBiz,
+          timezone: nextLang === 'pt-BR' ? 'America/Sao_Paulo' : 'America/New_York',
+          services: updatedServices,
+          payment: {
+            ...currBiz.payment,
+            fixedAmount: nextLang === 'pt-BR' ? 40 : 20,
+            noShowFeeAmount: nextLang === 'pt-BR' ? 50 : 25,
+          },
+        };
+      });
+
+      setAppointments((currApts) =>
+        currApts.map((apt) => {
+          if (apt.businessSlug !== business.slug) return apt;
+          const matchedSum = apt.serviceIds.reduce((sum, sid) => sum + (priceById[sid] ?? 0), 0);
+          if (matchedSum <= 0) return apt;
+          let nextPaid = apt.paidAmount;
+          if (apt.paymentStatus === 'deposit_paid') {
+            nextPaid = Math.round((matchedSum * business.payment.percentAmount) / 100);
+          } else if (apt.paymentStatus === 'no_show_authorized') {
+            nextPaid = nextLang === 'pt-BR' ? 50 : 25;
+          }
+          return { ...apt, price: matchedSum, paidAmount: nextPaid };
+        })
+      );
+    }
+  };
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -655,6 +713,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ? nicheCfg.category[language]
               : prev.category,
         address: patch.address !== undefined ? patch.address : prev.address,
+        timezone: patch.timezone !== undefined ? patch.timezone : prev.timezone,
         pin: patch.pin !== undefined ? patch.pin : prev.pin,
         coverImage:
           patch.coverImage !== undefined
@@ -748,12 +807,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     paidAmount,
     paymentMethod,
     isManual = false,
+    bookedBy,
     ignoreHoldId,
   }) => {
     const token = generateMagicToken();
     const totalDuration = services.reduce((sum, s) => sum + s.durationMin, 0);
     const totalPrice = services.reduce((sum, s) => sum + s.price, 0);
     const serviceNames = services.map((s) => s.name);
+    const resolvedOrigin: BookingOrigin =
+      bookedBy ?? (isManual ? { role: 'owner' } : { role: 'client' });
 
     const newApt: Appointment = {
       id: `apt-${Date.now()}`,
@@ -771,6 +833,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clientName: clientName.trim(),
       clientWhatsapp: clientWhatsapp.trim(),
       professionalName,
+      bookedBy: resolvedOrigin,
       paymentStatus,
       paidAmount,
       paymentMethod,
@@ -784,12 +847,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     setLastMagicToken(token);
 
-    // Notify business owner when a client books publicly
-    if (!isManual) {
+    // Notify business owner when a client books publicly or when a professional adds a manual booking
+    if (resolvedOrigin.role === 'client') {
       const dict = getTranslations(language);
       pushOwnerNotification(
         'new_booking',
         dict.admin.notifications.liveNewTitle,
+        `${newApt.clientName} · ${newApt.serviceName} · ${formatShortDate(dateISO, language)} (${formatTimeRange(time, newApt.endTime)})`,
+        token
+      );
+    } else if (resolvedOrigin.role === 'professional') {
+      const dict = getTranslations(language);
+      const actor = resolvedOrigin.actorName || professionalName || '';
+      pushOwnerNotification(
+        'new_booking',
+        dict.admin.proPanel.proBookedNotifTitle(actor),
         `${newApt.clientName} · ${newApt.serviceName} · ${formatShortDate(dateISO, language)} (${formatTimeRange(time, newApt.endTime)})`,
         token
       );

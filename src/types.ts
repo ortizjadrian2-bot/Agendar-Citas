@@ -102,6 +102,7 @@ export interface BusinessConfig {
   whatsappCountryCode: string;
   whatsappNumber: string;
   whatsapp: string;
+  timezone: string;
   pin: string;
   cancelLimitHours: number;
   hasProfessionals: boolean;
@@ -126,6 +127,13 @@ export type AppointmentStatus =
 
 export type AppointmentPaymentStatus = 'none' | 'deposit_paid' | 'no_show_authorized';
 
+export type BookingSourceRole = 'client' | 'owner' | 'professional';
+
+export interface BookingOrigin {
+  role: BookingSourceRole;
+  actorName?: string;
+}
+
 export interface Appointment {
   id: string;
   token: string;
@@ -142,6 +150,7 @@ export interface Appointment {
   clientName: string;
   clientWhatsapp: string;
   professionalName?: string;
+  bookedBy?: BookingOrigin;
   paymentStatus: AppointmentPaymentStatus;
   paidAmount?: number;
   paymentMethod?: PaymentMethodId;

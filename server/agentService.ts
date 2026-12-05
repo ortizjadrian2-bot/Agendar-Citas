@@ -675,11 +675,11 @@ export async function runBossAgent(req: AgentChatRequest): Promise<AgentChatResp
   const isPt = req.language === 'pt-BR';
   const { snapshot, todayISO, currentTimeHHMM } = req;
   const tomorrowISO = addDaysISO(todayISO, 1);
-  const currency = isPt ? 'R$' : '$';
+  const currency = isPt ? 'R$ ' : '$';
 
   const systemInstruction = isPt
     ? `Você é o Agente de IA executivo do painel de gestão de "${snapshot.name}" (${snapshot.category}).
-Data de hoje: ${todayISO} (${currentTimeHHMM}). Amanhã: ${tomorrowISO}. Moeda: ${currency}.
+Data de hoje: ${todayISO} (${currentTimeHHMM}). Amanhã: ${tomorrowISO}. Moeda: Reais brasileiros (R$, formato brasileiro ex: R$ 85,00).
 Seu papel é ajudar o dono do negócio a:
 1. Consultar agenda, clientes, horários livres e faturamento com precisão.
 2. Auditar e avaliar o negócio (cancelamentos, no-shows, serviços mais lucrativos, horários ociosos, política de sinal).
@@ -694,7 +694,7 @@ Regras críticas:
 - Profissionais: ${snapshot.hasProfessionals ? snapshot.professionals.map((p) => p.name).join(', ') : 'Atendimento individual (sem equipe)'}.
 - Política atual: cancelamento até ${snapshot.cancelLimitHours}h antes; pagamento: ${snapshot.payment.policy}.`
     : `Eres el Agente de IA ejecutivo del panel de control de "${snapshot.name}" (${snapshot.category}).
-Fecha de hoy: ${todayISO} (${currentTimeHHMM}). Mañana: ${tomorrowISO}. Moneda: ${currency}.
+Fecha de hoy: ${todayISO} (${currentTimeHHMM}). Mañana: ${tomorrowISO}. Moneda: Dólares estadounidenses ($, formato USD ej: $45).
 Tu rol es ayudar al dueño del negocio a:
 1. Consultar agenda, clientes, horarios libres e ingresos con datos exactos.
 2. Auditar y evaluar el negocio (cancelaciones, inasistencias/no-show, servicios más rentables, horas muertas, política de anticipo).

@@ -257,6 +257,7 @@ export function AdminAgentSheet({ open, onClose, onActionExecuted }: AdminAgentS
           professionalName: action.payload.professionalName,
           paymentStatus: 'none',
           isManual: true,
+          bookedBy: { role: 'owner' },
         });
         break;
       }

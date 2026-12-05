@@ -24,6 +24,7 @@ export interface CalendarEventInput {
   dateISO: string; // YYYY-MM-DD
   startTime: string; // HH:mm
   endTime: string; // HH:mm
+  timeZone?: string; // IANA timezone (e.g. "America/New_York", "America/Sao_Paulo")
 }
 
 export interface CreatedCalendarEvent {
@@ -72,26 +73,45 @@ export async function calendarSignOut(): Promise<void> {
 }
 
 /**
- * Formats a local date (YYYY-MM-DD) and time (HH:mm) into an RFC3339 string
- * with the browser's local timezone offset (e.g. "2026-12-05T11:30:00-08:00").
+ * Formats a date (YYYY-MM-DD) and time (HH:mm) into an RFC3339 string using
+ * the target IANA timezone offset (e.g. "2026-12-05T11:30:00-05:00").
  */
-function buildLocalRfc3339(dateISO: string, timeHHMM: string): string {
+function buildZonedRfc3339(dateISO: string, timeHHMM: string, timeZone: string): string {
   const [year, month, day] = dateISO.split('-').map(Number);
   const [hour, minute] = timeHHMM.split(':').map(Number);
-  const localDate = new Date(year, (month || 1) - 1, day || 1, hour || 0, minute || 0, 0, 0);
+  const y = String(year || 2026).padStart(4, '0');
+  const m = String(month || 1).padStart(2, '0');
+  const d = String(day || 1).padStart(2, '0');
+  const hh = String(hour || 0).padStart(2, '0');
+  const mm = String(minute || 0).padStart(2, '0');
 
+  try {
+    const probeUtc = new Date(Date.UTC(year || 2026, (month || 1) - 1, day || 1, hour || 0, minute || 0));
+    const tzNamePart = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'longOffset',
+    })
+      .formatToParts(probeUtc)
+      .find((p) => p.type === 'timeZoneName')?.value;
+
+    // longOffset yields "GMT-05:00", "GMT+01:00", or "GMT" (UTC)
+    if (tzNamePart === 'GMT') {
+      return `${y}-${m}-${d}T${hh}:${mm}:00Z`;
+    }
+    const match = tzNamePart?.match(/^GMT([+-]\d{2}:\d{2})$/);
+    if (match) {
+      return `${y}-${m}-${d}T${hh}:${mm}:00${match[1]}`;
+    }
+  } catch {
+    // Fallback to browser local offset below
+  }
+
+  const localDate = new Date(year || 2026, (month || 1) - 1, day || 1, hour || 0, minute || 0, 0, 0);
   const offsetMin = -localDate.getTimezoneOffset();
   const sign = offsetMin >= 0 ? '+' : '-';
   const absOffset = Math.abs(offsetMin);
   const offsetHours = String(Math.floor(absOffset / 60)).padStart(2, '0');
   const offsetMins = String(absOffset % 60).padStart(2, '0');
-
-  const y = String(localDate.getFullYear()).padStart(4, '0');
-  const m = String(localDate.getMonth() + 1).padStart(2, '0');
-  const d = String(localDate.getDate()).padStart(2, '0');
-  const hh = String(localDate.getHours()).padStart(2, '0');
-  const mm = String(localDate.getMinutes()).padStart(2, '0');
-
   return `${y}-${m}-${d}T${hh}:${mm}:00${sign}${offsetHours}:${offsetMins}`;
 }
 
@@ -99,9 +119,10 @@ export async function createGoogleCalendarEvent(
   accessToken: string,
   input: CalendarEventInput
 ): Promise<CreatedCalendarEvent> {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const startDateTime = buildLocalRfc3339(input.dateISO, input.startTime);
-  const endDateTime = buildLocalRfc3339(input.dateISO, input.endTime);
+  const timeZone =
+    input.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const startDateTime = buildZonedRfc3339(input.dateISO, input.startTime, timeZone);
+  const endDateTime = buildZonedRfc3339(input.dateISO, input.endTime, timeZone);
 
   const response = await fetch(
     'https://www.googleapis.com/calendar/v3/calendars/primary/events',

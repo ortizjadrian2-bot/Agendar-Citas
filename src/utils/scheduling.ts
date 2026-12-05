@@ -1,3 +1,4 @@
+import { getNowInTimezone } from '../config/timezones';
 import {
   AppLanguage,
   Appointment,
@@ -9,7 +10,17 @@ import {
   ProfessionalItem,
 } from '../types';
 
-export function getLocalDateISO(offsetDays = 0): string {
+export function getLocalDateISO(offsetDays = 0, timeZone?: string): string {
+  if (timeZone) {
+    const { dateISO } = getNowInTimezone(timeZone);
+    const [y, m, d] = dateISO.split('-').map(Number);
+    const base = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0, 0);
+    base.setDate(base.getDate() + offsetDays);
+    const year = base.getFullYear();
+    const month = String(base.getMonth() + 1).padStart(2, '0');
+    const day = String(base.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
   const date = new Date();
   date.setHours(12, 0, 0, 0);
   date.setDate(date.getDate() + offsetDays);
@@ -236,14 +247,12 @@ export function validateBookingSlot({
   }
 
   if (!isManual) {
-    const todayISO = getLocalDateISO(0);
+    const { dateISO: todayISO, minutes: nowMinutes } = getNowInTimezone(business.timezone, nowMs);
     if (dateISO < todayISO) {
       return { ok: false, reason: 'past_time' };
     }
     if (dateISO === todayISO) {
-      const now = new Date(nowMs);
-      const minAllowedStart =
-        now.getHours() * 60 + now.getMinutes() + DEFAULT_MIN_LEAD_TIME_MINUTES;
+      const minAllowedStart = nowMinutes + DEFAULT_MIN_LEAD_TIME_MINUTES;
       if (start < minAllowedStart) {
         return { ok: false, reason: 'past_time' };
       }
@@ -366,12 +375,10 @@ export function getTimeSlotsForDay(
   if (closeMin <= openMin) return [];
 
   const nowMs = Date.now();
-  const todayISO = getLocalDateISO(0);
+  const { dateISO: todayISO, minutes: nowMinutes } = getNowInTimezone(business.timezone, nowMs);
   const isToday = dateISO === todayISO;
   const isPastDay = dateISO < todayISO;
-  const nowDate = new Date(nowMs);
-  const minLeadMinute =
-    nowDate.getHours() * 60 + nowDate.getMinutes() + DEFAULT_MIN_LEAD_TIME_MINUTES;
+  const minLeadMinute = nowMinutes + DEFAULT_MIN_LEAD_TIME_MINUTES;
 
   const activeBookings = appointments.filter((appt) => {
     if (
@@ -512,7 +519,7 @@ export function buildUpcomingDays(
   const loc = DATE_STRINGS[lang];
   const days: SelectableDay[] = [];
   for (let i = 0; i < count; i++) {
-    const dateISO = getLocalDateISO(i);
+    const dateISO = getLocalDateISO(i, business.timezone);
     const date = parseLocalDateISO(dateISO);
     const jsDay = date.getDay();
     const schedule = business.hours.find((h) => h.jsDay === jsDay);
@@ -615,11 +622,20 @@ export function formatShortDate(dateISO: string, lang: AppLanguage = 'es'): stri
   return `${loc.shortWeekdays[date.getDay()]} ${date.getDate()} ${loc.shortMonths[date.getMonth()]}`;
 }
 
+export function getCurrencySymbol(lang: AppLanguage = 'es'): string {
+  return lang === 'pt-BR' ? 'R$' : '$';
+}
+
 export function formatCurrency(amount: number, lang: AppLanguage = 'es'): string {
+  const rounded = Math.round(amount * 100) / 100;
+  const hasCents = Math.abs(rounded - Math.round(rounded)) > 0.001;
+  const opts: Intl.NumberFormatOptions = hasCents
+    ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+    : { maximumFractionDigits: 0 };
   if (lang === 'pt-BR') {
-    return `R$ ${amount.toLocaleString('pt-BR')}`;
+    return `R$ ${rounded.toLocaleString('pt-BR', opts)}`;
   }
-  return `$${amount.toLocaleString('es-MX')}`;
+  return `$${rounded.toLocaleString('en-US', opts)}`;
 }
 
 export function formatPreciseCurrency(amount: number, lang: AppLanguage = 'es'): string {
@@ -631,7 +647,7 @@ export function formatPreciseCurrency(amount: number, lang: AppLanguage = 'es'):
   if (lang === 'pt-BR') {
     return `R$ ${rounded.toLocaleString('pt-BR', opts)}`;
   }
-  return `$${rounded.toLocaleString('es-MX', opts)}`;
+  return `$${rounded.toLocaleString('en-US', opts)}`;
 }
 
 export interface ProfessionalEarningsSummary {

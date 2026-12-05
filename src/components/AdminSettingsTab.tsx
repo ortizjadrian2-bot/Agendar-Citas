@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  Clock,
   Dumbbell,
   Flower2,
+  Globe,
   ImagePlus,
   KeyRound,
+  LocateFixed,
   Palette,
   PenTool,
   RotateCcw,
@@ -13,6 +16,14 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { getNicheConfig, NICHE_LIST } from '../config/niches';
+import {
+  ALL_TIMEZONE_OPTIONS,
+  detectBrowserTimezone,
+  getTimezoneCurrentTimeLabel,
+  getTimezoneOffsetLabel,
+  getTimezoneOptionLabel,
+  TIMEZONE_GROUPS,
+} from '../config/timezones';
 import { useApp } from '../context/AppContext';
 import { BusinessNiche } from '../types';
 
@@ -89,6 +100,7 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
   // Business profile & PIN draft
   const [nameDraft, setNameDraft] = useState(business.name);
   const [addressDraft, setAddressDraft] = useState(business.address);
+  const [timezoneDraft, setTimezoneDraft] = useState(business.timezone);
   const [pinDraft, setPinDraft] = useState(business.pin);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -98,8 +110,14 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
   useEffect(() => {
     setNameDraft(business.name);
     setAddressDraft(business.address);
+    setTimezoneDraft(business.timezone);
     setPinDraft(business.pin);
-  }, [business.name, business.address, business.pin]);
+  }, [business.name, business.address, business.timezone, business.pin]);
+
+  const tzMeta = getTimezoneOptionLabel(timezoneDraft, language);
+  const tzClock = getTimezoneCurrentTimeLabel(timezoneDraft, language);
+  const tzOffset = getTimezoneOffsetLabel(timezoneDraft);
+  const isCustomTz = !ALL_TIMEZONE_OPTIONS.some((z) => z.iana === timezoneDraft);
 
   const handleSelectNiche = (nicheId: BusinessNiche) => {
     setHeroUploadError(null);
@@ -162,6 +180,7 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
     updateBusinessProfile({
       name: nameDraft.trim(),
       address: addressDraft.trim() || business.address,
+      timezone: timezoneDraft,
       pin: pinDraft,
     });
     onSaved(t.admin.toasts.profileUpdated);
@@ -362,6 +381,58 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
             onChange={(e) => setAddressDraft(e.target.value)}
             className="w-full min-h-[46px] rounded-xl bg-black/40 border border-white/12 px-3.5 text-sm text-white focus:outline-none focus:border-[var(--niche-accent)]"
           />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label
+              htmlFor="admin-biz-tz"
+              className="text-xs font-medium text-zinc-300 flex items-center gap-1.5"
+            >
+              <Globe className="h-3.5 w-3.5 text-[var(--niche-accent)]" aria-hidden="true" />
+              <span>{t.admin.settingsTimezoneLabel}</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setTimezoneDraft(detectBrowserTimezone(language))}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--niche-accent)] hover:underline"
+            >
+              <LocateFixed className="h-3 w-3" aria-hidden="true" />
+              <span>{t.create.timezoneDetectBtn}</span>
+            </button>
+          </div>
+          <select
+            id="admin-biz-tz"
+            value={timezoneDraft}
+            onChange={(e) => setTimezoneDraft(e.target.value)}
+            className="w-full min-h-[46px] rounded-xl bg-black/40 border border-white/12 px-3.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[var(--niche-accent)]"
+          >
+            {isCustomTz && (
+              <option value={timezoneDraft} className="bg-[#11131B]">
+                {tzMeta.region} ({tzOffset})
+              </option>
+            )}
+            {TIMEZONE_GROUPS.map((group) => (
+              <optgroup
+                key={group.id}
+                label={language === 'pt-BR' ? group.labelPt : group.labelEs}
+                className="bg-[#11131B] text-zinc-300"
+              >
+                {group.zones.map((z) => (
+                  <option key={z.iana} value={z.iana} className="bg-[#11131B] text-white">
+                    {language === 'pt-BR' ? z.regionPt : z.regionEs} (
+                    {getTimezoneOffsetLabel(z.iana)})
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          {tzClock && (
+            <p className="mt-1.5 text-[11px] text-zinc-400 tabular-nums flex items-center gap-1.5">
+              <Clock className="h-3 w-3 text-[var(--niche-accent)] shrink-0" aria-hidden="true" />
+              <span>{t.create.timezoneCurrentTime(tzClock, tzOffset)}</span>
+            </p>
+          )}
         </div>
 
         <div>

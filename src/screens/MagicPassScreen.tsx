@@ -236,6 +236,7 @@ export function MagicPassScreen({ token }: MagicPassScreenProps) {
         dateISO: appointment.dateISO,
         startTime: appointment.time,
         endTime: appointment.endTime,
+        timeZone: business.timezone,
       });
       setSavedCalendarEvent(created);
       setConfirmCalendarOpen(false);

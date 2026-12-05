@@ -14,6 +14,7 @@ import {
   Globe,
   KeyRound,
   Landmark,
+  LocateFixed,
   PenTool,
   Plus,
   QrCode,
@@ -28,6 +29,16 @@ import {
   X,
 } from 'lucide-react';
 import { getNicheConfig, getPresetServicesForNiche, NICHE_LIST } from '../config/niches';
+import {
+  ALL_TIMEZONE_OPTIONS,
+  detectBrowserTimezone,
+  getDefaultTimezoneForCountryCode,
+  getDefaultTimezoneForLanguage,
+  getTimezoneCurrentTimeLabel,
+  getTimezoneOffsetLabel,
+  getTimezoneOptionLabel,
+  TIMEZONE_GROUPS,
+} from '../config/timezones';
 import { DEFAULT_HOURS, useApp } from '../context/AppContext';
 import {
   COUNTRY_CODES,
@@ -115,6 +126,9 @@ export function CreateBusinessScreen() {
   const [address, setAddress] = useState('');
   const [countryCode, setCountryCode] = useState(() => getDefaultCountryCodeForLanguage(language));
   const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [timezone, setTimezone] = useState(() => getDefaultTimezoneForLanguage(language));
+  const [timezoneManuallySet, setTimezoneManuallySet] = useState(false);
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const [pin, setPin] = useState('');
   const [cancelLimitHours, setCancelLimitHours] = useState(4);
 
@@ -140,9 +154,9 @@ export function CreateBusinessScreen() {
 
   // Step 4: Payments state
   const [paymentPolicy, setPaymentPolicy] = useState<PaymentPolicyType>('none');
-  const [fixedAmount, setFixedAmount] = useState(language === 'pt-BR' ? '40' : '100');
+  const [fixedAmount, setFixedAmount] = useState(language === 'pt-BR' ? '40' : '20');
   const [percentAmount, setPercentAmount] = useState(30);
-  const [noShowFeeAmount, setNoShowFeeAmount] = useState(language === 'pt-BR' ? '50' : '150');
+  const [noShowFeeAmount, setNoShowFeeAmount] = useState(language === 'pt-BR' ? '50' : '25');
   const [acceptedMethods, setAcceptedMethods] = useState<PaymentMethodId[]>([
     'card',
     'pix',
@@ -152,7 +166,7 @@ export function CreateBusinessScreen() {
   // New service mini-form
   const [newSrvName, setNewSrvName] = useState('');
   const [newSrvDuration, setNewSrvDuration] = useState(45);
-  const [newSrvPrice, setNewSrvPrice] = useState(language === 'pt-BR' ? '90' : '350');
+  const [newSrvPrice, setNewSrvPrice] = useState(language === 'pt-BR' ? '90' : '45');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewImgFailed, setPreviewImgFailed] = useState(false);
 
@@ -176,12 +190,31 @@ export function CreateBusinessScreen() {
   };
 
   useEffect(() => {
+    const id = window.setInterval(() => setClockNowMs(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
     setCountryCode(getDefaultCountryCodeForLanguage(language));
-  }, [language]);
+    if (!timezoneManuallySet) {
+      setTimezone(getDefaultTimezoneForLanguage(language));
+    }
+    setFixedAmount((prev) => (prev === '40' || prev === '20' ? (language === 'pt-BR' ? '40' : '20') : prev));
+    setNoShowFeeAmount((prev) =>
+      prev === '50' || prev === '25' ? (language === 'pt-BR' ? '50' : '25') : prev
+    );
+    setNewSrvPrice((prev) => (prev === '90' || prev === '45' ? (language === 'pt-BR' ? '90' : '45') : prev));
+    if (!servicesCustomized) {
+      setServices(getPresetServicesForNiche(selectedNiche, language));
+    }
+  }, [language, selectedNiche, servicesCustomized, timezoneManuallySet]);
 
   const handleLanguageSwitch = (nextLang: AppLanguage) => {
     setLanguage(nextLang);
     setCountryCode(getDefaultCountryCodeForLanguage(nextLang));
+    if (!timezoneManuallySet) {
+      setTimezone(getDefaultTimezoneForLanguage(nextLang));
+    }
     const cfg = getNicheConfig(selectedNiche);
     if (category === cfg.category.es || category === cfg.category['pt-BR']) {
       setCategory(cfg.category[nextLang]);
@@ -191,6 +224,25 @@ export function CreateBusinessScreen() {
     }
     setErrorMsg(null);
   };
+
+  const handleCountryCodeChange = (nextCode: string) => {
+    setCountryCode(nextCode);
+    if (!timezoneManuallySet) {
+      setTimezone(getDefaultTimezoneForCountryCode(nextCode, language));
+    }
+  };
+
+  const handleDetectTimezone = () => {
+    const detected = detectBrowserTimezone(language);
+    setTimezone(detected);
+    setTimezoneManuallySet(true);
+    setClockNowMs(Date.now());
+  };
+
+  const timezoneMeta = getTimezoneOptionLabel(timezone, language);
+  const timezoneLiveClock = getTimezoneCurrentTimeLabel(timezone, language, clockNowMs);
+  const timezoneUtcOffset = getTimezoneOffsetLabel(timezone, clockNowMs);
+  const isCustomDetectedTimezone = !ALL_TIMEZONE_OPTIONS.some((z) => z.iana === timezone);
 
   const addProfessional = () => {
     const clean = newProName.trim();
@@ -328,7 +380,7 @@ export function CreateBusinessScreen() {
     ]);
     setServicesCustomized(true);
     setNewSrvName('');
-    setNewSrvPrice(language === 'pt-BR' ? '85' : '300');
+    setNewSrvPrice(language === 'pt-BR' ? '90' : '45');
     setErrorMsg(null);
   };
 
@@ -434,6 +486,7 @@ export function CreateBusinessScreen() {
       whatsappCountryCode: countryCode,
       whatsappNumber: cleanNumber,
       whatsapp: fullWhatsapp,
+      timezone,
       pin,
       cancelLimitHours,
       hasProfessionals: activePros.length > 0,
@@ -471,6 +524,8 @@ export function CreateBusinessScreen() {
     setCategory(cfg.category[language]);
     setAddress(cfg.sampleAddress[language]);
     setCountryCode(getDefaultCountryCodeForLanguage(language));
+    setTimezone(getDefaultTimezoneForLanguage(language));
+    setTimezoneManuallySet(false);
     setWhatsappNumber(language === 'pt-BR' ? '11 98420-3319' : '(305) 555-0192');
     setPin('2468');
     setCancelLimitHours(4);
@@ -500,7 +555,7 @@ export function CreateBusinessScreen() {
       setAcceptedMethods(['pix', 'card', 'transfer']);
     } else {
       setPaymentPolicy('fixed_deposit');
-      setFixedAmount('100');
+      setFixedAmount('20');
       setAcceptedMethods(['card', 'pix', 'transfer']);
     }
     setServices(getPresetServicesForNiche(selectedNiche, language));
@@ -797,6 +852,12 @@ export function CreateBusinessScreen() {
                   </span>
                   <span>{PAYMENT_POLICY_META[language][paymentPolicy].short}</span>
                 </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                  <span className="truncate">{timezoneMeta.shortLabel}</span>
+                  <span className="font-mono text-zinc-300 tabular-nums shrink-0">
+                    {timezoneLiveClock}
+                  </span>
+                </div>
                 <div className="text-[11px] text-zinc-500">
                   {t.create.previewCurrentDemo(business.name, business.slug)}
                 </div>
@@ -884,7 +945,7 @@ export function CreateBusinessScreen() {
                     <select
                       aria-label={t.create.whatsappCountryAria}
                       value={countryCode}
-                      onChange={(e) => setCountryCode(e.target.value)}
+                      onChange={(e) => handleCountryCodeChange(e.target.value)}
                       className="min-h-[52px] w-[118px] sm:w-[136px] shrink-0 rounded-2xl bg-black/40 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F] focus:ring-1 focus:ring-[#E5B96F]"
                     >
                       {COUNTRY_CODES.map((c) => (
@@ -903,6 +964,63 @@ export function CreateBusinessScreen() {
                       className="flex-1 min-w-0 min-h-[52px] rounded-2xl bg-black/35 border border-white/12 px-4 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B96F] focus:ring-1 focus:ring-[#E5B96F]"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <label
+                      htmlFor="biz-tz"
+                      className="text-sm font-medium text-zinc-200 flex items-center gap-1.5"
+                    >
+                      <Globe className="h-3.5 w-3.5 text-[#E5B96F] shrink-0" aria-hidden="true" />
+                      <span>{t.create.timezoneLabel}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleDetectTimezone}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#E5B96F] hover:text-[#f3ce8e] py-1 px-1.5 rounded-lg transition-colors active:scale-[0.97]"
+                    >
+                      <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.create.timezoneDetectBtn}</span>
+                    </button>
+                  </div>
+                  <select
+                    id="biz-tz"
+                    value={timezone}
+                    onChange={(e) => {
+                      setTimezone(e.target.value);
+                      setTimezoneManuallySet(true);
+                    }}
+                    className="w-full min-h-[52px] rounded-2xl bg-black/40 border border-white/12 px-4 text-sm text-white focus:outline-none focus:border-[#E5B96F] focus:ring-1 focus:ring-[#E5B96F]"
+                  >
+                    {isCustomDetectedTimezone && (
+                      <option value={timezone} className="bg-[#11131B]">
+                        {timezoneMeta.region} ({timezoneUtcOffset})
+                      </option>
+                    )}
+                    {TIMEZONE_GROUPS.map((group) => (
+                      <optgroup
+                        key={group.id}
+                        label={language === 'pt-BR' ? group.labelPt : group.labelEs}
+                        className="bg-[#11131B] text-zinc-300"
+                      >
+                        {group.zones.map((z) => (
+                          <option key={z.iana} value={z.iana} className="bg-[#11131B] text-white">
+                            {language === 'pt-BR' ? z.regionPt : z.regionEs} (
+                            {getTimezoneOffsetLabel(z.iana, clockNowMs)})
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  {timezoneLiveClock && (
+                    <p className="mt-1.5 text-xs text-zinc-400 tabular-nums flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-[#E5B96F] shrink-0" aria-hidden="true" />
+                      <span>
+                        {t.create.timezoneCurrentTime(timezoneLiveClock, timezoneUtcOffset)}
+                      </span>
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1199,7 +1317,7 @@ export function CreateBusinessScreen() {
                         min={0}
                         value={newSrvPrice}
                         onChange={(e) => setNewSrvPrice(e.target.value)}
-                        placeholder="350"
+                        placeholder={language === 'pt-BR' ? '90' : '45'}
                         className="w-full min-h-[48px] rounded-xl bg-black/35 border border-white/12 px-4 text-sm font-mono text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B96F]"
                       />
                     </div>
@@ -1242,6 +1360,20 @@ export function CreateBusinessScreen() {
             {/* STEP 3: BUSINESS HOURS & BREAKS */}
             {step === 3 && (
               <div className="space-y-5">
+                <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                  <span className="flex items-center gap-1.5 min-w-0 truncate">
+                    <Globe className="h-3.5 w-3.5 text-[#E5B96F] shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {t.create.timezoneStep3Note(timezoneMeta.shortLabel)}
+                    </span>
+                  </span>
+                  {timezoneLiveClock && (
+                    <span className="font-mono text-zinc-300 tabular-nums shrink-0">
+                      {timezoneLiveClock}
+                    </span>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                   <span className="text-xs text-zinc-400">{t.create.quickTemplates}</span>
                   <div className="flex items-center gap-2">

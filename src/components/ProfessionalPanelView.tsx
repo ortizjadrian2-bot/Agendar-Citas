@@ -11,6 +11,7 @@ import {
   Lock,
   LogOut,
   MessageCircle,
+  Plus,
   ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -30,7 +31,7 @@ import {
   getLocalDateISO,
   isHoldActive,
 } from '../utils/scheduling';
-import { AdminQuickActionSheet } from './AdminQuickActionSheet';
+import { AdminQuickActionSheet, QuickActionMode } from './AdminQuickActionSheet';
 import { AnimatedEarningsCounter } from './AnimatedEarningsCounter';
 import { StatusLabel } from './StatusLabel';
 
@@ -64,8 +65,14 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
   const [whatsappOpenId, setWhatsappOpenId] = useState<string | null>(null);
   const [copiedWaId, setCopiedWaId] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
-  const [blockSheetOpen, setBlockSheetOpen] = useState(false);
+  const [quickSheetOpen, setQuickSheetOpen] = useState(false);
+  const [quickSheetMode, setQuickSheetMode] = useState<QuickActionMode>('manual');
   const [holdClockMs, setHoldClockMs] = useState<number>(() => Date.now());
+
+  const openQuickSheet = (mode: QuickActionMode) => {
+    setQuickSheetMode(mode);
+    setQuickSheetOpen(true);
+  };
 
   const todayISO = getLocalDateISO(0);
   const tomorrowISO = getLocalDateISO(1);
@@ -303,14 +310,24 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setBlockSheetOpen(true)}
-            className="min-h-[42px] px-3.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]"
-          >
-            <Lock className="h-3.5 w-3.5 text-[var(--niche-accent)]" aria-hidden="true" />
-            <span>{t.admin.proPanel.blockMyTimeBtn}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openQuickSheet('block')}
+              className="min-h-[42px] px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-zinc-200 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]"
+            >
+              <Lock className="h-3.5 w-3.5 text-[var(--niche-accent)]" aria-hidden="true" />
+              <span>{t.admin.proPanel.blockMyTimeBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openQuickSheet('manual')}
+              className="min-h-[42px] px-3.5 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{t.admin.proPanel.newBookingBtn}</span>
+            </button>
+          </div>
         </div>
 
         {/* Professional's Own Timeline */}
@@ -613,12 +630,12 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
         )}
       </div>
 
-      {/* Self-Only Time Blocker Sheet */}
+      {/* Self-Scoped Manual Booking & Time Blocker Sheet */}
       <AdminQuickActionSheet
-        open={blockSheetOpen}
-        initialMode="block"
+        open={quickSheetOpen}
+        initialMode={quickSheetMode}
         lockedProfessionalName={professional.name}
-        onClose={() => setBlockSheetOpen(false)}
+        onClose={() => setQuickSheetOpen(false)}
         onSuccess={showToast}
       />
     </main>

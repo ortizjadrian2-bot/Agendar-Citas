@@ -174,13 +174,17 @@ export function AdminPanelScreen() {
   // Quick service editor state
   const [newName, setNewName] = useState('');
   const [newDuration, setNewDuration] = useState(45);
-  const [newPrice, setNewPrice] = useState(language === 'pt-BR' ? '90' : '350');
+  const [newPrice, setNewPrice] = useState(language === 'pt-BR' ? '90' : '45');
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{ name: string; durationMin: number; price: string }>({
     name: '',
     durationMin: 45,
     price: '0',
   });
+
+  useEffect(() => {
+    setNewPrice((prev) => (prev === '90' || prev === '45' ? (language === 'pt-BR' ? '90' : '45') : prev));
+  }, [language]);
 
   useEffect(() => {
     if (proFilter && !business.professionals.some((p) => p.name === proFilter)) {
@@ -422,6 +426,20 @@ export function AdminPanelScreen() {
     return { message, waUrl };
   };
 
+  const formatBookingOrigin = (apt: Appointment, short = false): string => {
+    const origin = apt.bookedBy;
+    if (origin?.role === 'owner' || (!origin && apt.isManual)) {
+      return t.admin.bookedBy.owner;
+    }
+    if (origin?.role === 'professional') {
+      const actor = origin.actorName || apt.professionalName || '';
+      return short
+        ? t.admin.bookedBy.professionalShort(actor)
+        : t.admin.bookedBy.professional(actor);
+    }
+    return short ? t.admin.bookedBy.clientShort : t.admin.bookedBy.client;
+  };
+
   const handleCopyWhatsappMsg = async (aptId: string, msg: string) => {
     await copyToClipboard(msg);
     setCopiedWaId(aptId);
@@ -448,7 +466,7 @@ export function AdminPanelScreen() {
     ];
     updateServices(next);
     setNewName('');
-    setNewPrice(language === 'pt-BR' ? '90' : '350');
+    setNewPrice(language === 'pt-BR' ? '90' : '45');
     showSavedToast(t.admin.toasts.serviceAdded);
   };
 
@@ -1200,6 +1218,12 @@ export function AdminPanelScreen() {
                                     {apt.serviceName}
                                     {apt.professionalName ? ` · ${apt.professionalName}` : ''}
                                   </div>
+                                  <div className="text-[11px] text-zinc-500 truncate mt-0.5">
+                                    {t.admin.bookedBy.prefix}{' '}
+                                    <span className="text-zinc-300">
+                                      {formatBookingOrigin(apt, true)}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
 
@@ -1229,6 +1253,13 @@ export function AdminPanelScreen() {
                                   <span>·</span>
                                   <span className="font-mono text-zinc-300">
                                     {apt.clientWhatsapp}
+                                  </span>
+                                  <span>·</span>
+                                  <span>
+                                    {t.admin.bookedBy.prefix}{' '}
+                                    <span className="text-zinc-200 font-medium">
+                                      {formatBookingOrigin(apt, false)}
+                                    </span>
                                   </span>
                                   {!apt.noShowCharged &&
                                     apt.paymentStatus !== 'none' &&
