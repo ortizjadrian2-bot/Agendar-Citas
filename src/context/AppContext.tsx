@@ -15,6 +15,7 @@ import {
   BusinessNiche,
   DaySchedule,
   NotificationSettings,
+  PanelSession,
   PaymentConfig,
   PaymentHold,
   PaymentMethodId,
@@ -79,8 +80,8 @@ const INITIAL_BUSINESS: BusinessConfig = {
   cancelLimitHours: 4,
   hasProfessionals: true,
   professionals: [
-    { id: 'pro-1', name: 'Mateo Ríos' },
-    { id: 'pro-2', name: 'Camila Duarte' },
+    { id: 'pro-1', name: 'Mateo Ríos', pin: '2222', commissionPercent: 40 },
+    { id: 'pro-2', name: 'Camila Duarte', pin: '3333', commissionPercent: 45 },
   ],
   hasBreak: true,
   breaks: [{ id: 'brk-default', label: 'Almuerzo', start: '14:00', end: '15:00' }],
@@ -129,6 +130,50 @@ function createInitialAppointments(): Appointment[] {
 
   return [
     {
+      id: 'apt-today-done-1',
+      token: 'cita-done-1',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-1',
+      serviceIds: ['srv-1'],
+      serviceName: 'Corte de Autor',
+      serviceNames: ['Corte de Autor'],
+      durationMin: 60,
+      price: 380,
+      dateISO: today,
+      time: '09:00',
+      endTime: '10:00',
+      clientName: 'Andrés Morales',
+      clientWhatsapp: '+1 305 555 0112',
+      professionalName: 'Mateo Ríos',
+      paymentStatus: 'deposit_paid',
+      paidAmount: 114,
+      paymentMethod: 'card',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
+    },
+    {
+      id: 'apt-today-done-2',
+      token: 'cita-done-2',
+      businessSlug: 'negocio-demo',
+      serviceId: 'srv-2',
+      serviceIds: ['srv-2'],
+      serviceName: 'Barba & Toalla Caliente',
+      serviceNames: ['Barba & Toalla Caliente'],
+      durationMin: 30,
+      price: 260,
+      dateISO: today,
+      time: '09:30',
+      endTime: '10:00',
+      clientName: 'Carlos Vega',
+      clientWhatsapp: '+1 305 555 0184',
+      professionalName: 'Camila Duarte',
+      paymentStatus: 'deposit_paid',
+      paidAmount: 78,
+      paymentMethod: 'card',
+      status: 'completada',
+      createdAt: new Date(Date.now() - 1000 * 60 * 210).toISOString(),
+    },
+    {
       id: 'apt-demo-main',
       token: 'token-demo',
       businessSlug: 'negocio-demo',
@@ -142,7 +187,7 @@ function createInitialAppointments(): Appointment[] {
       time: '11:30',
       endTime: '13:00',
       clientName: 'Mateo Valdivia',
-      clientWhatsapp: '+52 55 3120 8841',
+      clientWhatsapp: '+1 305 555 0131',
       professionalName: 'Mateo Ríos',
       paymentStatus: 'deposit_paid',
       paidAmount: 192,
@@ -358,6 +403,8 @@ interface AppContextValue {
   paymentHolds: PaymentHold[];
   adminUnlocked: boolean;
   setAdminUnlocked: (val: boolean) => void;
+  panelSession: PanelSession | null;
+  setPanelSession: (session: PanelSession | null) => void;
   lastMagicToken: string;
   saveBusinessConfig: (config: BusinessConfig) => void;
   updateServices: (services: ServiceItem[]) => void;
@@ -401,7 +448,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusiness] = useState<BusinessConfig>(INITIAL_BUSINESS);
   const [appointments, setAppointments] = useState<Appointment[]>(() => createInitialAppointments());
   const [paymentHolds, setPaymentHolds] = useState<PaymentHold[]>([]);
-  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [panelSession, setPanelSession] = useState<PanelSession | null>(null);
+  const adminUnlocked = panelSession !== null;
+  const setAdminUnlocked = (val: boolean) => {
+    setPanelSession(val ? { role: 'owner' } : null);
+  };
 
   // Automatically release expired payment checkout holds every 5 seconds
   useEffect(() => {
@@ -580,6 +631,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hasProfessionals: hasProfessionals && professionals.length > 0,
       professionals,
     }));
+    setPanelSession((curr) => {
+      if (curr?.role === 'professional' && !professionals.some((p) => p.id === curr.professionalId)) {
+        return null;
+      }
+      return curr;
+    });
   };
 
   const updateBusinessProfile = (patch: BusinessProfileUpdate) => {
@@ -845,6 +902,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     paymentHolds,
     adminUnlocked,
     setAdminUnlocked,
+    panelSession,
+    setPanelSession,
     lastMagicToken,
     saveBusinessConfig,
     updateServices,

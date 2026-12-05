@@ -31,7 +31,7 @@ import {
   Store,
   Ticket,
   Trash2,
-  User,
+  Users,
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -40,6 +40,8 @@ import { AdminNotificationsSheet } from '../components/AdminNotificationsSheet';
 import { AdminNotificationsTab } from '../components/AdminNotificationsTab';
 import { AdminQuickActionSheet, QuickActionMode } from '../components/AdminQuickActionSheet';
 import { AdminSettingsTab } from '../components/AdminSettingsTab';
+import { AdminTeamTab } from '../components/AdminTeamTab';
+import { ProfessionalPanelView } from '../components/ProfessionalPanelView';
 import { StatusLabel } from '../components/StatusLabel';
 import { useApp } from '../context/AppContext';
 import {
@@ -58,12 +60,13 @@ import {
 } from '../types';
 import {
   buildPublicUrl,
+  calculateProfessionalEarnings,
   copyToClipboard,
   formatCompact12h,
   formatCurrency,
-  formatDuration,
   formatHoldCountdown,
   formatHumanDate,
+  formatPreciseCurrency,
   formatShortDate,
   formatTimeRange,
   getClientNoShowCount,
@@ -72,7 +75,7 @@ import {
 } from '../utils/scheduling';
 
 type PrimaryTab = 'agenda' | 'negocio';
-type BusinessSection = 'servicios' | 'horarios' | 'pagos' | 'notificaciones' | 'ajustes';
+type BusinessSection = 'servicios' | 'horarios' | 'pagos' | 'equipo' | 'notificaciones' | 'ajustes';
 type DateScope = 'all' | 'today' | 'tomorrow' | 'upcoming';
 type StatusGroupFilter = 'all' | 'active' | 'completed' | 'cancelled';
 
@@ -108,6 +111,8 @@ export function AdminPanelScreen() {
     releasePaymentHold,
     adminUnlocked,
     setAdminUnlocked,
+    panelSession,
+    setPanelSession,
     updateServices,
     updateHours,
     updateBreaks,
@@ -193,20 +198,36 @@ export function AdminPanelScreen() {
         if (next.length === 4) {
           if (next === business.pin) {
             window.setTimeout(() => {
-              setAdminUnlocked(true);
+              setPanelSession({ role: 'owner' });
               setEnteredPin('');
             }, 140);
           } else {
-            setPinError(true);
-            window.setTimeout(() => {
-              setEnteredPin('');
-            }, 420);
+            const matchedPro = business.hasProfessionals
+              ? business.professionals.find((p) => p.pin === next)
+              : undefined;
+            if (matchedPro) {
+              window.setTimeout(() => {
+                setPanelSession({ role: 'professional', professionalId: matchedPro.id });
+                setEnteredPin('');
+              }, 140);
+            } else {
+              setPinError(true);
+              window.setTimeout(() => {
+                setEnteredPin('');
+              }, 420);
+            }
           }
         }
         return next;
       });
     },
-    [adminUnlocked, business.pin, setAdminUnlocked]
+    [
+      adminUnlocked,
+      business.pin,
+      business.hasProfessionals,
+      business.professionals,
+      setPanelSession,
+    ]
   );
 
   const handleBackspace = useCallback(() => {
@@ -616,14 +637,27 @@ export function AdminPanelScreen() {
               })}
             </motion.div>
 
-            <div className="min-h-[24px] mt-3">
+            <div className="min-h-[24px] mt-3 space-y-1">
               {pinError ? (
                 <p className="text-xs font-medium text-rose-300">{t.admin.pinWrong}</p>
               ) : (
-                <p className="text-xs text-zinc-500">
-                  {t.admin.pinDemoHint}{' '}
-                  <span className="font-mono text-zinc-300 font-medium">{business.pin}</span>
-                </p>
+                <>
+                  <p className="text-xs text-zinc-500">
+                    {t.admin.pinDemoHint}{' '}
+                    <span className="font-mono text-zinc-300 font-medium">{business.pin}</span>
+                  </p>
+                  {business.hasProfessionals && business.professionals.length > 0 && (
+                    <p className="text-[11px] text-zinc-500 leading-relaxed">
+                      {business.professionals.map((p, idx) => (
+                        <span key={p.id}>
+                          {idx > 0 ? ' · ' : ''}
+                          {p.name.split(' ')[0]}:{' '}
+                          <span className="font-mono text-zinc-300">{p.pin}</span>
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                </>
               )}
             </div>
 
@@ -671,8 +705,24 @@ export function AdminPanelScreen() {
     );
   }
 
+  // --- PROFESSIONAL SESSION: Restricted Personal Panel with Live Commission Counter ---
+  if (panelSession?.role === 'professional') {
+    const activePro = business.professionals.find((p) => p.id === panelSession.professionalId);
+    if (activePro) {
+      return <ProfessionalPanelView professional={activePro} />;
+    }
+  }
+
   const activeFilterCount = (proFilter ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
   const enabledDaysCount = business.hours.filter((d) => d.enabled).length;
+  const teamOwedToday = business.hasProfessionals
+    ? business.professionals.reduce(
+        (sum, pro) =>
+          sum +
+          calculateProfessionalEarnings(pro, appointments, business.slug, todayISO).todayCommission,
+        0
+      )
+    : 0;
 
   // --- UNLOCKED ADMIN DASHBOARD (Clean, Minimal & Mobile-First) ---
   return (
@@ -1396,6 +1446,15 @@ export function AdminPanelScreen() {
                     ),
                   },
                   {
+                    id: 'equipo' as const,
+                    Icon: Users,
+                    title: t.admin.businessMenu.teamTitle,
+                    subtitle: t.admin.businessMenu.teamSub(
+                      business.hasProfessionals ? business.professionals.length : 0,
+                      formatPreciseCurrency(teamOwedToday, language)
+                    ),
+                  },
+                  {
                     id: 'notificaciones' as const,
                     Icon: BellRing,
                     title: t.admin.businessMenu.notificationsTitle,
@@ -1410,9 +1469,7 @@ export function AdminPanelScreen() {
                     id: 'ajustes' as const,
                     Icon: Settings,
                     title: t.admin.businessMenu.settingsTitle,
-                    subtitle: t.admin.businessMenu.settingsSub(
-                      business.hasProfessionals ? business.professionals.length : 0
-                    ),
+                    subtitle: t.admin.businessMenu.settingsSub,
                   },
                 ] as const
               ).map(({ id, Icon, title, subtitle }) => (
@@ -1988,12 +2045,17 @@ export function AdminPanelScreen() {
           </section>
         )}
 
+        {/* SECTION: TEAM, COMMISSIONS & PERSONAL PINS (SYNCED LIVE) */}
+        {primaryTab === 'negocio' && businessSection === 'equipo' && (
+          <AdminTeamTab onSaved={showSavedToast} />
+        )}
+
         {/* SECTION: NOTIFICATIONS & SOUND SETTINGS */}
         {primaryTab === 'negocio' && businessSection === 'notificaciones' && (
           <AdminNotificationsTab onSaved={showSavedToast} />
         )}
 
-        {/* SECTION: TEAM, NICHE APPEARANCE & PIN SETTINGS */}
+        {/* SECTION: NICHE APPEARANCE & BOSS PIN SETTINGS */}
         {primaryTab === 'negocio' && businessSection === 'ajustes' && (
           <AdminSettingsTab onSaved={showSavedToast} />
         )}

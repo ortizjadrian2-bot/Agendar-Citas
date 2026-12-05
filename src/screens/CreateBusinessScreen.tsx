@@ -51,6 +51,7 @@ import {
   buildPublicUrl,
   copyToClipboard,
   formatCurrency,
+  generateUniqueProfessionalPin,
   slugifyBusinessName,
   timeToMinutes,
 } from '../utils/scheduling';
@@ -194,7 +195,15 @@ export function CreateBusinessScreen() {
   const addProfessional = () => {
     const clean = newProName.trim();
     if (!clean) return;
-    setProfessionals((prev) => [...prev, { id: `pro-${Date.now()}`, name: clean }]);
+    setProfessionals((prev) => [
+      ...prev,
+      {
+        id: `pro-${Date.now()}`,
+        name: clean,
+        pin: generateUniqueProfessionalPin(pin || '1234', prev),
+        commissionPercent: 40,
+      },
+    ]);
     setNewProName('');
     setErrorMsg(null);
   };
@@ -223,7 +232,15 @@ export function CreateBusinessScreen() {
         return;
       }
       if (pending) {
-        setProfessionals((prev) => [...prev, { id: `pro-${Date.now()}`, name: pending }]);
+        setProfessionals((prev) => [
+          ...prev,
+          {
+            id: `pro-${Date.now()}`,
+            name: pending,
+            pin: generateUniqueProfessionalPin(pin || '1234', prev),
+            commissionPercent: 40,
+          },
+        ]);
         setNewProName('');
       }
     }
@@ -458,12 +475,16 @@ export function CreateBusinessScreen() {
     setPin('2468');
     setCancelLimitHours(4);
     setHasProfessionals(true);
-    setProfessionals(
-      cfg.sampleProfessionals[language].map((proName, idx) => ({
+    const demoPros: ProfessionalItem[] = [];
+    cfg.sampleProfessionals[language].forEach((proName, idx) => {
+      demoPros.push({
         id: `pro-demo-${idx + 1}`,
         name: proName,
-      }))
-    );
+        pin: generateUniqueProfessionalPin('2468', demoPros),
+        commissionPercent: 40,
+      });
+    });
+    setProfessionals(demoPros);
     setHasBreak(true);
     setBreaks([
       {

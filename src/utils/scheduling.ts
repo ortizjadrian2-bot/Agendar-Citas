@@ -6,6 +6,7 @@ import {
   DaySchedule,
   PaymentConfig,
   PaymentHold,
+  ProfessionalItem,
 } from '../types';
 
 export function getLocalDateISO(offsetDays = 0): string {
@@ -619,6 +620,98 @@ export function formatCurrency(amount: number, lang: AppLanguage = 'es'): string
     return `R$ ${amount.toLocaleString('pt-BR')}`;
   }
   return `$${amount.toLocaleString('es-MX')}`;
+}
+
+export function formatPreciseCurrency(amount: number, lang: AppLanguage = 'es'): string {
+  const rounded = Math.round(amount * 100) / 100;
+  const hasCents = Math.abs(rounded - Math.round(rounded)) > 0.001;
+  const opts: Intl.NumberFormatOptions = hasCents
+    ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+    : { maximumFractionDigits: 0 };
+  if (lang === 'pt-BR') {
+    return `R$ ${rounded.toLocaleString('pt-BR', opts)}`;
+  }
+  return `$${rounded.toLocaleString('es-MX', opts)}`;
+}
+
+export interface ProfessionalEarningsSummary {
+  commissionPercent: number;
+  todayCompletedCount: number;
+  todayGross: number;
+  todayCommission: number;
+  todayPendingCount: number;
+  todayPendingGross: number;
+  todayPendingCommission: number;
+  allCompletedCount: number;
+  allGross: number;
+  allCommission: number;
+}
+
+export function calculateProfessionalEarnings(
+  professional: ProfessionalItem,
+  appointments: Appointment[],
+  businessSlug: string,
+  todayISO = getLocalDateISO(0)
+): ProfessionalEarningsSummary {
+  const pct = Math.min(100, Math.max(0, Number(professional.commissionPercent) || 0));
+  const mine = appointments.filter(
+    (a) => a.businessSlug === businessSlug && a.professionalName === professional.name
+  );
+
+  let todayCompletedCount = 0;
+  let todayGross = 0;
+  let todayPendingCount = 0;
+  let todayPendingGross = 0;
+  let allCompletedCount = 0;
+  let allGross = 0;
+
+  for (const apt of mine) {
+    if (apt.status === 'completada') {
+      allCompletedCount += 1;
+      allGross += apt.price;
+      if (apt.dateISO === todayISO) {
+        todayCompletedCount += 1;
+        todayGross += apt.price;
+      }
+    } else if (
+      apt.dateISO === todayISO &&
+      (apt.status === 'confirmada' || apt.status === 'reagendada')
+    ) {
+      todayPendingCount += 1;
+      todayPendingGross += apt.price;
+    }
+  }
+
+  const calc = (gross: number) => Math.round(gross * (pct / 100) * 100) / 100;
+
+  return {
+    commissionPercent: pct,
+    todayCompletedCount,
+    todayGross,
+    todayCommission: calc(todayGross),
+    todayPendingCount,
+    todayPendingGross,
+    todayPendingCommission: calc(todayPendingGross),
+    allCompletedCount,
+    allGross,
+    allCommission: calc(allGross),
+  };
+}
+
+export function generateUniqueProfessionalPin(
+  ownerPin: string,
+  existingPros: ProfessionalItem[]
+): string {
+  const used = new Set<string>([ownerPin, ...existingPros.map((p) => p.pin)]);
+  const presets = ['2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '2580', '1357'];
+  for (const candidate of presets) {
+    if (!used.has(candidate)) return candidate;
+  }
+  for (let i = 0; i < 500; i++) {
+    const candidate = String(1000 + Math.floor(Math.random() * 9000));
+    if (!used.has(candidate)) return candidate;
+  }
+  return '2026';
 }
 
 export function slugifyBusinessName(name: string): string {

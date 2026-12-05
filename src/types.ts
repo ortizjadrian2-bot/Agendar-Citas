@@ -22,7 +22,15 @@ export interface ServiceItem {
 export interface ProfessionalItem {
   id: string;
   name: string;
+  /** 4-digit personal PIN for accessing this professional's own panel */
+  pin: string;
+  /** Percentage (0-100) of each completed service earned by this professional */
+  commissionPercent: number;
 }
+
+export type PanelSession =
+  | { role: 'owner' }
+  | { role: 'professional'; professionalId: string };
 
 export interface ScheduleBreak {
   id: string;

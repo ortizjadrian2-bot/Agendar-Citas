@@ -269,10 +269,10 @@ export const TRANSLATIONS = {
       },
     },
     admin: {
-      title: 'Panel de Jefe',
-      enterPinSubtitle: 'Ingresa tu PIN de 4 dígitos para continuar',
+      title: 'Panel de Acceso',
+      enterPinSubtitle: 'Ingresa tu PIN de jefe o profesional',
       pinWrong: 'PIN incorrecto. Inténtalo de nuevo.',
-      pinDemoHint: 'PIN de prueba:',
+      pinDemoHint: 'Jefe:',
       clearPin: 'Limpiar',
       backspaceAria: 'Borrar dígito',
       viewPublic: 'Ver página',
@@ -312,13 +312,42 @@ export const TRANSLATIONS = {
         hoursSub: (days: number, cancelH: number, hasBreak: boolean) =>
           `${days} días · Cancela ${cancelH}h antes${hasBreak ? ' · Con pausa' : ''}`,
         paymentsSub: (policyShort: string) => policyShort,
-        settingsTitle: 'Equipo, estilo y PIN',
-        settingsSub: (pros: number) =>
-          pros > 0 ? `${pros} profesionales · Portada y PIN` : 'Portada, datos y PIN de jefe',
+        teamTitle: 'Equipo y ganancias',
+        teamSub: (pros: number, totalToday: string) =>
+          pros > 0
+            ? `${pros} ${pros === 1 ? 'profesional' : 'profesionales'} · Hoy: ${totalToday}`
+            : 'Activa profesionales, comisiones y PIN',
+        settingsTitle: 'Estilo, portada y PIN',
+        settingsSub: 'Portada, datos del negocio y PIN de jefe',
         notificationsTitle: 'Notificaciones y sonido',
         notificationsSubActive: (toneLabel: string, vib: boolean) =>
           `Sonido activo (${toneLabel})${vib ? ' · Vibración' : ''}`,
         notificationsSubMuted: 'Alertas silenciadas',
+      },
+      proPanel: {
+        roleLabel: 'Panel personal',
+        commissionTag: (pct: number) => `${pct}% comisión`,
+        earningsTodayLabel: 'Tu ganancia hoy',
+        earningsAllLabel: 'Acumulado total',
+        scopeToday: 'Hoy',
+        scopeAll: 'Total',
+        breakdownLine: (pct: number, gross: string, count: number) =>
+          `${pct}% de ${gross} · ${count} ${count === 1 ? 'atendida' : 'atendidas'}`,
+        pendingTodayLine: (amount: string, count: number) =>
+          `+${amount} por completar (${count})`,
+        blockMyTimeBtn: 'Bloquear mi hora',
+        noAppointments: 'No tienes citas en este período.',
+        switchOutBtn: 'Salir',
+        pinLabel: 'PIN',
+        commissionLabel: 'Comisión %',
+        todayEarnedShort: 'Hoy le toca',
+        totalEarnedShort: 'Acumulado',
+        openProPanelBtn: 'Abrir su panel',
+        syncedBanner: 'Cifras sincronizadas en tiempo real con el panel de cada profesional',
+        pinCollisionError: 'Ese PIN ya está en uso. Elige otros 4 dígitos.',
+        pinFormatError: 'El PIN debe tener exactamente 4 dígitos.',
+        teamTotalOwedToday: 'Total a pagar hoy al equipo',
+        rescheduleOwnBtn: 'Reagendar',
       },
       notifications: {
         drawerTitle: 'Centro de alertas',
@@ -863,10 +892,10 @@ export const TRANSLATIONS = {
       },
     },
     admin: {
-      title: 'Painel do Chefe',
-      enterPinSubtitle: 'Digite seu PIN de 4 dígitos para continuar',
+      title: 'Painel de Acesso',
+      enterPinSubtitle: 'Digite seu PIN de chefe ou profissional',
       pinWrong: 'PIN incorreto. Tente novamente.',
-      pinDemoHint: 'PIN de teste:',
+      pinDemoHint: 'Chefe:',
       clearPin: 'Limpar',
       backspaceAria: 'Apagar dígito',
       viewPublic: 'Ver página',
@@ -906,13 +935,42 @@ export const TRANSLATIONS = {
         hoursSub: (days: number, cancelH: number, hasBreak: boolean) =>
           `${days} dias · Cancela ${cancelH}h antes${hasBreak ? ' · Com pausa' : ''}`,
         paymentsSub: (policyShort: string) => policyShort,
-        settingsTitle: 'Equipe, estilo e PIN',
-        settingsSub: (pros: number) =>
-          pros > 0 ? `${pros} profissionais · Capa e PIN` : 'Capa, dados e PIN do chefe',
+        teamTitle: 'Equipe e ganhos',
+        teamSub: (pros: number, totalToday: string) =>
+          pros > 0
+            ? `${pros} ${pros === 1 ? 'profissional' : 'profissionais'} · Hoje: ${totalToday}`
+            : 'Ative profissionais, comissões e PIN',
+        settingsTitle: 'Estilo, capa e PIN',
+        settingsSub: 'Capa, dados do negócio e PIN do chefe',
         notificationsTitle: 'Notificações e som',
         notificationsSubActive: (toneLabel: string, vib: boolean) =>
           `Som ativo (${toneLabel})${vib ? ' · Vibração' : ''}`,
         notificationsSubMuted: 'Alertas silenciados',
+      },
+      proPanel: {
+        roleLabel: 'Painel pessoal',
+        commissionTag: (pct: number) => `${pct}% comissão`,
+        earningsTodayLabel: 'Seu ganho hoje',
+        earningsAllLabel: 'Acumulado total',
+        scopeToday: 'Hoje',
+        scopeAll: 'Total',
+        breakdownLine: (pct: number, gross: string, count: number) =>
+          `${pct}% de ${gross} · ${count} ${count === 1 ? 'atendido' : 'atendidos'}`,
+        pendingTodayLine: (amount: string, count: number) =>
+          `+${amount} a concluir (${count})`,
+        blockMyTimeBtn: 'Bloquear meu horário',
+        noAppointments: 'Você não tem horários neste período.',
+        switchOutBtn: 'Sair',
+        pinLabel: 'PIN',
+        commissionLabel: 'Comissão %',
+        todayEarnedShort: 'Hoje recebe',
+        totalEarnedShort: 'Acumulado',
+        openProPanelBtn: 'Abrir painel',
+        syncedBanner: 'Valores sincronizados em tempo real com o painel de cada profissional',
+        pinCollisionError: 'Este PIN já está em uso. Escolha outros 4 dígitos.',
+        pinFormatError: 'O PIN deve ter exatamente 4 dígitos.',
+        teamTotalOwedToday: 'Total a pagar hoje à equipe',
+        rescheduleOwnBtn: 'Reagendar',
       },
       notifications: {
         drawerTitle: 'Central de alertas',

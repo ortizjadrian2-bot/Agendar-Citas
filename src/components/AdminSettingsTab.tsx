@@ -11,9 +11,6 @@ import {
   Scissors,
   Sparkles,
   Stethoscope,
-  UserPlus,
-  Users,
-  X,
 } from 'lucide-react';
 import { getNicheConfig, NICHE_LIST } from '../config/niches';
 import { useApp } from '../context/AppContext';
@@ -82,10 +79,7 @@ function readAndOptimizeHeroImage(file: File): Promise<string> {
 }
 
 export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
-  const { language, t, business, updateTeam, updateBusinessProfile } = useApp();
-
-  // Team draft
-  const [newProName, setNewProName] = useState('');
+  const { language, t, business, updateBusinessProfile } = useApp();
 
   // Hero photo upload
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -106,37 +100,6 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
     setAddressDraft(business.address);
     setPinDraft(business.pin);
   }, [business.name, business.address, business.pin]);
-
-  const handleToggleProfessionals = () => {
-    if (business.hasProfessionals) {
-      updateTeam(false, business.professionals);
-      onSaved(t.admin.toasts.teamUpdated);
-      return;
-    }
-    if (business.professionals.length > 0) {
-      updateTeam(true, business.professionals);
-      onSaved(t.admin.toasts.teamUpdated);
-    } else {
-      const sample = getNicheConfig(business.niche).sampleProfessionals[language][0];
-      updateTeam(true, [{ id: `pro-${Date.now()}`, name: sample }]);
-      onSaved(t.admin.toasts.teamUpdated);
-    }
-  };
-
-  const handleAddPro = () => {
-    const clean = newProName.trim();
-    if (!clean) return;
-    const next = [...business.professionals, { id: `pro-${Date.now()}`, name: clean }];
-    updateTeam(true, next);
-    setNewProName('');
-    onSaved(t.admin.toasts.teamUpdated);
-  };
-
-  const handleRemovePro = (id: string) => {
-    const next = business.professionals.filter((p) => p.id !== id);
-    updateTeam(next.length > 0, next);
-    onSaved(t.admin.toasts.teamUpdated);
-  };
 
   const handleSelectNiche = (nicheId: BusinessNiche) => {
     setHeroUploadError(null);
@@ -187,6 +150,10 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
       setProfileError(t.admin.settingsPinInvalid);
       return;
     }
+    if (business.professionals.some((p) => p.pin === pinDraft)) {
+      setProfileError(t.admin.proPanel.pinCollisionError);
+      return;
+    }
     if (nameDraft.trim().length < 2) {
       setProfileError(t.create.errors.nameRequired);
       return;
@@ -202,98 +169,8 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
 
   return (
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Left column: Team + Appearance & Hero Photo */}
+      {/* Left column: Appearance & Hero Photo */}
       <div className="lg:col-span-7 space-y-5">
-        {/* Team Management */}
-        <div className="glass-surface rounded-3xl p-5 sm:p-6 space-y-4">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={business.hasProfessionals}
-            onClick={handleToggleProfessionals}
-            className="w-full flex items-start justify-between gap-3 text-left"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <Users
-                className="h-5 w-5 text-[var(--niche-accent)] shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
-              <div>
-                <h2 className="niche-display text-base sm:text-lg font-semibold text-white">
-                  {t.admin.settingsTeamTitle}
-                </h2>
-                <p className="mt-0.5 text-xs text-zinc-400 leading-relaxed">
-                  {t.admin.settingsTeamDesc}
-                </p>
-              </div>
-            </div>
-            <span
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors mt-0.5 ${
-                business.hasProfessionals ? 'bg-[var(--niche-accent)]' : 'bg-white/15'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
-                  business.hasProfessionals
-                    ? 'translate-x-6 bg-[var(--niche-accent-fg)]'
-                    : 'translate-x-1 bg-zinc-300'
-                }`}
-              />
-            </span>
-          </button>
-
-          {business.hasProfessionals && (
-            <div className="space-y-3 pt-1">
-              <div className="flex items-stretch gap-2">
-                <input
-                  type="text"
-                  value={newProName}
-                  onChange={(e) => setNewProName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddPro();
-                    }
-                  }}
-                  placeholder={t.create.professionalNamePlaceholder}
-                  className="flex-1 min-w-0 min-h-[46px] rounded-xl bg-black/40 border border-white/12 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[var(--niche-accent)]"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddPro}
-                  className="min-h-[46px] px-4 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs sm:text-sm font-medium text-white flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <UserPlus className="h-4 w-4 text-[var(--niche-accent)]" />
-                  <span>{t.create.addProfessionalBtn}</span>
-                </button>
-              </div>
-
-              {business.professionals.length > 0 && (
-                <div className="divide-y divide-white/[0.07] rounded-2xl bg-black/25 border border-white/[0.08] px-3.5">
-                  {business.professionals.map((pro, idx) => (
-                    <div key={pro.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="font-mono text-xs text-zinc-500 tabular-nums">
-                          0{idx + 1}
-                        </span>
-                        <span className="text-sm font-medium text-white truncate">{pro.name}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePro(pro.id)}
-                        aria-label={`Eliminar ${pro.name}`}
-                        className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* Niche, Visual Appearance & Custom Hero Photo */}
         <div className="glass-surface rounded-3xl p-5 sm:p-6 space-y-5">
           <div className="flex items-start gap-3">
