@@ -1,66 +1,82 @@
-import { useMemo, useState } from 'react';
+import { ChangeEvent, useRef, useState } from 'react';
 import {
   CalendarDays,
-  Check,
-  CheckCircle2,
+  Camera,
   ExternalLink,
+  ImagePlus,
   KeyRound,
   Percent,
-  RotateCcw,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { getNicheConfig } from '../config/niches';
 import { useApp } from '../context/AppContext';
-import { EarningsPeriod, ProfessionalItem } from '../types';
+import { ProfessionalItem } from '../types';
+import { readAndOptimizeImage } from '../utils/imageUpload';
 import {
-  calculateBusinessPeriodBalance,
   calculateTenureDays,
   formatJoinDate,
-  formatPeriodRangeLabel,
-  formatPreciseCurrency,
   generateUniqueProfessionalPin,
   getLocalDateISO,
 } from '../utils/scheduling';
-import { AnimatedMoneyFigure } from './AnimatedEarningsCounter';
 
 interface AdminTeamTabProps {
   onSaved: (message: string) => void;
 }
 
-const PERIOD_OPTIONS: EarningsPeriod[] = ['today', 'week', 'biweekly', 'month'];
-
 export function AdminTeamTab({ onSaved }: AdminTeamTabProps) {
-  const {
-    language,
-    t,
-    business,
-    appointments,
-    payouts,
-    updateTeam,
-    recordProfessionalPayout,
-    undoProfessionalPayouts,
-    setPanelSession,
-  } = useApp();
+  const { language, t, business, updateTeam, setPanelSession } = useApp();
 
-  const [period, setPeriod] = useState<EarningsPeriod>('week');
   const [newProName, setNewProName] = useState('');
   const [newProCommission, setNewProCommission] = useState('40');
+  const [newProAvatar, setNewProAvatar] = useState<string | undefined>(undefined);
+  const [proPhotoError, setProPhotoError] = useState<string | null>(null);
   const [pinErrorMap, setPinErrorMap] = useState<Record<string, string>>({});
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
+  const proPhotoInputRef = useRef<HTMLInputElement>(null);
+  const proPhotoTargetRef = useRef<'new' | string | null>(null);
+
   const todayISO = getLocalDateISO(0, business.timezone);
 
-  const balance = useMemo(
-    () => calculateBusinessPeriodBalance(business, appointments, payouts, period, todayISO),
-    [business, appointments, payouts, period, todayISO]
-  );
+  const openProPhotoPicker = (target: 'new' | string) => {
+    setProPhotoError(null);
+    proPhotoTargetRef.current = target;
+    proPhotoInputRef.current?.click();
+  };
 
-  const periodRangeText = useMemo(
-    () => formatPeriodRangeLabel(balance.startDateISO, balance.endDateISO, language),
-    [balance.startDateISO, balance.endDateISO, language]
-  );
+  const handleProPhotoFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const target = proPhotoTargetRef.current;
+    e.target.value = '';
+    if (!file || !target) return;
+
+    try {
+      const dataUrl = await readAndOptimizeImage(file, 420, 0.82);
+      setProPhotoError(null);
+      if (target === 'new') {
+        setNewProAvatar(dataUrl);
+      } else {
+        const next = business.professionals.map((p) =>
+          p.id === target ? { ...p, avatar: dataUrl } : p
+        );
+        updateTeam(business.hasProfessionals, next);
+        onSaved(t.admin.proPanel.proPhotoUpdatedToast);
+      }
+    } catch {
+      setProPhotoError(t.admin.servicePhotoInvalid);
+    }
+  };
+
+  const handleRemoveProPhoto = (proId: string) => {
+    const next = business.professionals.map((p) =>
+      p.id === proId ? { ...p, avatar: undefined } : p
+    );
+    updateTeam(business.hasProfessionals, next);
+    onSaved(t.admin.proPanel.proPhotoRemovedToast);
+  };
 
   const handleToggleProfessionals = () => {
     if (business.hasProfessionals) {
@@ -98,11 +114,13 @@ export function AdminTeamTab({ onSaved }: AdminTeamTabProps) {
         pin: generateUniqueProfessionalPin(business.pin, business.professionals),
         commissionPercent: pctNum,
         addedAt: todayISO,
+        avatar: newProAvatar,
       },
     ];
     updateTeam(true, next);
     setNewProName('');
     setNewProCommission('40');
+    setNewProAvatar(undefined);
     onSaved(t.admin.toasts.teamUpdated);
   };
 
@@ -148,112 +166,15 @@ export function AdminTeamTab({ onSaved }: AdminTeamTabProps) {
     updateTeam(business.hasProfessionals, next);
   };
 
-  const handleMarkPaid = (pro: ProfessionalItem) => {
-    const summary = balance.perProfessional[pro.id];
-    if (!summary || summary.pendingToPay <= 0) return;
-
-    recordProfessionalPayout({
-      professionalId: pro.id,
-      professionalName: pro.name,
-      period,
-      startDateISO: balance.startDateISO,
-      endDateISO: balance.endDateISO,
-      amountPaid: summary.pendingToPay,
-      completedCount: summary.completedCount,
-    });
-    onSaved(
-      t.admin.proPanel.payoutRecordedToast(
-        pro.name,
-        formatPreciseCurrency(summary.pendingToPay, language)
-      )
-    );
-  };
-
-  const handleUndoPaid = (payoutIds: string[]) => {
-    if (payoutIds.length === 0) return;
-    undoProfessionalPayouts(payoutIds);
-    onSaved(t.admin.proPanel.payoutUndoneToast);
-  };
-
   return (
     <section className="space-y-4">
-      {/* Executive Period Balance Card: Hoy · Semana · 15 días · Mes */}
-      <div className="glass-surface rounded-3xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-black/35 p-1 border border-white/[0.08]">
-            {PERIOD_OPTIONS.map((opt) => {
-              const active = period === opt;
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => setPeriod(opt)}
-                  className={`min-h-[38px] px-2.5 sm:px-3.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {t.admin.proPanel.periodTabs[opt]}
-                </button>
-              );
-            })}
-          </div>
-
-          <span className="font-mono text-xs text-zinc-400 tabular-nums sm:text-right">
-            {periodRangeText}
-            {period !== 'today' && ` · ${t.admin.proPanel.workingDaysLabel(balance.workingDaysCount)}`}
-            {' · '}
-            {t.admin.proPanel.completedAppointmentsShort(balance.completedCount)}
-          </span>
-        </div>
-
-        {/* Net Profit Focal Anchor (What stays with the Boss) */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
-          <div>
-            <div className="text-xs font-medium text-zinc-400">{t.admin.proPanel.ownerNetLabel}</div>
-            <div className="mt-1 niche-display text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums leading-none">
-              <AnimatedMoneyFigure value={balance.ownerNetEarnings} language={language} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 sm:gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-white/[0.08]">
-            <div>
-              <div className="text-[11px] text-zinc-400">{t.admin.proPanel.businessGrossLabel}</div>
-              <div className="mt-0.5 font-mono text-base sm:text-lg font-semibold text-zinc-100 tabular-nums">
-                <AnimatedMoneyFigure value={balance.totalGross} language={language} />
-              </div>
-            </div>
-
-            {business.hasProfessionals && (
-              <div>
-                <div className="text-[11px] text-zinc-400">
-                  {balance.totalTeamPaid > 0
-                    ? t.admin.proPanel.pendingPayLabel
-                    : t.admin.proPanel.teamPayrollLabel}
-                </div>
-                <div className="mt-0.5 font-mono text-base sm:text-lg font-semibold text-[var(--niche-accent)] tabular-nums">
-                  <AnimatedMoneyFigure
-                    value={
-                      balance.totalTeamPaid > 0
-                        ? balance.totalTeamPendingToPay
-                        : balance.totalTeamCommission
-                    }
-                    language={language}
-                  />
-                </div>
-                {balance.totalTeamPaid > 0 && (
-                  <div className="text-[11px] text-emerald-300/90 tabular-nums mt-0.5">
-                    {t.admin.proPanel.alreadyPaidPrefix(
-                      formatPreciseCurrency(balance.totalTeamPaid, language)
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <input
+        ref={proPhotoInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleProPhotoFileChange}
+        className="hidden"
+      />
 
       {/* Team Toggle & Add Professional */}
       <div className="glass-surface rounded-3xl p-5 sm:p-6 space-y-4">
@@ -274,7 +195,7 @@ export function AdminTeamTab({ onSaved }: AdminTeamTabProps) {
                 {t.admin.settingsTeamTitle}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-400 leading-relaxed">
-                {t.admin.proPanel.syncedBanner}
+                {t.admin.settingsTeamDesc}
               </p>
             </div>
           </div>
@@ -294,146 +215,176 @@ export function AdminTeamTab({ onSaved }: AdminTeamTabProps) {
         </button>
 
         {business.hasProfessionals && (
-          <div className="flex flex-col sm:flex-row items-stretch gap-2 pt-3 border-t border-white/[0.08]">
-            <input
-              type="text"
-              value={newProName}
-              onChange={(e) => setNewProName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddPro();
-                }
-              }}
-              placeholder={t.create.professionalNamePlaceholder}
-              className="flex-1 min-w-0 min-h-[46px] rounded-xl bg-black/40 border border-white/12 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[var(--niche-accent)]"
-            />
-            <div className="flex items-stretch gap-2">
-              <div className="relative w-24 shrink-0">
+          <div className="space-y-2.5 pt-3 border-t border-white/[0.08]">
+            <div className="flex flex-col sm:flex-row items-stretch gap-2">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openProPhotoPicker('new')}
+                    aria-label={t.admin.proPanel.proPhotoUploadBtn}
+                    title={t.admin.proPanel.proPhotoUploadBtn}
+                    className={`h-[46px] w-[46px] rounded-xl overflow-hidden flex items-center justify-center transition-colors ${
+                      newProAvatar
+                        ? 'border border-[var(--niche-accent-border)] bg-black/40'
+                        : 'border border-dashed border-white/20 bg-black/35 text-zinc-400 hover:text-white hover:border-[var(--niche-accent)]'
+                    }`}
+                  >
+                    {newProAvatar ? (
+                      <img
+                        src={newProAvatar}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                  {newProAvatar && (
+                    <button
+                      type="button"
+                      onClick={() => setNewProAvatar(undefined)}
+                      aria-label={t.admin.proPanel.proPhotoRemoveBtn}
+                      className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-black/90 border border-white/20 text-zinc-200 hover:text-rose-300 flex items-center justify-center"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
                 <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={100}
-                  aria-label={t.admin.proPanel.commissionLabel}
-                  value={newProCommission}
-                  onChange={(e) => setNewProCommission(e.target.value.slice(0, 3))}
-                  className="w-full min-h-[46px] rounded-xl bg-black/40 border border-white/12 pl-3 pr-7 font-mono text-sm text-white tabular-nums focus:outline-none focus:border-[var(--niche-accent)]"
+                  type="text"
+                  value={newProName}
+                  onChange={(e) => setNewProName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddPro();
+                    }
+                  }}
+                  placeholder={t.create.professionalNamePlaceholder}
+                  className="flex-1 min-w-0 min-h-[46px] rounded-xl bg-black/40 border border-white/12 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[var(--niche-accent)]"
                 />
-                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
-                  %
-                </span>
               </div>
-              <button
-                type="button"
-                onClick={handleAddPro}
-                className="flex-1 sm:flex-initial min-h-[46px] px-4 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
-              >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>{t.create.addProfessionalBtn}</span>
-              </button>
+
+              <div className="flex items-stretch gap-2">
+                <div className="relative w-24 shrink-0">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    aria-label={t.admin.proPanel.commissionLabel}
+                    value={newProCommission}
+                    onChange={(e) => setNewProCommission(e.target.value.slice(0, 3))}
+                    className="w-full min-h-[46px] rounded-xl bg-black/40 border border-white/12 pl-3 pr-7 font-mono text-sm text-white tabular-nums focus:outline-none focus:border-[var(--niche-accent)]"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
+                    %
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddPro}
+                  className="flex-1 sm:flex-initial min-h-[46px] px-4 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.create.addProfessionalBtn}</span>
+                </button>
+              </div>
             </div>
+
+            {proPhotoError && (
+              <p role="alert" className="text-xs text-rose-300">
+                {proPhotoError}
+              </p>
+            )}
           </div>
         )}
       </div>
 
-      {/* Synced Per-Professional Payroll Ledger */}
+      {/* Team Members Directory: Photo, Join Date, Commission %, Personal PIN, Panel Access & Remove */}
       {business.hasProfessionals && business.professionals.length > 0 && (
         <div className="glass-surface rounded-3xl divide-y divide-white/[0.08] overflow-hidden">
           {business.professionals.map((pro) => {
-            const summary = balance.perProfessional[pro.id];
             const pinErr = pinErrorMap[pro.id];
-            if (!summary) return null;
-
-            const isFullyPaid = summary.commission > 0 && summary.pendingToPay === 0;
-            const isPartiallyPaid = summary.alreadyPaid > 0 && summary.pendingToPay > 0;
             const tenureDays = calculateTenureDays(pro.addedAt, todayISO);
             const joinedDateText = formatJoinDate(pro.addedAt || todayISO, language);
             const isConfirmingRemove = confirmRemoveId === pro.id;
 
             return (
               <div key={pro.id} className="p-4 sm:p-5 space-y-3.5">
-                {/* Top Row: Name + Automatic Join Date + Period Commission */}
+                {/* Member Identity, Profile Photo & Automatic Join Date */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-base font-semibold text-white truncate">{pro.name}</div>
-                    <div className="mt-0.5 text-xs text-zinc-400 tabular-nums">
-                      {t.admin.proPanel.breakdownLine(
-                        summary.commissionPercent,
-                        formatPreciseCurrency(summary.gross, language),
-                        summary.completedCount
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => openProPhotoPicker(pro.id)}
+                      aria-label={
+                        pro.avatar
+                          ? `${t.admin.proPanel.proPhotoChangeBtn} — ${pro.name}`
+                          : `${t.admin.proPanel.proPhotoUploadBtn} — ${pro.name}`
+                      }
+                      className={`group relative h-14 w-14 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center transition-colors ${
+                        pro.avatar
+                          ? 'border border-[var(--niche-accent-border-subtle)] bg-black/40'
+                          : 'border border-dashed border-white/20 bg-black/35 text-zinc-400 hover:text-white hover:border-[var(--niche-accent)]'
+                      }`}
+                    >
+                      {pro.avatar ? (
+                        <>
+                          <img
+                            src={pro.avatar}
+                            alt={pro.name}
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <Camera className="h-4 w-4 text-white" aria-hidden="true" />
+                          </span>
+                        </>
+                      ) : (
+                        <ImagePlus className="h-5 w-5" aria-hidden="true" />
                       )}
-                    </div>
-                    <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-400 tabular-nums">
-                      <CalendarDays
-                        className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{t.admin.proPanel.joinedDateMeta(joinedDateText, tenureDays)}</span>
-                    </div>
-                  </div>
+                    </button>
 
-                  <div className="text-right shrink-0">
-                    <div className="text-[11px] text-zinc-400">
-                      {t.admin.proPanel.periodEarnedShort} · {t.admin.proPanel.periodTabs[period]}
-                    </div>
-                    <div className="niche-display text-2xl font-bold text-[var(--niche-accent)] tabular-nums leading-tight">
-                      <AnimatedMoneyFigure value={summary.commission} language={language} />
+                    <div className="min-w-0">
+                      <div className="text-base font-semibold text-white truncate">{pro.name}</div>
+                      <div className="mt-1 inline-flex items-center gap-1.5 text-xs text-zinc-400 tabular-nums">
+                        <CalendarDays
+                          className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{t.admin.proPanel.joinedDateMeta(joinedDateText, tenureDays)}</span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => openProPhotoPicker(pro.id)}
+                          className="inline-flex items-center gap-1 font-medium text-[var(--niche-accent)] hover:underline"
+                        >
+                          <Camera className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>
+                            {pro.avatar
+                              ? t.admin.proPanel.proPhotoChangeBtn
+                              : t.admin.proPanel.proPhotoUploadBtn}
+                          </span>
+                        </button>
+                        {pro.avatar && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveProPhoto(pro.id)}
+                            className="font-medium text-zinc-400 hover:text-rose-300 transition-colors"
+                          >
+                            {t.admin.proPanel.proPhotoRemoveBtn}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  <span className="font-mono text-xs font-semibold text-[var(--niche-accent)] tabular-nums shrink-0">
+                    {t.admin.proPanel.commissionTag(pro.commissionPercent)}
+                  </span>
                 </div>
-
-                {/* Settlement / Payout Action Bar */}
-                {summary.commission > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
-                    {isFullyPaid ? (
-                      <>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 tabular-nums">
-                          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>
-                            {t.admin.proPanel.paidStatusLabel(
-                              formatPreciseCurrency(summary.alreadyPaid, language)
-                            )}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleUndoPaid(summary.matchingPayoutIds)}
-                          className="min-h-[36px] px-2.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center gap-1 transition-colors"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t.admin.proPanel.undoPayBtn}</span>
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <div className="text-xs text-zinc-400 tabular-nums">
-                          {isPartiallyPaid
-                            ? t.admin.proPanel.alreadyPaidPrefix(
-                                formatPreciseCurrency(summary.alreadyPaid, language)
-                              )
-                            : periodRangeText}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleMarkPaid(pro)}
-                          className="min-h-[40px] px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors active:scale-[0.98]"
-                        >
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {isPartiallyPaid
-                              ? t.admin.proPanel.payRemainingBtn(
-                                  formatPreciseCurrency(summary.pendingToPay, language)
-                                )
-                              : t.admin.proPanel.markPaidBtn(
-                                  formatPreciseCurrency(summary.pendingToPay, language)
-                                )}
-                          </span>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
 
                 {/* Controls Row: Commission % + Personal PIN + Open Their Panel + Remove */}
                 <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end pt-1">

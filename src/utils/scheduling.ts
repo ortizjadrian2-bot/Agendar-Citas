@@ -557,7 +557,7 @@ export function buildUpcomingDays(
 export function calculatePaymentDue(
   payment: PaymentConfig,
   totalPrice: number
-): { requiresCheckout: boolean; dueNow: number; remainingAtVenue: number; isNoShowHold: boolean } {
+): { requiresCheckout: boolean; dueNow: number; remainingAtVenue: number } {
   switch (payment.policy) {
     case 'fixed_deposit': {
       const dueNow = Math.min(totalPrice, Math.max(0, Math.round(payment.fixedAmount)));
@@ -565,7 +565,6 @@ export function calculatePaymentDue(
         requiresCheckout: dueNow > 0,
         dueNow,
         remainingAtVenue: Math.max(0, totalPrice - dueNow),
-        isNoShowHold: false,
       };
     }
     case 'percent_deposit': {
@@ -575,16 +574,6 @@ export function calculatePaymentDue(
         requiresCheckout: dueNow > 0,
         dueNow,
         remainingAtVenue: Math.max(0, totalPrice - dueNow),
-        isNoShowHold: false,
-      };
-    }
-    case 'no_show_fee': {
-      const dueNow = Math.max(0, Math.round(payment.noShowFeeAmount));
-      return {
-        requiresCheckout: dueNow > 0,
-        dueNow,
-        remainingAtVenue: totalPrice,
-        isNoShowHold: true,
       };
     }
     default:
@@ -592,7 +581,6 @@ export function calculatePaymentDue(
         requiresCheckout: false,
         dueNow: 0,
         remainingAtVenue: totalPrice,
-        isNoShowHold: false,
       };
   }
 }
@@ -996,6 +984,189 @@ export function calculateBusinessPeriodBalance(
     totalTeamPendingToPay,
     ownerNetEarnings,
     perProfessional,
+  };
+}
+
+export interface FinanceTimelinePoint {
+  key: string;
+  label: string;
+  fullLabel: string;
+  gross: number;
+  commission: number;
+  net: number;
+  count: number;
+}
+
+export interface ServiceRevenueSlice {
+  serviceId: string;
+  name: string;
+  revenue: number;
+  count: number;
+  sharePercent: number;
+}
+
+export interface BusinessFinanceAnalytics {
+  balance: BusinessPeriodBalance;
+  averageTicket: number;
+  profitMarginPercent: number;
+  timeline: FinanceTimelinePoint[];
+  serviceBreakdown: ServiceRevenueSlice[];
+}
+
+export function buildBusinessFinanceAnalytics(
+  business: BusinessConfig,
+  appointments: Appointment[],
+  payouts: ProfessionalPayout[],
+  period: EarningsPeriod,
+  lang: AppLanguage = 'es',
+  todayISO = getLocalDateISO(0, business.timezone)
+): BusinessFinanceAnalytics {
+  const balance = calculateBusinessPeriodBalance(business, appointments, payouts, period, todayISO);
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const loc = DATE_STRINGS[lang];
+
+  const proCommissionMap = new Map<string, number>();
+  if (business.hasProfessionals) {
+    for (const pro of business.professionals) {
+      proCommissionMap.set(
+        pro.name,
+        Math.min(100, Math.max(0, Number(pro.commissionPercent) || 0))
+      );
+    }
+  }
+
+  const completedInPeriod = appointments.filter(
+    (apt) =>
+      apt.businessSlug === business.slug &&
+      apt.status === 'completada' &&
+      apt.dateISO >= balance.startDateISO &&
+      apt.dateISO <= balance.endDateISO
+  );
+
+  // Build timeline buckets: hourly for 'today', daily for 'week' | 'biweekly' | 'month'
+  const timeline: FinanceTimelinePoint[] = [];
+
+  if (period === 'today') {
+    const startHour = 8;
+    const endHour = 21;
+    const bucketMap = new Map<number, { gross: number; commission: number; count: number }>();
+    for (let h = startHour; h <= endHour; h++) {
+      bucketMap.set(h, { gross: 0, commission: 0, count: 0 });
+    }
+    for (const apt of completedInPeriod) {
+      const hour = Math.min(endHour, Math.max(startHour, Math.floor(timeToMinutes(apt.time) / 60)));
+      const bucket = bucketMap.get(hour)!;
+      const pct = apt.professionalName ? (proCommissionMap.get(apt.professionalName) ?? 0) : 0;
+      const comm = round2(apt.price * (pct / 100));
+      bucket.gross = round2(bucket.gross + apt.price);
+      bucket.commission = round2(bucket.commission + comm);
+      bucket.count += 1;
+    }
+
+    for (let h = startHour; h <= endHour; h++) {
+      const bucket = bucketMap.get(h)!;
+      const suffix = h >= 12 ? 'p' : 'a';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      timeline.push({
+        key: `${todayISO}-${h}`,
+        label: `${h12}${suffix}`,
+        fullLabel: `${formatShortDate(todayISO, lang)} · ${h12}:00 ${h >= 12 ? 'PM' : 'AM'}`,
+        gross: bucket.gross,
+        commission: bucket.commission,
+        net: Math.max(0, round2(bucket.gross - bucket.commission)),
+        count: bucket.count,
+      });
+    }
+  } else {
+    const startDate = parseLocalDateISO(balance.startDateISO);
+    const endDate = parseLocalDateISO(balance.endDateISO);
+    const dayBuckets = new Map<string, { gross: number; commission: number; count: number }>();
+
+    const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    while (cursor <= endDate) {
+      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(
+        cursor.getDate()
+      ).padStart(2, '0')}`;
+      dayBuckets.set(iso, { gross: 0, commission: 0, count: 0 });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    for (const apt of completedInPeriod) {
+      const bucket = dayBuckets.get(apt.dateISO);
+      if (!bucket) continue;
+      const pct = apt.professionalName ? (proCommissionMap.get(apt.professionalName) ?? 0) : 0;
+      const comm = round2(apt.price * (pct / 100));
+      bucket.gross = round2(bucket.gross + apt.price);
+      bucket.commission = round2(bucket.commission + comm);
+      bucket.count += 1;
+    }
+
+    const totalDays = dayBuckets.size;
+    for (const [iso, bucket] of dayBuckets.entries()) {
+      const d = parseLocalDateISO(iso);
+      const dayNum = d.getDate();
+      const shortLabel =
+        totalDays <= 8 ? `${loc.shortWeekdays[d.getDay()]} ${dayNum}` : `${dayNum}`;
+      timeline.push({
+        key: iso,
+        label: shortLabel,
+        fullLabel: formatHumanDate(iso, lang),
+        gross: bucket.gross,
+        commission: bucket.commission,
+        net: Math.max(0, round2(bucket.gross - bucket.commission)),
+        count: bucket.count,
+      });
+    }
+  }
+
+  // Per-service revenue breakdown
+  const serviceTotals = new Map<string, { serviceId: string; name: string; revenue: number; count: number }>();
+  const serviceLookup = new Map(business.services.map((s) => [s.id, s]));
+
+  for (const apt of completedInPeriod) {
+    const ids = apt.serviceIds && apt.serviceIds.length > 0 ? apt.serviceIds : [apt.serviceId];
+    if (ids.length === 1) {
+      const id = ids[0];
+      const name = serviceLookup.get(id)?.name ?? apt.serviceName;
+      const cur = serviceTotals.get(id) ?? { serviceId: id, name, revenue: 0, count: 0 };
+      cur.revenue = round2(cur.revenue + apt.price);
+      cur.count += 1;
+      serviceTotals.set(id, cur);
+    } else {
+      // Split multi-service bundle proportionally by catalog price (or evenly if unavailable)
+      const weights = ids.map((id) => serviceLookup.get(id)?.price ?? 0);
+      const weightSum = weights.reduce((a, b) => a + b, 0);
+      ids.forEach((id, idx) => {
+        const name = serviceLookup.get(id)?.name ?? apt.serviceNames?.[idx] ?? apt.serviceName;
+        const share = weightSum > 0 ? weights[idx] / weightSum : 1 / ids.length;
+        const allocated = round2(apt.price * share);
+        const cur = serviceTotals.get(id) ?? { serviceId: id, name, revenue: 0, count: 0 };
+        cur.revenue = round2(cur.revenue + allocated);
+        cur.count += 1;
+        serviceTotals.set(id, cur);
+      });
+    }
+  }
+
+  const totalServiceRev = Array.from(serviceTotals.values()).reduce((sum, s) => sum + s.revenue, 0);
+  const serviceBreakdown: ServiceRevenueSlice[] = Array.from(serviceTotals.values())
+    .sort((a, b) => b.revenue - a.revenue)
+    .map((item) => ({
+      ...item,
+      sharePercent: totalServiceRev > 0 ? Math.round((item.revenue / totalServiceRev) * 100) : 0,
+    }));
+
+  const averageTicket =
+    balance.completedCount > 0 ? round2(balance.totalGross / balance.completedCount) : 0;
+  const profitMarginPercent =
+    balance.totalGross > 0 ? Math.round((balance.ownerNetEarnings / balance.totalGross) * 100) : 0;
+
+  return {
+    balance,
+    averageTicket,
+    profitMarginPercent,
+    timeline,
+    serviceBreakdown,
   };
 }
 

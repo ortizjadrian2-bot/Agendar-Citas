@@ -3,6 +3,7 @@
   "appId": "1:490645089702:web:45cc6a26fbb202026eb367",
   "apiKey": "AIzaSyAxz5mcckk_pCwgstIK6aP_V0_uDMRWSUE",
   "authDomain": "gen-lang-client-0913914219.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-turnoreservasloc-adb98528-0ee8-4a46-846b-54d242ed97eb",
   "storageBucket": "gen-lang-client-0913914219.firebasestorage.app",
   "messagingSenderId": "490645089702",
   "measurementId": "",

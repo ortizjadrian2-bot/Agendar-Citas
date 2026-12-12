@@ -8,20 +8,14 @@ import {
   Coffee,
   Copy,
   CreditCard,
-  Dumbbell,
   ExternalLink,
-  Flower2,
   Globe,
   KeyRound,
   Landmark,
   LocateFixed,
-  PenTool,
   Plus,
   QrCode,
-  Scissors,
   ShieldAlert,
-  Sparkles,
-  Stethoscope,
   Store,
   Trash2,
   UserPlus,
@@ -29,6 +23,12 @@ import {
   X,
 } from 'lucide-react';
 import { getNicheConfig, getPresetServicesForNiche, NICHE_LIST } from '../config/niches';
+import {
+  BILLING_PLANS,
+  calculatePlanPricing,
+  formatPlanMoney,
+  TRIAL_DAYS,
+} from '../config/pricing';
 import {
   ALL_TIMEZONE_OPTIONS,
   detectBrowserTimezone,
@@ -47,13 +47,20 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_POLICY_META,
 } from '../i18n/translations';
+import { HybridPaymentConfigCard } from '../components/HybridPaymentConfigCard';
+import { NicheGlyphIcon } from '../components/NicheAtmosphereEffects';
+import { LandingShowcaseScreen } from './LandingShowcaseScreen';
 import {
   AppLanguage,
+  BillingCycleId,
   BusinessConfig,
+  BusinessInvite,
   BusinessNiche,
   DaySchedule,
+  PaymentBankDetails,
   PaymentMethodId,
   PaymentPolicyType,
+  PaymentVerificationMode,
   ProfessionalItem,
   ScheduleBreak,
   ServiceItem,
@@ -75,7 +82,6 @@ const PAYMENT_POLICIES: PaymentPolicyType[] = [
   'none',
   'fixed_deposit',
   'percent_deposit',
-  'no_show_fee',
 ];
 const ALL_PAYMENT_METHODS: PaymentMethodId[] = ['card', 'pix', 'transfer', 'cash'];
 const TIME_OPTIONS = Array.from({ length: 33 }, (_, i) => {
@@ -84,23 +90,6 @@ const TIME_OPTIONS = Array.from({ length: 33 }, (_, i) => {
   const m = String(totalMin % 60).padStart(2, '0');
   return `${h}:${m}`;
 });
-
-function NicheIcon({ niche, className }: { niche: BusinessNiche; className?: string }) {
-  switch (niche) {
-    case 'barberia':
-      return <Scissors className={className} aria-hidden="true" />;
-    case 'salon_belleza':
-      return <Sparkles className={className} aria-hidden="true" />;
-    case 'spa_estetica':
-      return <Flower2 className={className} aria-hidden="true" />;
-    case 'clinica_salud':
-      return <Stethoscope className={className} aria-hidden="true" />;
-    case 'fitness_entrenamiento':
-      return <Dumbbell className={className} aria-hidden="true" />;
-    case 'tatuajes_arte':
-      return <PenTool className={className} aria-hidden="true" />;
-  }
-}
 
 function PaymentMethodIcon({ method }: { method: PaymentMethodId }) {
   switch (method) {
@@ -115,8 +104,46 @@ function PaymentMethodIcon({ method }: { method: PaymentMethodId }) {
   }
 }
 
-export function CreateBusinessScreen() {
-  const { language, setLanguage, t, saveBusinessConfig, navigate, business } = useApp();
+export function CreateBusinessScreen({
+  inviteToken,
+  initialPlan,
+  skipIntro,
+}: {
+  inviteToken?: string;
+  initialPlan?: BillingCycleId;
+  skipIntro?: boolean;
+}) {
+  const {
+    business,
+    language,
+    setLanguage,
+    t,
+    saveBusinessConfig,
+    navigate,
+    systemToken,
+    selfServiceSignup,
+    platformBilling,
+    validateInviteToken,
+  } = useApp();
+
+  const customMonthlyBase =
+    language === 'pt-BR' ? platformBilling.monthlyPriceBrl : platformBilling.monthlyPriceUsd;
+
+  const [inviteCheckStatus, setInviteCheckStatus] = useState<
+    'checking' | 'valid' | 'admin_bypass' | 'not_found' | 'used' | 'revoked' | 'expired'
+  >(() => (systemToken && !inviteToken ? 'admin_bypass' : 'checking'));
+  const [inviteProspectName, setInviteProspectName] = useState<string | null>(null);
+  const [inviteRecord, setInviteRecord] = useState<BusinessInvite | null>(null);
+  const [selectedBillingCycle, setSelectedBillingCycle] = useState<BillingCycleId>(
+    initialPlan ?? 'annual'
+  );
+  const [enteredWizard, setEnteredWizard] = useState<boolean>(() => Boolean(skipIntro));
+
+  useEffect(() => {
+    if (initialPlan) {
+      setSelectedBillingCycle(initialPlan);
+    }
+  }, [initialPlan]);
 
   // Order: 1 = Business, 2 = Services, 3 = Hours, 4 = Payments
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -157,12 +184,26 @@ export function CreateBusinessScreen() {
   const [paymentPolicy, setPaymentPolicy] = useState<PaymentPolicyType>('none');
   const [fixedAmount, setFixedAmount] = useState(language === 'pt-BR' ? '40' : '20');
   const [percentAmount, setPercentAmount] = useState(30);
-  const [noShowFeeAmount, setNoShowFeeAmount] = useState(language === 'pt-BR' ? '50' : '25');
-  const [acceptedMethods, setAcceptedMethods] = useState<PaymentMethodId[]>([
-    'card',
-    'pix',
-    'transfer',
-  ]);
+  const [acceptedMethods, setAcceptedMethods] = useState<PaymentMethodId[]>(() =>
+    language === 'pt-BR' ? ['pix', 'card', 'transfer'] : ['card', 'transfer']
+  );
+  const [verificationMode, setVerificationMode] = useState<PaymentVerificationMode>('hybrid');
+  const [aiAutoApprove, setAiAutoApprove] = useState(true);
+  const [bankDetails, setBankDetails] = useState<PaymentBankDetails>(() =>
+    language === 'pt-BR'
+      ? {
+          bankName: 'Pix / Nubank',
+          accountHolder: '',
+          accountIdentifier: '',
+          instructions: '',
+        }
+      : {
+          bankName: 'Zelle / Transferencia Bancaria',
+          accountHolder: '',
+          accountIdentifier: '',
+          instructions: '',
+        }
+  );
 
   // New service mini-form
   const [newSrvName, setNewSrvName] = useState('');
@@ -196,14 +237,44 @@ export function CreateBusinessScreen() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    if (!inviteToken) {
+      setInviteCheckStatus(systemToken ? 'admin_bypass' : 'not_found');
+      setInviteProspectName(null);
+      setInviteRecord(null);
+      return;
+    }
+    setInviteCheckStatus('checking');
+    validateInviteToken(inviteToken).then((res) => {
+      if (cancelled) return;
+      setInviteCheckStatus(res.status);
+      setInviteRecord(res.invite ?? null);
+      if (res.status === 'valid' && res.invite) {
+        setInviteProspectName(res.invite.prospectName);
+        if (res.invite.language !== language) {
+          setLanguage(res.invite.language);
+        }
+        setName((prev) => (prev.trim() ? prev : res.invite!.prospectName));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteToken, systemToken, validateInviteToken]);
+
+  useEffect(() => {
     setCountryCode(getDefaultCountryCodeForLanguage(language));
     if (!timezoneManuallySet) {
       setTimezone(getDefaultTimezoneForLanguage(language));
     }
     setFixedAmount((prev) => (prev === '40' || prev === '20' ? (language === 'pt-BR' ? '40' : '20') : prev));
-    setNoShowFeeAmount((prev) =>
-      prev === '50' || prev === '25' ? (language === 'pt-BR' ? '50' : '25') : prev
-    );
+    setAcceptedMethods((prev) => {
+      if (language !== 'pt-BR') {
+        const withoutPix = prev.filter((m) => m !== 'pix');
+        return withoutPix.length > 0 ? withoutPix : ['card', 'transfer'];
+      }
+      return prev;
+    });
     setNewSrvPrice((prev) => (prev === '90' || prev === '45' ? (language === 'pt-BR' ? '90' : '45') : prev));
     if (!servicesCustomized) {
       setServices(getPresetServicesForNiche(selectedNiche, language));
@@ -342,8 +413,8 @@ export function CreateBusinessScreen() {
           return {
             ...d,
             enabled: !isSun,
-            open: d.key === 'sab' ? '10:00' : '09:00',
-            close: d.key === 'sab' ? '18:00' : '20:00',
+            open: '09:30',
+            close: '20:00',
           };
         }
         const isWeekend = d.key === 'sab' || d.key === 'dom';
@@ -355,7 +426,22 @@ export function CreateBusinessScreen() {
         };
       })
     );
+    setErrorMsg(null);
   };
+
+  const activeSchedulePreset: 'mon-sat' | 'mon-fri' | null = (() => {
+    const isMonSat = hours.every((d) =>
+      d.key === 'dom' ? !d.enabled : d.enabled && d.open === '09:30' && d.close === '20:00'
+    );
+    if (isMonSat) return 'mon-sat';
+    const isMonFri = hours.every((d) =>
+      d.key === 'sab' || d.key === 'dom'
+        ? !d.enabled
+        : d.enabled && d.open === '09:00' && d.close === '19:00'
+    );
+    if (isMonFri) return 'mon-fri';
+    return null;
+  })();
 
   const addService = () => {
     const cleanName = newSrvName.trim();
@@ -443,18 +529,14 @@ export function CreateBusinessScreen() {
 
   const handleFinish = () => {
     const parsedFixed = Number(fixedAmount);
-    const parsedNoShow = Number(noShowFeeAmount);
-    const digitalMethods = acceptedMethods.filter((m) => m !== 'cash');
+    const sanitizedMethods = acceptedMethods.filter((m) => language === 'pt-BR' || m !== 'pix');
+    const digitalMethods = sanitizedMethods.filter((m) => m !== 'cash');
 
     if (paymentPolicy === 'fixed_deposit' && (!Number.isFinite(parsedFixed) || parsedFixed <= 0)) {
       setErrorMsg(t.create.errors.paymentAmountInvalid);
       return;
     }
     if (paymentPolicy === 'percent_deposit' && (percentAmount <= 0 || percentAmount > 100)) {
-      setErrorMsg(t.create.errors.paymentAmountInvalid);
-      return;
-    }
-    if (paymentPolicy === 'no_show_fee' && (!Number.isFinite(parsedNoShow) || parsedNoShow <= 0)) {
       setErrorMsg(t.create.errors.paymentAmountInvalid);
       return;
     }
@@ -501,17 +583,28 @@ export function CreateBusinessScreen() {
         policy: paymentPolicy,
         fixedAmount: Math.max(0, Math.round(parsedFixed || 0)),
         percentAmount,
-        noShowFeeAmount: Math.max(0, Math.round(parsedNoShow || 0)),
+        verificationMode,
+        aiAutoApprove,
+        bankDetails: {
+          bankName: bankDetails.bankName.trim(),
+          accountHolder: bankDetails.accountHolder.trim() || name.trim(),
+          accountIdentifier: bankDetails.accountIdentifier.trim(),
+          instructions: bankDetails.instructions?.trim() || undefined,
+        },
         acceptedMethods:
-          acceptedMethods.length > 0 ? acceptedMethods : ['card', 'pix', 'cash'],
+          sanitizedMethods.length > 0
+            ? sanitizedMethods
+            : language === 'pt-BR'
+              ? ['pix', 'card', 'cash']
+              : ['card', 'transfer', 'cash'],
       },
       coverImage: activeNiche.coverImage,
       detailImage: activeNiche.detailImage,
       hours,
       services,
     };
-    saveBusinessConfig(config);
-    setCreatedBusiness(config);
+    const saved = saveBusinessConfig(config, inviteToken, selectedBillingCycle);
+    setCreatedBusiness(saved);
     setErrorMsg(null);
   };
 
@@ -557,19 +650,54 @@ export function CreateBusinessScreen() {
       setPaymentPolicy('percent_deposit');
       setPercentAmount(30);
       setAcceptedMethods(['pix', 'card', 'transfer']);
+      setVerificationMode('hybrid');
+      setAiAutoApprove(true);
+      setBankDetails({
+        bankName: 'Pix / Nubank',
+        accountHolder: cfg.sampleName['pt-BR'],
+        accountIdentifier: 'pix@meuestudio.com.br',
+        instructions: 'Coloque seu nome na descrição do Pix.',
+      });
     } else {
       setPaymentPolicy('fixed_deposit');
       setFixedAmount('20');
-      setAcceptedMethods(['card', 'pix', 'transfer']);
+      setAcceptedMethods(['card', 'transfer']);
+      setVerificationMode('hybrid');
+      setAiAutoApprove(true);
+      setBankDetails({
+        bankName: 'Zelle / Transferencia Bancaria',
+        accountHolder: cfg.sampleName.es,
+        accountIdentifier: 'pagos@miestudio.com · Cuenta 0121-8000',
+        instructions: 'Incluye tu nombre en el concepto.',
+      });
     }
     setServices(getPresetServicesForNiche(selectedNiche, language));
     setServicesCustomized(false);
     setErrorMsg(null);
   };
 
-  // --- SUCCESS CARD ---
+  // Show the commercial landing showcase before the wizard unless the user clicked straight in or self-service is active with skipIntro
+  const canOpenWizard =
+    inviteCheckStatus === 'valid' ||
+    inviteCheckStatus === 'admin_bypass' ||
+    selfServiceSignup;
+  if (!createdBusiness && (!canOpenWizard || !enteredWizard)) {
+    return (
+      <LandingShowcaseScreen
+        inviteToken={inviteToken}
+        inviteStatus={inviteCheckStatus}
+        inviteRecord={inviteRecord}
+        onProceedToWizard={(chosenPlan) => {
+          setSelectedBillingCycle(chosenPlan);
+          setEnteredWizard(true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+    );
+  }
+
   if (createdBusiness) {
-    const adminUrl = buildPublicUrl('/admin');
+    const adminUrl = buildPublicUrl(`/admin/${createdBusiness.slug}`);
     const clientUrl = buildPublicUrl(`/b/${createdBusiness.slug}`);
 
     return (
@@ -591,6 +719,46 @@ export function CreateBusinessScreen() {
             <p className="mt-4 text-sm text-zinc-300 leading-relaxed">
               {t.create.success.summary(createdBusiness.pin, createdBusiness.cancelLimitHours)}
             </p>
+
+            {/* Active 7-day trial & chosen post-trial plan confirmation */}
+            {(() => {
+              const savedPricing = calculatePlanPricing(
+                createdBusiness.billingCycle ?? selectedBillingCycle,
+                language,
+                customMonthlyBase
+              );
+              const isPt = language === 'pt-BR';
+              return (
+                <div className="mt-5 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/25 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="space-y-0.5">
+                    <p className="text-emerald-300 font-semibold">
+                      {isPt
+                        ? `Prova grátis de ${TRIAL_DAYS} dias iniciada hoje (R$ 0)`
+                        : `Prueba gratis de ${TRIAL_DAYS} días iniciada hoy ($0)`}
+                    </p>
+                    <p className="text-zinc-300">
+                      {isPt
+                        ? `Plano escolhido após a prova: ${savedPricing.plan.label[language]}`
+                        : `Plan elegido al terminar la prueba: ${savedPricing.plan.label[language]}`}
+                    </p>
+                  </div>
+                  <div className="font-mono text-left sm:text-right tabular-nums shrink-0">
+                    <p className="text-sm font-semibold text-white">
+                      {formatPlanMoney(savedPricing.effectiveMonthly, language)}/{isPt ? 'mês' : 'mes'}
+                    </p>
+                    <p className="text-[11px] text-zinc-400">
+                      {savedPricing.plan.discountPercent > 0
+                        ? isPt
+                          ? `Total ${formatPlanMoney(savedPricing.periodTotal, language)} (-${savedPricing.plan.discountPercent}%)`
+                          : `Total ${formatPlanMoney(savedPricing.periodTotal, language)} (-${savedPricing.plan.discountPercent}%)`
+                        : isPt
+                          ? 'Cobrança mensal sem fidelidade'
+                          : 'Cobro mensual sin permanencia'}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="mt-7 space-y-4">
               <div className="rounded-2xl bg-white/[0.04] border border-white/[0.09] p-4 sm:p-5">
@@ -628,7 +796,7 @@ export function CreateBusinessScreen() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate({ screen: 'admin' })}
+                    onClick={() => navigate({ screen: 'admin', slug: createdBusiness.slug })}
                     className="min-h-[46px] rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-zinc-100 text-sm font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
                   >
                     <span>{t.create.success.openAdmin}</span>
@@ -711,6 +879,46 @@ export function CreateBusinessScreen() {
   return (
     <main className="min-h-dvh px-4 pt-5 pb-28 sm:px-6 lg:py-10">
       <div className="mx-auto max-w-5xl">
+        <div className="mb-4 rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
+          <span>
+            {inviteProspectName ? (
+              <>
+                Invitación verificada para <strong className="text-white">{inviteProspectName}</strong> · Enlace de 1 solo uso
+              </>
+            ) : inviteCheckStatus === 'admin_bypass' ? (
+              <>
+                Alta directa desde <strong className="text-[#E5B96F]">/sistema</strong> (modo administrador)
+              </>
+            ) : language === 'pt-BR' ? (
+              <>
+                Prova grátis de <strong className="text-[#E5B96F]">7 dias</strong> ativa · Configure seu negócio em 4 passos
+              </>
+            ) : (
+              <>
+                Prueba gratis de <strong className="text-[#E5B96F]">7 días</strong> activa · Configura tu negocio en 4 pasos
+              </>
+            )}
+          </span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate({ screen: 'landing' })}
+              className="text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
+            >
+              {language === 'pt-BR' ? 'Voltar à portada' : 'Volver a portada'}
+            </button>
+            {systemToken && (
+              <button
+                type="button"
+                onClick={() => navigate({ screen: 'sistema' })}
+                className="text-[#E5B96F] hover:text-white font-medium cursor-pointer"
+              >
+                Volver a /sistema
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Top bar with bilingual switcher */}
         <header className="flex flex-wrap items-center justify-between gap-3 pb-6">
           <span className="font-display text-lg font-bold tracking-tight text-white">
@@ -810,59 +1018,87 @@ export function CreateBusinessScreen() {
               })}
             </div>
 
-            {/* Live preview card (desktop) showing selected niche cover, font & accent */}
+            {/* Live preview card (desktop) authentically showing Light/Dark niche theme, typography, corners & copy */}
             <div
               data-niche={selectedNiche}
-              className="hidden lg:block niche-canvas glass-surface rounded-2xl overflow-hidden"
+              className="hidden lg:block niche-canvas niche-card-radius border border-[var(--niche-border)] overflow-hidden transition-all duration-300 shadow-[0_22px_54px_-26px_rgba(0,0,0,0.75)]"
             >
-              <div className="relative h-28 w-full bg-black/40 overflow-hidden">
+              <div className="relative h-32 w-full overflow-hidden bg-[var(--niche-surface)]">
                 {!previewImgFailed ? (
                   <img
                     src={activeNiche.coverImage}
                     alt={activeNiche.label[language]}
                     referrerPolicy="no-referrer"
                     onError={() => setPreviewImgFailed(true)}
-                    className="h-full w-full object-cover object-center opacity-80"
+                    className={`h-full w-full object-cover object-center ${
+                      activeNiche.themeMode === 'light' ? 'opacity-95' : 'opacity-80'
+                    }`}
                   />
                 ) : (
-                  <div className="h-full w-full bg-white/[0.04]" />
+                  <div className="h-full w-full bg-[var(--niche-accent-soft)]" />
                 )}
-                <div className="absolute inset-0 niche-hero-fade" />
-                <div className="absolute inset-x-0 bottom-0 px-4 pb-3">
-                  <div className="text-[11px] font-medium text-[var(--niche-accent)] truncate">
-                    {category.trim() || activeNiche.category[language]}
-                  </div>
-                  <div className="niche-display text-lg font-semibold text-white truncate">
-                    {name.trim() || activeNiche.sampleName[language]}
-                  </div>
-                </div>
+                {activeNiche.themeMode === 'dark' ? (
+                  <>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 px-4 pb-3">
+                      <div className="text-[11px] font-medium text-[var(--niche-accent)] truncate">
+                        {category.trim() || activeNiche.category[language]}
+                      </div>
+                      <div className="niche-display text-lg font-semibold text-white truncate">
+                        {name.trim() || activeNiche.sampleName[language]}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--niche-bg)] to-transparent" />
+                )}
               </div>
 
-              <div className="p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-[var(--niche-accent)] truncate">
+              <div className="p-4 space-y-3">
+                {activeNiche.themeMode === 'light' && (
+                  <div className="space-y-0.5">
+                    <div className="text-[11px] font-semibold text-[var(--niche-accent)] truncate">
+                      {category.trim() || activeNiche.category[language]}
+                    </div>
+                    <div className="niche-display text-xl font-semibold text-[var(--niche-text)] truncate leading-tight">
+                      {name.trim() || activeNiche.sampleName[language]}
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-xs text-[var(--niche-text-muted)] leading-relaxed line-clamp-2">
+                  {activeNiche.copy[language].heroTagline}
+                </p>
+
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-mono text-[var(--niche-accent)] font-medium truncate">
                     /b/{previewSlug}
                   </span>
-                  <span className="text-[11px] text-zinc-400 whitespace-nowrap">
-                    {activeNiche.fontLabel}
+                  <span className="text-[var(--niche-text-muted)] whitespace-nowrap">
+                    {activeNiche.styleSummary[language]}
                   </span>
                 </div>
-                <div className="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400 tabular-nums">
+
+                {/* Mini preview action bar demonstrating button radius & accent */}
+                <div className="pt-2.5 border-t border-[var(--niche-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--niche-text-muted)] tabular-nums">
                   <span>
                     {t.create.previewServicesCount(services.length)}
                     {hasProfessionals && professionals.length > 0
                       ? ` · ${t.create.previewTeamCount(professionals.length)}`
                       : ''}
                   </span>
-                  <span>{PAYMENT_POLICY_META[language][paymentPolicy].short}</span>
+                  <span className="font-medium text-[var(--niche-text)]">
+                    {PAYMENT_POLICY_META[language][paymentPolicy].short}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--niche-text-muted)]">
                   <span className="truncate">{timezoneMeta.shortLabel}</span>
-                  <span className="font-mono text-zinc-300 tabular-nums shrink-0">
+                  <span className="font-mono text-[var(--niche-text)] tabular-nums shrink-0">
                     {timezoneLiveClock}
                   </span>
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-[var(--niche-text-muted)] opacity-80">
                   {t.create.previewCurrentDemo(business.name, business.slug)}
                 </div>
               </div>
@@ -889,7 +1125,7 @@ export function CreateBusinessScreen() {
                     {t.create.nicheLabel}
                   </span>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     {NICHE_LIST.map((nicheId) => {
                       const cfg = getNicheConfig(nicheId);
                       const isActive = selectedNiche === nicheId;
@@ -900,24 +1136,34 @@ export function CreateBusinessScreen() {
                           data-niche={nicheId}
                           aria-pressed={isActive}
                           onClick={() => handleSelectNiche(nicheId)}
-                          className={`niche-canvas min-h-[48px] rounded-2xl px-3 py-2 text-left transition-all duration-150 active:scale-[0.98] border flex items-center gap-2.5 ${
+                          className={`niche-canvas niche-admin-dark min-h-[60px] rounded-2xl px-3 py-2.5 text-left transition-all duration-150 active:scale-[0.98] border flex items-center gap-2.5 ${
                             isActive
                               ? 'border-[var(--niche-accent-border)] bg-[var(--niche-accent-soft)] text-white shadow-[0_6px_18px_var(--niche-accent-shadow)]'
                               : 'border-white/[0.09] bg-black/30 text-zinc-300 hover:bg-white/[0.06] hover:text-white'
                           }`}
                         >
                           <span
-                            className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                            className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
                               isActive
                                 ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] border-[var(--niche-accent)]'
                                 : 'bg-white/[0.05] text-[var(--niche-accent)] border-white/10'
                             }`}
                           >
-                            <NicheIcon niche={nicheId} className="h-3.5 w-3.5" />
+                            <NicheGlyphIcon niche={nicheId} className="h-4 w-4" />
                           </span>
-                          <span className="niche-display text-xs sm:text-sm font-semibold leading-tight truncate">
-                            {cfg.label[language]}
-                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="niche-display text-xs sm:text-sm font-semibold leading-tight truncate">
+                              {cfg.label[language]}
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-400 truncate">
+                              <span
+                                aria-hidden="true"
+                                className="inline-block w-2 h-2 rounded-full border border-white/30 shrink-0"
+                                style={{ backgroundColor: cfg.bgHex }}
+                              />
+                              <span className="truncate">{cfg.styleSummary[language]}</span>
+                            </div>
+                          </div>
                         </button>
                       );
                     })}
@@ -1045,32 +1291,18 @@ export function CreateBusinessScreen() {
                   </div>
 
                   <div>
-                    <label htmlFor="biz-cat" className="block text-sm font-medium text-zinc-200 mb-2">
-                      {t.create.categoryLabel}
+                    <label htmlFor="biz-addr" className="block text-sm font-medium text-zinc-200 mb-2">
+                      {t.create.addressLabel}
                     </label>
                     <input
-                      id="biz-cat"
+                      id="biz-addr"
                       type="text"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      placeholder={t.create.categoryPlaceholder}
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder={t.create.addressPlaceholder}
                       className="w-full min-h-[52px] rounded-2xl bg-black/35 border border-white/12 px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B96F]"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label htmlFor="biz-addr" className="block text-sm font-medium text-zinc-200 mb-2">
-                    {t.create.addressLabel}
-                  </label>
-                  <input
-                    id="biz-addr"
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder={t.create.addressPlaceholder}
-                    className="w-full min-h-[48px] rounded-2xl bg-black/35 border border-white/12 px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B96F]"
-                  />
                 </div>
 
                 <div>
@@ -1219,10 +1451,10 @@ export function CreateBusinessScreen() {
                 {/* Niche preset confirmation strip */}
                 <div
                   data-niche={selectedNiche}
-                  className="niche-canvas rounded-2xl px-4 py-3 border border-[var(--niche-accent-border-subtle)] bg-[var(--niche-accent-soft)] flex items-center gap-3"
+                  className="niche-canvas niche-admin-dark rounded-2xl px-4 py-3 border border-[var(--niche-accent-border-subtle)] bg-[var(--niche-accent-soft)] flex items-center gap-3"
                 >
                   <span className="h-8 w-8 rounded-xl bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] flex items-center justify-center shrink-0">
-                    <NicheIcon niche={selectedNiche} className="h-4 w-4" />
+                    <NicheGlyphIcon niche={selectedNiche} className="h-4 w-4" />
                   </span>
                   <p className="text-xs text-zinc-200 leading-relaxed">
                     {t.create.nichePresetLoaded(activeNiche.label[language])}
@@ -1278,7 +1510,7 @@ export function CreateBusinessScreen() {
 
                 <div className="pt-4 border-t border-white/[0.08] space-y-3.5">
                   <div className="flex items-center gap-2 text-sm font-medium text-white">
-                    <Scissors className="h-4 w-4 text-[#E5B96F]" aria-hidden="true" />
+                    <NicheGlyphIcon niche={selectedNiche} className="h-4 w-4 text-[#E5B96F]" />
                     <span>{t.create.addServiceTitle}</span>
                   </div>
 
@@ -1384,16 +1616,30 @@ export function CreateBusinessScreen() {
                     <button
                       type="button"
                       onClick={() => applySchedulePreset('mon-sat')}
-                      className="min-h-[38px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 whitespace-nowrap"
+                      className={`min-h-[40px] px-3.5 rounded-xl border text-xs inline-flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.97] ${
+                        activeSchedulePreset === 'mon-sat'
+                          ? 'bg-[#E5B96F] border-[#E5B96F] text-[#090A0F] font-semibold'
+                          : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-zinc-200'
+                      }`}
                     >
-                      {t.create.presetMonSat}
+                      {activeSchedulePreset === 'mon-sat' && (
+                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{t.create.presetMonSat}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => applySchedulePreset('mon-fri')}
-                      className="min-h-[38px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 whitespace-nowrap"
+                      className={`min-h-[40px] px-3.5 rounded-xl border text-xs inline-flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.97] ${
+                        activeSchedulePreset === 'mon-fri'
+                          ? 'bg-[#E5B96F] border-[#E5B96F] text-[#090A0F] font-semibold'
+                          : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-zinc-200'
+                      }`}
                     >
-                      {t.create.presetMonFri}
+                      {activeSchedulePreset === 'mon-fri' && (
+                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{t.create.presetMonFri}</span>
                     </button>
                   </div>
                 </div>
@@ -1717,22 +1963,30 @@ export function CreateBusinessScreen() {
                   </div>
                 )}
 
-                {paymentPolicy === 'no_show_fee' && (
-                  <div className="rounded-2xl bg-black/30 border border-white/[0.08] p-4 space-y-2.5">
-                    <label
-                      htmlFor="noshow-fee"
-                      className="block text-xs font-medium text-zinc-300"
-                    >
-                      {t.create.noShowFeeLabel} ({language === 'pt-BR' ? 'R$' : '$'})
-                    </label>
-                    <input
-                      id="noshow-fee"
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      value={noShowFeeAmount}
-                      onChange={(e) => setNoShowFeeAmount(e.target.value)}
-                      className="w-full min-h-[50px] rounded-xl bg-black/45 border border-white/12 px-4 font-mono text-base text-white focus:outline-none focus:border-[#E5B96F]"
+                {paymentPolicy !== 'none' && (
+                  <div className="pt-4 border-t border-white/[0.08]">
+                    <HybridPaymentConfigCard
+                      accentVariant="gold"
+                      verificationMode={verificationMode}
+                      aiAutoApprove={aiAutoApprove}
+                      bankDetails={bankDetails}
+                      onModeChange={(mode) => {
+                        setVerificationMode(mode);
+                        if (mode === 'gateway_auto' && !acceptedMethods.includes('card')) {
+                          setAcceptedMethods((prev) => ['card', ...prev]);
+                        }
+                        if (
+                          mode === 'ai_receipt' &&
+                          !acceptedMethods.includes('transfer') &&
+                          !acceptedMethods.includes('pix')
+                        ) {
+                          setAcceptedMethods((prev) =>
+                            language === 'pt-BR' ? ['pix', 'transfer', ...prev] : ['transfer', ...prev]
+                          );
+                        }
+                      }}
+                      onAiAutoApproveChange={setAiAutoApprove}
+                      onBankDetailsChange={setBankDetails}
                     />
                   </div>
                 )}
@@ -1747,7 +2001,9 @@ export function CreateBusinessScreen() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
-                    {ALL_PAYMENT_METHODS.map((method) => {
+                    {ALL_PAYMENT_METHODS.filter(
+                      (method) => language === 'pt-BR' || method !== 'pix'
+                    ).map((method) => {
                       const active = acceptedMethods.includes(method);
                       const disabledForPrepay = paymentPolicy !== 'none' && method === 'cash';
                       return (
@@ -1790,6 +2046,121 @@ export function CreateBusinessScreen() {
                     </p>
                   </div>
                 )}
+
+                {/* Post-Trial Membership Plan Selector (Explicitly asked before finishing) */}
+                {(() => {
+                  const isPt = language === 'pt-BR';
+                  const chosenPricing = calculatePlanPricing(
+                    selectedBillingCycle,
+                    language,
+                    customMonthlyBase
+                  );
+                  return (
+                    <div className="pt-5 border-t border-white/[0.08] space-y-3.5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-semibold text-white">
+                            {isPt
+                              ? `Qual plano você vai usar após os ${TRIAL_DAYS} dias grátis?`
+                              : `¿Qué plan usarás después de tus ${TRIAL_DAYS} días gratis?`}
+                          </div>
+                          <p className="text-xs text-zinc-400 mt-0.5">
+                            {isPt
+                              ? `Hoje você paga ${formatPlanMoney(0, language)} sem cartão. Escolha a duração para travar seu desconto (pode mudar depois).`
+                              : `Hoy pagas ${formatPlanMoney(0, language)} sin tarjeta. Elige tu ciclo para asegurar el descuento (puedes cambiarlo después).`}
+                          </p>
+                        </div>
+                        <span className="font-mono text-xs font-semibold text-emerald-300 tabular-nums shrink-0">
+                          {isPt ? `${TRIAL_DAYS} dias grátis` : `${TRIAL_DAYS} días gratis`}
+                        </span>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label={
+                          isPt
+                            ? 'Plano após a prova grátis de 7 dias'
+                            : 'Plan después de los 7 días gratis'
+                        }
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                      >
+                        {BILLING_PLANS.map((plan) => {
+                          const calc = calculatePlanPricing(plan.id, language, customMonthlyBase);
+                          const active = selectedBillingCycle === plan.id;
+                          return (
+                            <button
+                              key={plan.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => setSelectedBillingCycle(plan.id)}
+                              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1.5 ${
+                                active
+                                  ? 'bg-[#E5B96F]/14 border-[#E5B96F]/65 shadow-[0_10px_28px_-16px_rgba(229,185,111,0.55)]'
+                                  : 'bg-black/30 border-white/10 hover:border-white/25'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-white">
+                                  {plan.label[language]}
+                                </span>
+                                {plan.discountPercent > 0 ? (
+                                  <span className="font-mono text-[11px] font-semibold text-[#E5B96F] tabular-nums">
+                                    -{plan.discountPercent}%
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-zinc-500">Base</span>
+                                )}
+                              </div>
+
+                              <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
+                                <span className="text-lg font-bold text-white">
+                                  {formatPlanMoney(calc.effectiveMonthly, language)}
+                                </span>
+                                <span className="text-[11px] text-zinc-400">
+                                  /{isPt ? 'mês' : 'mes'}
+                                </span>
+                                {plan.discountPercent > 0 && (
+                                  <span className="text-[11px] text-zinc-500 line-through ml-1">
+                                    {formatPlanMoney(calc.baseMonthly, language)}
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="text-[11px] text-zinc-400 font-mono tabular-nums">
+                                {calc.totalSavings > 0
+                                  ? isPt
+                                    ? `Total ${formatPlanMoney(calc.periodTotal, language)} · Economia ${formatPlanMoney(calc.totalSavings, language)}`
+                                    : `Total ${formatPlanMoney(calc.periodTotal, language)} · Ahorras ${formatPlanMoney(calc.totalSavings, language)}`
+                                  : isPt
+                                    ? 'Cobrança mensal · Sem fidelidade'
+                                    : 'Cobro mensual · Sin permanencia'}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="rounded-xl bg-black/35 border border-white/[0.08] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                        <span className="text-zinc-300">
+                          {isPt ? 'Hoje:' : 'Hoy:'}{' '}
+                          <strong className="text-emerald-300">
+                            {formatPlanMoney(0, language)}
+                          </strong>{' '}
+                          ({TRIAL_DAYS}d)
+                        </span>
+                        <span className="text-zinc-400">
+                          {isPt ? 'Depois:' : 'Después:'}{' '}
+                          <strong className="text-white">
+                            {chosenPricing.plan.label[language]} ·{' '}
+                            {formatPlanMoney(chosenPricing.effectiveMonthly, language)}/
+                            {isPt ? 'mês' : 'mes'}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="pt-2 flex items-center gap-3">
                   <button

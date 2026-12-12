@@ -1,0 +1,546 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 96 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ortizjadrian2@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidNiche(niche) {
+      return niche in ['barberia', 'salon_unas', 'estetica_pestanas', 'salon_belleza', 'spa_estetica', 'clinica_salud', 'fitness_entrenamiento', 'tatuajes_arte'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['es', 'pt-BR'];
+    }
+
+    // 3. Entity Validation Blueprints (Strict Keys + Types + Sizes)
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 5, 160)
+        && data.role == 'super_admin'
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'name', 'niche', 'status', 'pin', 'whatsapp', 'timezone', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'name', 'category', 'niche', 'status', 'suspensionReason',
+          'pin', 'whatsappCountryCode', 'whatsappNumber', 'whatsapp', 'address',
+          'timezone', 'language', 'cancelLimitHours', 'hasProfessionals', 'professionals',
+          'hasBreak', 'breaks', 'blockedSlots', 'payment', 'notifications',
+          'coverImage', 'detailImage', 'hours', 'services', 'hasProducts', 'products',
+          'clientNotes', 'inviteToken',
+          'ownerNote', 'billingCycle', 'subscriptionStatus', 'trialEndsAt',
+          'subscriptionPaidUntil', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidSlug(data.slug)
+        && isValidString(data.name, 2, 120)
+        && isValidOptionalString(data, 'category', 120)
+        && isValidNiche(data.niche)
+        && data.status in ['active', 'suspended']
+        && isValidOptionalString(data, 'suspensionReason', 280)
+        && isValidString(data.pin, 4, 4) && data.pin.matches('^[0-9]{4}$')
+        && isValidOptionalString(data, 'whatsappCountryCode', 10)
+        && isValidOptionalString(data, 'whatsappNumber', 32)
+        && isValidString(data.whatsapp, 4, 40)
+        && isValidOptionalString(data, 'address', 220)
+        && isValidString(data.timezone, 3, 80)
+        && (!('language' in data) || isValidLanguage(data.language))
+        && isValidOptionalString(data, 'inviteToken', 128)
+        && isValidOptionalString(data, 'ownerNote', 400)
+        && (!('billingCycle' in data) || data.billingCycle in ['monthly', 'quarterly', 'semiannual', 'annual'])
+        && (!('subscriptionStatus' in data) || data.subscriptionStatus in ['trial', 'active', 'expired'])
+        && isValidOptionalString(data, 'trialEndsAt', 40)
+        && isValidOptionalString(data, 'subscriptionPaidUntil', 40)
+        && isValidOptionalString(data, 'coverImage', 280000)
+        && isValidOptionalString(data, 'detailImage', 280000)
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40)
+        && (!('services' in data) || (data.services is list && data.services.size() <= 60))
+        && (!('professionals' in data) || (data.professionals is list && data.professionals.size() <= 40))
+        && (!('hours' in data) || (data.hours is list && data.hours.size() <= 7))
+        && (!('breaks' in data) || (data.breaks is list && data.breaks.size() <= 12))
+        && (!('blockedSlots' in data) || (data.blockedSlots is list && data.blockedSlots.size() <= 200))
+        && (!('hasProducts' in data) || data.hasProducts is bool)
+        && (!('products' in data) || (data.products is list && data.products.size() <= 30))
+        && (!('clientNotes' in data) || (data.clientNotes is map && data.clientNotes.size() <= 400));
+    }
+
+    function isValidPublicBusiness(data) {
+      return data.keys().hasAll(['businessId', 'slug', 'name', 'niche', 'status', 'updatedAt'])
+        && data.keys().hasOnly([
+          'businessId', 'slug', 'name', 'category', 'niche', 'status', 'suspensionReason',
+          'whatsapp', 'address', 'timezone', 'language', 'cancelLimitHours',
+          'hasProfessionals', 'publicProfessionals', 'hasBreak', 'breaks', 'blockedSlots',
+          'payment', 'coverImage', 'detailImage', 'hours', 'services',
+          'hasProducts', 'products', 'updatedAt'
+        ])
+        && !('pin' in data)
+        && isValidId(data.businessId)
+        && isValidSlug(data.slug)
+        && isValidString(data.name, 2, 120)
+        && isValidOptionalString(data, 'category', 120)
+        && isValidNiche(data.niche)
+        && data.status in ['active', 'suspended']
+        && isValidOptionalString(data, 'suspensionReason', 280)
+        && isValidOptionalString(data, 'whatsapp', 40)
+        && isValidOptionalString(data, 'address', 220)
+        && isValidOptionalString(data, 'timezone', 80)
+        && (!('language' in data) || isValidLanguage(data.language))
+        && isValidOptionalString(data, 'coverImage', 280000)
+        && isValidOptionalString(data, 'detailImage', 280000)
+        && (!('hasProducts' in data) || data.hasProducts is bool)
+        && (!('products' in data) || (data.products is list && data.products.size() <= 30))
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['token', 'prospectName', 'language', 'status', 'createdAt', 'expiresAt'])
+        && data.keys().hasOnly([
+          'token', 'prospectName', 'prospectWhatsapp', 'language', 'note',
+          'status', 'createdAt', 'expiresAt', 'usedByBusinessId', 'usedByBusinessName', 'usedAt'
+        ])
+        && isValidId(data.token) && data.token.size() >= 12 && data.token.size() <= 96
+        && isValidString(data.prospectName, 2, 120)
+        && isValidOptionalString(data, 'prospectWhatsapp', 40)
+        && isValidLanguage(data.language)
+        && isValidOptionalString(data, 'note', 280)
+        && data.status in ['available', 'used', 'revoked']
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.expiresAt, 10, 40)
+        && isValidOptionalString(data, 'usedByBusinessId', 128)
+        && isValidOptionalString(data, 'usedByBusinessName', 120)
+        && isValidOptionalString(data, 'usedAt', 40);
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'id', 'token', 'businessSlug', 'clientName', 'clientWhatsapp',
+          'dateISO', 'time', 'endTime', 'status', 'paymentStatus', 'price', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'token', 'businessId', 'businessSlug', 'serviceId', 'serviceIds',
+          'serviceName', 'serviceNames', 'durationMin', 'price', 'dateISO', 'time', 'endTime',
+          'clientName', 'clientWhatsapp', 'professionalName', 'bookedBy',
+          'paymentStatus', 'paidAmount', 'paymentMethod', 'receiptImage',
+          'receiptVerification', 'paymentGatewayRef', 'isManual', 'status',
+          'createdAt', 'previousDateISO', 'previousTime',
+          'reservedProducts', 'productsTotal'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.token)
+        && isValidSlug(data.businessSlug)
+        && isValidOptionalString(data, 'businessId', 128)
+        && isValidString(data.clientName, 2, 120)
+        && isValidString(data.clientWhatsapp, 4, 40)
+        && isValidString(data.dateISO, 10, 10) && data.dateISO.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isValidString(data.time, 5, 5) && data.time.matches('^[0-9]{2}:[0-9]{2}$')
+        && isValidString(data.endTime, 5, 5) && data.endTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.status in ['pendiente_pago', 'confirmada', 'reagendada', 'completada', 'no_show', 'cancelada']
+        && data.paymentStatus in ['none', 'pending_review', 'deposit_paid']
+        && data.price is number && data.price >= 0 && data.price <= 1000000
+        && isValidOptionalString(data, 'receiptImage', 420000)
+        && isValidOptionalString(data, 'paymentGatewayRef', 80)
+        && isValidString(data.createdAt, 10, 40)
+        && (!('serviceIds' in data) || (data.serviceIds is list && data.serviceIds.size() <= 20))
+        && (!('serviceNames' in data) || (data.serviceNames is list && data.serviceNames.size() <= 20))
+        && (!('reservedProducts' in data) || (data.reservedProducts is list && data.reservedProducts.size() <= 15))
+        && (!('productsTotal' in data) || (data.productsTotal is number && data.productsTotal >= 0 && data.productsTotal <= 1000000));
+    }
+
+    function isValidPaymentHold(data) {
+      return data.keys().hasAll(['id', 'businessSlug', 'dateISO', 'time', 'endTime', 'dueNow', 'createdAt', 'expiresAt'])
+        && data.keys().hasOnly([
+          'id', 'businessId', 'businessSlug', 'dateISO', 'time', 'endTime', 'durationMin',
+          'professionalName', 'clientName', 'clientWhatsapp', 'serviceName',
+          'price', 'dueNow', 'createdAt', 'expiresAt'
+        ])
+        && isValidId(data.id)
+        && isValidSlug(data.businessSlug)
+        && isValidOptionalString(data, 'businessId', 128)
+        && isValidString(data.dateISO, 10, 10) && data.dateISO.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isValidString(data.time, 5, 5) && data.time.matches('^[0-9]{2}:[0-9]{2}$')
+        && isValidString(data.endTime, 5, 5) && data.endTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && isValidOptionalString(data, 'clientName', 120)
+        && isValidOptionalString(data, 'clientWhatsapp', 40)
+        && isValidOptionalString(data, 'serviceName', 160)
+        && data.dueNow is number && data.dueNow >= 0 && data.dueNow <= 1000000
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.expiresAt, 10, 40);
+    }
+
+    function isValidSystemLog(data) {
+      return data.keys().hasAll(['id', 'category', 'severity', 'action', 'summary', 'actor', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'category', 'severity', 'action', 'summary',
+          'businessId', 'businessName', 'actor', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.category in ['business', 'invite', 'booking', 'payment_ai', 'support']
+        && data.severity in ['info', 'warning', 'critical']
+        && isValidString(data.action, 2, 80)
+        && isValidString(data.summary, 2, 360)
+        && isValidOptionalString(data, 'businessId', 128)
+        && isValidOptionalString(data, 'businessName', 120)
+        && isValidString(data.actor, 2, 80)
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidPayout(data) {
+      return data.keys().hasAll(['id', 'businessId', 'professionalId', 'professionalName', 'amountPaid', 'paidAt'])
+        && data.keys().hasOnly([
+          'id', 'businessId', 'professionalId', 'professionalName', 'period',
+          'startDateISO', 'endDateISO', 'amountPaid', 'completedCount', 'paidAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.businessId)
+        && isValidString(data.professionalId, 1, 128)
+        && isValidString(data.professionalName, 1, 120)
+        && data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 1000000
+        && isValidString(data.paidAt, 10, 40);
+    }
+
+    function isValidPlatformBillingConfig(data) {
+      return data.keys().hasAll(['monthlyPriceUsd', 'monthlyPriceBrl', 'enableStripeCheckout', 'updatedAt'])
+        && data.keys().hasOnly([
+          'monthlyPriceUsd', 'monthlyPriceBrl', 'enableStripeCheckout',
+          'stripeLinksEs', 'stripeLinksPt', 'bankEs', 'pixPt', 'updatedAt'
+        ])
+        && data.monthlyPriceUsd is number && data.monthlyPriceUsd >= 1 && data.monthlyPriceUsd <= 10000
+        && data.monthlyPriceBrl is number && data.monthlyPriceBrl >= 1 && data.monthlyPriceBrl <= 50000
+        && data.enableStripeCheckout is bool
+        && (!('stripeLinksEs' in data) || data.stripeLinksEs is map)
+        && (!('stripeLinksPt' in data) || data.stripeLinksPt is map)
+        && (!('bankEs' in data) || data.bankEs is map)
+        && (!('pixPt' in data) || data.pixPt is map)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidSubscriptionPayment(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessSlug', 'businessName', 'billingCycle',
+          'language', 'amount', 'currencyCode', 'method', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'businessId', 'businessSlug', 'businessName', 'businessWhatsapp',
+          'billingCycle', 'language', 'amount', 'currencyCode', 'method', 'status',
+          'referenceNote', 'receiptImage', 'stripeSessionId', 'gatewayRef',
+          'createdAt', 'reviewedAt', 'reviewedBy'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.businessId)
+        && isValidSlug(data.businessSlug)
+        && isValidString(data.businessName, 2, 120)
+        && isValidOptionalString(data, 'businessWhatsapp', 40)
+        && data.billingCycle in ['monthly', 'quarterly', 'semiannual', 'annual']
+        && isValidLanguage(data.language)
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000
+        && data.currencyCode in ['USD', 'BRL']
+        && data.method in ['stripe_checkout', 'stripe_link', 'bank_transfer', 'pix']
+        && data.status in ['pending_review', 'approved', 'rejected']
+        && isValidOptionalString(data, 'referenceNote', 280)
+        && isValidOptionalString(data, 'receiptImage', 420000)
+        && isValidOptionalString(data, 'stripeSessionId', 140)
+        && isValidOptionalString(data, 'gatewayRef', 80)
+        && isValidString(data.createdAt, 10, 40)
+        && isValidOptionalString(data, 'reviewedAt', 40)
+        && isValidOptionalString(data, 'reviewedBy', 80);
+    }
+
+    function isValidChatThread(data) {
+      return data.keys().hasAll([
+          'id', 'channel', 'businessId', 'businessSlug', 'businessName',
+          'lastMessageText', 'lastMessageAt', 'lastSenderRole',
+          'unreadByOwner', 'unreadByClient', 'unreadByAdmin', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'channel', 'businessId', 'businessSlug', 'businessName',
+          'appointmentToken', 'clientKey', 'clientName', 'clientWhatsapp',
+          'lastMessageText', 'lastMessageAt', 'lastSenderRole',
+          'unreadByOwner', 'unreadByClient', 'unreadByAdmin', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.channel in ['owner_client', 'owner_admin']
+        && isValidId(data.businessId)
+        && isValidSlug(data.businessSlug)
+        && isValidString(data.businessName, 1, 120)
+        && isValidOptionalString(data, 'appointmentToken', 128)
+        && isValidOptionalString(data, 'clientKey', 120)
+        && isValidOptionalString(data, 'clientName', 120)
+        && isValidOptionalString(data, 'clientWhatsapp', 40)
+        && isValidString(data.lastMessageText, 1, 400)
+        && isValidString(data.lastMessageAt, 10, 40)
+        && data.lastSenderRole in ['client', 'owner', 'super_admin']
+        && data.unreadByOwner is number && data.unreadByOwner >= 0 && data.unreadByOwner <= 9999
+        && data.unreadByClient is number && data.unreadByClient >= 0 && data.unreadByClient <= 9999
+        && data.unreadByAdmin is number && data.unreadByAdmin >= 0 && data.unreadByAdmin <= 9999
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'id', 'threadId', 'channel', 'businessId', 'businessSlug',
+          'senderRole', 'senderName', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'threadId', 'channel', 'businessId', 'businessSlug',
+          'appointmentToken', 'clientKey', 'senderRole', 'senderName', 'text', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.threadId)
+        && data.channel in ['owner_client', 'owner_admin']
+        && isValidId(data.businessId)
+        && isValidSlug(data.businessSlug)
+        && isValidOptionalString(data, 'appointmentToken', 128)
+        && isValidOptionalString(data, 'clientKey', 120)
+        && data.senderRole in ['client', 'owner', 'super_admin']
+        && isValidString(data.senderName, 1, 100)
+        && isValidString(data.text, 1, 1000)
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    // 4. Collection Rules
+
+    // Super Admin allowlist
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isSuperAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(uid) && isSuperAdmin() && isValidAdminUser(incoming());
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    // Private full multi-tenant business records (PINs, suspension status, internal notes)
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(businessId) && isValidBusiness(incoming()) && incoming().id == businessId && (
+        isSuperAdmin() ||
+        (
+          'inviteToken' in incoming()
+          && isValidId(incoming().inviteToken)
+          && incoming().status == 'active'
+          && exists(/databases/$(database)/documents/invites/$(incoming().inviteToken))
+          && get(/databases/$(database)/documents/invites/$(incoming().inviteToken)).data.status == 'available'
+          && getAfter(/databases/$(database)/documents/invites/$(incoming().inviteToken)).data.status == 'used'
+        )
+      );
+      allow update: if isValidId(businessId) && isSuperAdmin() && isValidBusiness(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(businessId) && isSuperAdmin();
+    }
+
+    // Public storefront projection (keyed by slug, ZERO PINs)
+    match /publicBusinesses/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if isSuperAdmin();
+      allow create: if isValidSlug(slug) && isValidPublicBusiness(incoming()) && incoming().slug == slug && (
+        isSuperAdmin() ||
+        existsAfter(/databases/$(database)/documents/businesses/$(incoming().businessId))
+      );
+      allow update: if isValidSlug(slug) && isSuperAdmin() && isValidPublicBusiness(incoming())
+        && incoming().slug == existing().slug;
+      allow delete: if isValidSlug(slug) && isSuperAdmin();
+    }
+
+    // Single-use expiring invitations for creating new businesses
+    match /invites/{token} {
+      allow get: if isValidId(token);
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(token) && isSuperAdmin() && isValidInvite(incoming())
+        && incoming().token == token
+        && incoming().status == 'available';
+      allow update: if isValidId(token) && isValidInvite(incoming()) && (
+        (isSuperAdmin() && incoming().token == existing().token && incoming().createdAt == existing().createdAt) ||
+        (
+          existing().status == 'available'
+          && incoming().status == 'used'
+          && incoming().token == existing().token
+          && incoming().createdAt == existing().createdAt
+          && 'usedByBusinessId' in incoming()
+          && isValidId(incoming().usedByBusinessId)
+          && existsAfter(/databases/$(database)/documents/businesses/$(incoming().usedByBusinessId))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'usedByBusinessId', 'usedByBusinessName', 'usedAt'])
+        )
+      );
+      allow delete: if isValidId(token) && isSuperAdmin();
+    }
+
+    // Appointments (keyed by unguessable magic token; PII strictly isolated from public list)
+    match /appointments/{token} {
+      allow get: if isValidId(token);
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(token) && isValidAppointment(incoming()) && incoming().token == token && (
+        isSuperAdmin() ||
+        (
+          exists(/databases/$(database)/documents/publicBusinesses/$(incoming().businessSlug))
+          && get(/databases/$(database)/documents/publicBusinesses/$(incoming().businessSlug)).data.status == 'active'
+        )
+      );
+      allow update: if isValidId(token) && isSuperAdmin() && isValidAppointment(incoming())
+        && incoming().token == existing().token
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(token) && isSuperAdmin();
+    }
+
+    // Active temporary checkout payment holds
+    match /paymentHolds/{holdId} {
+      allow get: if isValidId(holdId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(holdId) && isValidPaymentHold(incoming()) && (
+        isSuperAdmin() ||
+        (
+          exists(/databases/$(database)/documents/publicBusinesses/$(incoming().businessSlug))
+          && get(/databases/$(database)/documents/publicBusinesses/$(incoming().businessSlug)).data.status == 'active'
+        )
+      );
+      allow update: if isValidId(holdId) && isSuperAdmin() && isValidPaymentHold(incoming());
+      allow delete: if isValidId(holdId) && isSuperAdmin();
+    }
+
+    // System-wide chronological audit trail (readable/manageable ONLY by Super Admin)
+    match /systemLogs/{logId} {
+      allow get: if isValidId(logId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(logId) && isValidSystemLog(incoming()) && incoming().id == logId && (
+        isSuperAdmin() ||
+        incoming().category in ['business', 'booking', 'payment_ai']
+      );
+      allow update: if false;
+      allow delete: if isValidId(logId) && isSuperAdmin();
+    }
+
+    // Team commission payouts per business
+    match /payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(payoutId) && isSuperAdmin() && isValidPayout(incoming());
+      allow delete: if isValidId(payoutId) && isSuperAdmin();
+    }
+
+    // Platform owner billing config (public read for business owners, Super Admin write only)
+    match /platformConfig/{configId} {
+      allow get: if configId == 'billing';
+      allow list: if isSuperAdmin();
+      allow create, update: if configId == 'billing' && isSuperAdmin() && isValidPlatformBillingConfig(incoming());
+      allow delete: if false;
+    }
+
+    // SaaS membership payments submitted by business owners
+    match /subscriptionPayments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(paymentId) && isValidSubscriptionPayment(incoming()) && incoming().id == paymentId && (
+        isSuperAdmin() ||
+        (
+          incoming().status == 'pending_review'
+          && exists(/databases/$(database)/documents/publicBusinesses/$(incoming().businessSlug))
+        )
+      );
+      allow update: if isValidId(paymentId) && isSuperAdmin() && isValidSubscriptionPayment(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(paymentId) && isSuperAdmin();
+    }
+
+    // In-app ecosystem chat threads (owner <-> client & owner <-> Super Admin)
+    match /chatThreads/{threadId} {
+      allow get: if isValidId(threadId);
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(threadId) && isValidChatThread(incoming()) && incoming().id == threadId && (
+        isSuperAdmin() ||
+        exists(/databases/$(database)/documents/publicBusinesses/$(incoming().businessSlug))
+      );
+      allow update: if isValidId(threadId) && isValidChatThread(incoming())
+        && incoming().id == existing().id
+        && incoming().channel == existing().channel
+        && incoming().businessId == existing().businessId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isSuperAdmin() ||
+          (
+            exists(/databases/$(database)/documents/publicBusinesses/$(existing().businessSlug))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageAt', 'lastSenderRole',
+              'unreadByOwner', 'unreadByClient', 'unreadByAdmin', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(threadId) && isSuperAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isValidId(threadId) && isValidId(messageId) && (
+          isSuperAdmin() ||
+          exists(/databases/$(database)/documents/chatThreads/$(threadId))
+        );
+        allow list: if isValidId(threadId) && (
+          isSuperAdmin() ||
+          exists(/databases/$(database)/documents/chatThreads/$(threadId))
+        );
+        allow create: if isValidId(threadId) && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().id == messageId
+          && incoming().threadId == threadId
+          && (
+            isSuperAdmin() ||
+            existsAfter(/databases/$(database)/documents/chatThreads/$(threadId))
+          );
+        allow update: if false;
+        allow delete: if isValidId(threadId) && isValidId(messageId) && isSuperAdmin();
+      }
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+  }
+}

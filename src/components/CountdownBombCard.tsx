@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { getNicheConfig } from '../config/niches';
 import { AppointmentStatus } from '../types';
 import { useApp } from '../context/AppContext';
 
@@ -51,7 +52,8 @@ export function CountdownBombCard({
   endTime,
   status,
 }: CountdownBombCardProps) {
-  const { t } = useApp();
+  const { t, business } = useApp();
+  const isLight = getNicheConfig(business.niche).themeMode === 'light';
   const prefersReducedMotion = useReducedMotion();
 
   const startMs = useMemo(() => parseLocalDateTime(dateISO, startTime), [dateISO, startTime]);
@@ -123,11 +125,15 @@ export function CountdownBombCard({
   return (
     <section
       aria-label={t.magic.countdown.ariaLabel}
-      className={`glass-surface rounded-3xl p-5 sm:p-6 relative overflow-hidden transition-colors duration-300 ${
+      className={`niche-surface niche-card-radius p-5 sm:p-6 relative overflow-hidden transition-colors duration-300 ${
         isDefused
-          ? 'border-rose-400/25 bg-rose-950/[0.12]'
+          ? isLight
+            ? 'border-rose-200 bg-rose-50/70'
+            : 'border-rose-400/25 bg-rose-950/[0.12]'
           : isUrgent || isLiveNow
-            ? 'border-rose-400/35'
+            ? isLight
+              ? 'border-rose-300'
+              : 'border-rose-400/35'
             : 'border-[var(--niche-accent-border-subtle)]'
       }`}
     >
@@ -385,11 +391,17 @@ export function CountdownBombCard({
             <span
               className={`text-xs font-semibold uppercase tracking-wider ${
                 isDefused
-                  ? 'text-rose-300'
+                  ? isLight
+                    ? 'text-rose-700'
+                    : 'text-rose-300'
                   : isCompleted
-                    ? 'text-emerald-300'
+                    ? isLight
+                      ? 'text-emerald-700'
+                      : 'text-emerald-300'
                     : isUrgent || isLiveNow
-                      ? 'text-rose-300'
+                      ? isLight
+                        ? 'text-rose-700'
+                        : 'text-rose-300'
                       : 'text-[var(--niche-accent)]'
               }`}
             >
@@ -397,7 +409,9 @@ export function CountdownBombCard({
             </span>
           </div>
 
-          <p className="mt-1 text-xs text-zinc-400 leading-relaxed">{subtitleLabel}</p>
+          <p className="mt-1 text-xs text-[var(--niche-text-muted)] leading-relaxed">
+            {subtitleLabel}
+          </p>
 
           {/* 4-Tile Digital Timer */}
           <div className="mt-3.5 grid grid-cols-4 gap-2">
@@ -406,30 +420,38 @@ export function CountdownBombCard({
               return (
                 <div
                   key={unit.label}
-                  className={`rounded-2xl px-2 py-2.5 text-center border transition-colors ${
+                  className={`niche-inner-radius px-2 py-2.5 text-center border transition-colors ${
                     isDefused
-                      ? 'bg-black/30 border-rose-400/15'
+                      ? isLight
+                        ? 'bg-rose-50/70 border-rose-200'
+                        : 'bg-black/30 border-rose-400/15'
                       : isUrgent || isLiveNow
-                        ? 'bg-rose-950/35 border-rose-400/25'
-                        : 'bg-black/40 border-white/[0.08]'
+                        ? isLight
+                          ? 'bg-rose-50 border-rose-200'
+                          : 'bg-rose-950/35 border-rose-400/25'
+                        : 'niche-subcard'
                   }`}
                 >
                   <div
                     className={`font-mono text-xl sm:text-2xl font-bold tabular-nums leading-none ${
                       isDefused
-                        ? 'text-zinc-500'
+                        ? 'text-[var(--niche-text-muted)]'
                         : isCompleted
-                          ? 'text-emerald-300'
+                          ? isLight
+                            ? 'text-emerald-700'
+                            : 'text-emerald-300'
                           : isSeconds && isActiveTicking
                             ? isUrgent
-                              ? 'text-rose-300'
+                              ? isLight
+                                ? 'text-rose-700'
+                                : 'text-rose-300'
                               : 'text-[var(--niche-accent)]'
-                            : 'text-white'
+                            : 'text-[var(--niche-text)]'
                     }`}
                   >
                     {isDefused ? '--' : unit.value}
                   </div>
-                  <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                  <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--niche-text-muted)]">
                     {unit.label}
                   </div>
                 </div>
@@ -438,7 +460,7 @@ export function CountdownBombCard({
           </div>
 
           {/* Sleek Fuse Burn Progress Bar */}
-          <div className="mt-3 h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+          <div className="mt-3 h-1.5 w-full rounded-full bg-[var(--niche-surface-subtle)] overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-700"
               style={{
@@ -446,7 +468,7 @@ export function CountdownBombCard({
                 background: isDefused
                   ? 'rgba(244, 63, 94, 0.35)'
                   : isCompleted
-                    ? '#34D399'
+                    ? '#10B981'
                     : isUrgent || isLiveNow
                       ? 'linear-gradient(90deg, #F59E0B, #FB7185)'
                       : 'linear-gradient(90deg, var(--niche-accent), #FBBF24)',

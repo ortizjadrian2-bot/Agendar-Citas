@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Super Admin user document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["super_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Full multi-tenant business record managed from /sistema.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "niche": { "type": "string", "enum": ["barberia", "salon_unas", "estetica_pestanas", "salon_belleza", "spa_estetica", "clinica_salud", "fitness_entrenamiento", "tatuajes_arte"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "suspensionReason": { "type": "string", "maxLength": 280 },
+        "pin": { "type": "string", "minLength": 4, "maxLength": 4, "pattern": "^[0-9]{4}$" },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 220 },
+        "timezone": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "enum": ["es", "pt-BR"] },
+        "inviteToken": { "type": "string", "maxLength": 128 },
+        "hasProducts": { "type": "boolean" },
+        "subscriptionPaidUntil": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "name", "niche", "status", "pin", "whatsapp", "timezone", "createdAt", "updatedAt"]
+    },
+    "PublicBusiness": {
+      "title": "PublicBusiness",
+      "description": "Public storefront projection of a business without private PINs or internal admin notes.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "niche": { "type": "string", "enum": ["barberia", "salon_unas", "estetica_pestanas", "salon_belleza", "spa_estetica", "clinica_salud", "fitness_entrenamiento", "tatuajes_arte"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "suspensionReason": { "type": "string", "maxLength": 280 },
+        "hasProducts": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "slug", "name", "niche", "status", "updatedAt"]
+    },
+    "BusinessInvite": {
+      "title": "BusinessInvite",
+      "description": "Single-use expiring invitation token granting access to /crear.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "minLength": 12, "maxLength": 96, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "prospectName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "prospectWhatsapp": { "type": "string", "maxLength": 40 },
+        "language": { "type": "string", "enum": ["es", "pt-BR"] },
+        "note": { "type": "string", "maxLength": 280 },
+        "status": { "type": "string", "enum": ["available", "used", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "usedByBusinessId": { "type": "string", "maxLength": 128 },
+        "usedByBusinessName": { "type": "string", "maxLength": 120 },
+        "usedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "prospectName", "language", "status", "createdAt", "expiresAt"]
+    },
+    "AppointmentRecord": {
+      "title": "AppointmentRecord",
+      "description": "Booked appointment linked to a business, keyed by unguessable magic token.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessSlug": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9\\-]+$" },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "clientWhatsapp": { "type": "string", "maxLength": 40 },
+        "dateISO": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "time": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "endTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "status": { "type": "string", "enum": ["pendiente_pago", "confirmada", "reagendada", "completada", "no_show", "cancelada"] },
+        "paymentStatus": { "type": "string", "enum": ["none", "pending_review", "deposit_paid"] },
+        "price": { "type": "number" },
+        "productsTotal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "token", "businessSlug", "clientName", "clientWhatsapp", "dateISO", "time", "endTime", "status", "paymentStatus", "price", "createdAt"]
+    },
+    "PaymentHoldRecord": {
+      "title": "PaymentHoldRecord",
+      "description": "Temporary 10-minute checkout lock while a client completes payment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessSlug": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9\\-]+$" },
+        "dateISO": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "time": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "endTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "serviceName": { "type": "string", "maxLength": 160 },
+        "dueNow": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessSlug", "dateISO", "time", "endTime", "dueNow", "createdAt", "expiresAt"]
+    },
+    "SystemLog": {
+      "title": "SystemLog",
+      "description": "Chronological platform audit log visible exclusively to the Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["business", "invite", "booking", "payment_ai", "support"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "action": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 360 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "actor": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "severity", "action", "summary", "actor", "createdAt"]
+    },
+    "PayoutRecord": {
+      "title": "PayoutRecord",
+      "description": "Recorded commission payout for a professional inside a business.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "professionalId": { "type": "string", "maxLength": 128 },
+        "professionalName": { "type": "string", "maxLength": 120 },
+        "amountPaid": { "type": "number" },
+        "paidAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "professionalId", "professionalName", "amountPaid", "paidAt"]
+    },
+    "PlatformBillingConfig": {
+      "title": "PlatformBillingConfig",
+      "description": "Platform owner SaaS subscription prices, public Stripe Payment Links, bank account, and Pix details.",
+      "type": "object",
+      "properties": {
+        "monthlyPriceUsd": { "type": "number" },
+        "monthlyPriceBrl": { "type": "number" },
+        "enableStripeCheckout": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["monthlyPriceUsd", "monthlyPriceBrl", "enableStripeCheckout", "updatedAt"]
+    },
+    "SubscriptionPayment": {
+      "title": "SubscriptionPayment",
+      "description": "Membership payment or receipt submitted by a business owner to the platform owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessSlug": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9\\-]+$" },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "billingCycle": { "type": "string", "enum": ["monthly", "quarterly", "semiannual", "annual"] },
+        "language": { "type": "string", "enum": ["es", "pt-BR"] },
+        "amount": { "type": "number" },
+        "currencyCode": { "type": "string", "enum": ["USD", "BRL"] },
+        "method": { "type": "string", "enum": ["stripe_checkout", "stripe_link", "bank_transfer", "pix"] },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "businessSlug", "businessName", "billingCycle", "language", "amount", "currencyCode", "method", "status", "createdAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "In-app conversation thread between a business owner and either a specific client (owner_client) or the platform Super Admin (owner_admin).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["owner_client", "owner_admin"] },
+        "businessId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessSlug": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9\\-]+$" },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "appointmentToken": { "type": "string", "maxLength": 128 },
+        "clientKey": { "type": "string", "maxLength": 120 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientWhatsapp": { "type": "string", "maxLength": 40 },
+        "lastMessageText": { "type": "string", "maxLength": 400 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "lastSenderRole": { "type": "string", "enum": ["client", "owner", "super_admin"] },
+        "unreadByOwner": { "type": "number" },
+        "unreadByClient": { "type": "number" },
+        "unreadByAdmin": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "channel", "businessId", "businessSlug", "businessName", "lastMessageText", "lastMessageAt", "lastSenderRole", "unreadByOwner", "unreadByClient", "unreadByAdmin", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable chat message inside a ChatThread subcollection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["owner_client", "owner_admin"] },
+        "businessId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessSlug": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9\\-]+$" },
+        "appointmentToken": { "type": "string", "maxLength": 128 },
+        "clientKey": { "type": "string", "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["client", "owner", "super_admin"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "threadId", "channel", "businessId", "businessSlug", "senderRole", "senderName", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Super Admin allowlist documents."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Private full business records including owner/professional PINs and suspension status."
+    },
+    "/publicBusinesses/{slug}": {
+      "schema": { "$ref": "#/entities/PublicBusiness" },
+      "description": "Public storefront projection keyed by business slug without PINs."
+    },
+    "/invites/{token}": {
+      "schema": { "$ref": "#/entities/BusinessInvite" },
+      "description": "Single-use expiring invitations for creating new businesses."
+    },
+    "/appointments/{token}": {
+      "schema": { "$ref": "#/entities/AppointmentRecord" },
+      "description": "Appointments keyed by unguessable magic token."
+    },
+    "/paymentHolds/{holdId}": {
+      "schema": { "$ref": "#/entities/PaymentHoldRecord" },
+      "description": "Temporary 10-minute checkout payment holds."
+    },
+    "/systemLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SystemLog" },
+      "description": "Chronological system-wide audit trail."
+    },
+    "/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRecord" },
+      "description": "Business payroll payout records."
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformBillingConfig" },
+      "description": "Public platform billing configuration (billing doc) writable only by Super Admin."
+    },
+    "/subscriptionPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPayment" },
+      "description": "Business owner subscription payments and receipts awaiting Super Admin approval."
+    },
+    "/chatThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Real-time in-app chat threads connecting business owners with clients and with the Super Admin."
+    },
+    "/chatThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable chat messages inside each thread."
+    }
+  }
+}

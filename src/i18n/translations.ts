@@ -1,4 +1,11 @@
-import { AppLanguage, AppointmentStatus, DayKey, PaymentMethodId, PaymentPolicyType } from '../types';
+import {
+  AppLanguage,
+  AppointmentStatus,
+  DayKey,
+  PaymentMethodId,
+  PaymentPolicyType,
+  PaymentVerificationMode,
+} from '../types';
 
 export interface CountryCodeOption {
   code: string;
@@ -48,6 +55,7 @@ export const DAY_LABELS: Record<AppLanguage, Record<DayKey, { full: string; shor
 
 export const STATUS_TEXT: Record<AppLanguage, Record<AppointmentStatus, string>> = {
   es: {
+    pendiente_pago: 'Por verificar',
     confirmada: 'Confirmada',
     reagendada: 'Reagendada',
     completada: 'Asistió',
@@ -55,11 +63,52 @@ export const STATUS_TEXT: Record<AppLanguage, Record<AppointmentStatus, string>>
     cancelada: 'Cancelada',
   },
   'pt-BR': {
+    pendiente_pago: 'Em verificação',
     confirmada: 'Confirmada',
     reagendada: 'Reagendada',
     completada: 'Atendido',
     no_show: 'Faltou',
     cancelada: 'Cancelada',
+  },
+};
+
+export const PAYMENT_VERIFICATION_META: Record<
+  AppLanguage,
+  Record<PaymentVerificationMode, { title: string; desc: string; tag: string }>
+> = {
+  es: {
+    hybrid: {
+      title: 'Modo híbrido (Stripe + Comprobante IA)',
+      desc: 'El cliente paga al instante con tarjeta vía Stripe o sube su comprobante de transferencia verificado por IA.',
+      tag: 'Recomendado',
+    },
+    ai_receipt: {
+      title: 'Transferencia + Verificador IA',
+      desc: 'Sin comisiones de pasarela: el cliente transfiere a tu cuenta y la IA valida el comprobante antes de bloquear.',
+      tag: '0% comisión',
+    },
+    gateway_auto: {
+      title: 'Solo Stripe automático',
+      desc: 'La cita solo se confirma cuando el pago con tarjeta vía Stripe queda aprobado automáticamente.',
+      tag: 'Instantáneo',
+    },
+  },
+  'pt-BR': {
+    hybrid: {
+      title: 'Modo híbrido (Mercado Pago + Comprovante IA)',
+      desc: 'O cliente paga na hora no cartão via Mercado Pago ou envia o comprovante Pix/transferência validado pela IA.',
+      tag: 'Recomendado',
+    },
+    ai_receipt: {
+      title: 'Pix / Transferência + Verificador IA',
+      desc: 'Sem taxas de gateway: o cliente envia para sua conta e a IA audita o comprovante antes de bloquear.',
+      tag: '0% taxa',
+    },
+    gateway_auto: {
+      title: 'Apenas Mercado Pago automático',
+      desc: 'O horário só é confirmado quando o pagamento via Mercado Pago é aprovado automaticamente.',
+      tag: 'Instantâneo',
+    },
   },
 };
 
@@ -98,11 +147,6 @@ export const PAYMENT_POLICY_META: Record<
       desc: 'Cobra un porcentaje del total de los servicios elegidos para confirmar.',
       short: '% de anticipo',
     },
-    no_show_fee: {
-      title: 'Multa por inasistencia (No-Show)',
-      desc: 'El cliente autoriza una garantía previa que solo se cobra si no asiste.',
-      short: 'Garantía No-Show',
-    },
   },
   'pt-BR': {
     none: {
@@ -119,11 +163,6 @@ export const PAYMENT_POLICY_META: Record<
       title: 'Porcentagem do total',
       desc: 'Cobra uma porcentagem do valor total dos serviços escolhidos para confirmar.',
       short: '% de sinal',
-    },
-    no_show_fee: {
-      title: 'Multa por falta (No-Show)',
-      desc: 'O cliente autoriza uma garantia prévia cobrada apenas em caso de não comparecimento.',
-      short: 'Garantia No-Show',
     },
   },
 };
@@ -316,10 +355,13 @@ export const TRANSLATIONS = {
         hoursSub: (days: number, cancelH: number, hasBreak: boolean) =>
           `${days} días · Cancela ${cancelH}h antes${hasBreak ? ' · Con pausa' : ''}`,
         paymentsSub: (policyShort: string) => policyShort,
-        teamTitle: 'Equipo y ganancias',
-        teamSub: (pros: number, totalToday: string) =>
+        financeTitle: 'Finanzas del negocio',
+        financeSub: (netWeek: string, grossWeek: string) =>
+          `Semana: ${netWeek} neto · ${grossWeek} facturado`,
+        teamTitle: 'Equipo y profesionales',
+        teamSub: (pros: number) =>
           pros > 0
-            ? `${pros} ${pros === 1 ? 'profesional' : 'profesionales'} · Hoy: ${totalToday}`
+            ? `${pros} ${pros === 1 ? 'profesional activo' : 'profesionales activos'} · Comisiones y PIN`
             : 'Activa profesionales, comisiones y PIN',
         settingsTitle: 'Estilo, portada y PIN',
         settingsSub: 'Portada, datos del negocio y PIN de jefe',
@@ -327,6 +369,31 @@ export const TRANSLATIONS = {
         notificationsSubActive: (toneLabel: string, vib: boolean) =>
           `Sonido activo (${toneLabel})${vib ? ' · Vibración' : ''}`,
         notificationsSubMuted: 'Alertas silenciadas',
+      },
+      finance: {
+        title: 'Finanzas del negocio',
+        subtitle: 'Ingresos, ganancia neta, nómina y gráficos en tiempo real',
+        avgTicketLabel: 'Ticket promedio',
+        marginLabel: (pct: number) => `${pct}% margen neto`,
+        trendChartTitle: 'Evolución de ingresos',
+        trendChartHint: 'Toca o pasa sobre cualquier barra para ver el detalle',
+        metricGross: 'Facturado',
+        metricNet: 'Neto negocio',
+        metricCommission: 'Comisiones',
+        distributionTitle: 'Distribución financiera',
+        viewSplit: 'Reparto',
+        viewServices: 'Servicios',
+        sliceOwnerNet: 'Neto para ti',
+        slicePaidTeam: 'Pagado al equipo',
+        slicePendingTeam: 'Por pagar al equipo',
+        teamPerformanceTitle: 'Nómina y rendimiento del equipo',
+        teamPerformanceHint: 'Sincronizado en vivo con el panel de cada profesional',
+        emptyChartTitle: 'Sin citas completadas en este período',
+        emptyChartDesc:
+          'Cuando marques citas como atendidas en la Agenda, los gráficos y balances se actualizarán automáticamente.',
+        appointmentsCount: (n: number) => `${n} ${n === 1 ? 'cita' : 'citas'}`,
+        noServicesYet: 'Aún no hay servicios cobrados en este período.',
+        shareOfTotal: (pct: number) => `${pct}% del total`,
       },
       proPanel: {
         roleLabel: 'Panel personal',
@@ -393,6 +460,11 @@ export const TRANSLATIONS = {
         removeProConfirmPrompt: (name: string) => `¿Eliminar a ${name} del negocio?`,
         removeProConfirmYes: 'Sí, eliminar',
         proRemovedToast: (name: string) => `${name} fue eliminado del equipo.`,
+        proPhotoUploadBtn: 'Subir foto',
+        proPhotoChangeBtn: 'Cambiar foto',
+        proPhotoRemoveBtn: 'Quitar',
+        proPhotoUpdatedToast: 'Foto de perfil del profesional actualizada.',
+        proPhotoRemovedToast: 'Foto del profesional eliminada.',
         rescheduleOwnBtn: 'Reagendar',
         newBookingBtn: 'Agendar cita',
         proBookedNotifTitle: (proName: string) => `${proName} agendó una cita`,
@@ -588,6 +660,12 @@ export const TRANSLATIONS = {
       newServiceTitle: 'Nuevo servicio',
       newServicePlaceholder: 'Ej. Perfilado de cejas, Masaje exprés',
       addServiceBtn: 'Agregar servicio',
+      servicePhotoLabel: 'Foto de perfil del servicio',
+      servicePhotoHint: 'Se muestra junto al servicio en tu página de reservas.',
+      servicePhotoUploadBtn: 'Subir foto',
+      servicePhotoChangeBtn: 'Cambiar foto',
+      servicePhotoRemoveBtn: 'Quitar',
+      servicePhotoInvalid: 'Selecciona una imagen válida (JPG, PNG o WebP).',
       cancelPolicyTitle: 'Política de cancelación',
       cancelPolicyDesc:
         'Antelación mínima que requiere el cliente para cancelar o reagendar desde su Link Mágico.',
@@ -598,6 +676,8 @@ export const TRANSLATIONS = {
       toasts: {
         serviceAdded: 'Servicio agregado a tu página pública.',
         serviceUpdated: 'Cambios guardados en tu catálogo.',
+        servicePhotoUpdated: 'Foto de perfil del servicio actualizada.',
+        servicePhotoRemoved: 'Foto del servicio eliminada.',
         serviceMinOne: 'Debes mantener al menos un servicio activo.',
         serviceDeleted: 'Servicio eliminado.',
         hoursUpdated: 'Horario actualizado.',
@@ -616,6 +696,41 @@ export const TRANSLATIONS = {
         heroImageRestored: 'Portada original del nicho restaurada.',
         notificationsUpdated: 'Preferencias de alertas y sonido guardadas.',
         profileUpdated: 'Datos y PIN actualizados correctamente.',
+        paymentApproved: 'Pago aprobado · Cita confirmada y bloqueada en la agenda.',
+        paymentRejected: 'Comprobante rechazado · Horario liberado nuevamente.',
+      },
+      paymentVerify: {
+        modeTitle: 'Verificación antes de bloquear cita',
+        modeHint: 'Ninguna cita con anticipo se bloquea sin pasar la verificación elegida.',
+        aiAutoApproveTitle: 'Confirmación automática por IA',
+        aiAutoApproveDesc:
+          'Si la IA confirma comprobante real, monto exacto y destinatario con alta confianza, bloquea la cita al instante. Si hay duda, te pide aprobación en 1 toque.',
+        aiManualOnlyDesc:
+          'La IA filtra capturas falsas y analiza cada comprobante, pero siempre espera tu aprobación en 1 toque antes de confirmar.',
+        bankDetailsTitle: 'Datos para recibir transferencias',
+        bankNameLabel: 'Banco o app (Zelle, Nequi, BBVA, etc.)',
+        bankNamePlaceholder: 'Ej. Zelle / BBVA / Nequi',
+        accountHolderLabel: 'Titular de la cuenta',
+        accountHolderPlaceholder: 'Ej. Atelier Brava LLC',
+        accountIdLabel: 'Cuenta, CLABE, correo o teléfono',
+        accountIdPlaceholder: 'Ej. pagos@minegocio.com · 0121 8000...',
+        instructionsLabel: 'Indicación breve (opcional)',
+        instructionsPlaceholder: 'Ej. Pon tu nombre en el concepto',
+        queueTitle: (count: number) =>
+          count === 1 ? '1 pago pendiente de revisión' : `${count} pagos pendientes de revisión`,
+        queueSubtitle: 'La IA analizó el comprobante y reservó el espacio hasta que confirmes.',
+        approveBtn: 'Aprobar pago y confirmar',
+        rejectBtn: 'Rechazar y liberar',
+        viewReceiptBtn: 'Ver comprobante',
+        hideReceiptBtn: 'Ocultar comprobante',
+        aiVerifiedTag: (confidence: number) => `IA verificó (${confidence}%)`,
+        aiReviewTag: (confidence: number) => `IA sugiere revisar (${confidence}%)`,
+        detectedAmountLabel: 'Monto detectado',
+        detectedBankLabel: 'Banco / App',
+        detectedRefLabel: 'Referencia',
+        detectedRecipientLabel: 'Destinatario',
+        liveReviewTitle: 'Comprobante pendiente de revisión',
+        liveAiVerifiedTitle: '¡Nueva cita con pago verificado por IA!',
       },
     },
     booking: {
@@ -711,6 +826,42 @@ export const TRANSLATIONS = {
         copyMagicBtn: 'Copiar Link Mágico',
         copiedMagicBtn: '¡Link Mágico copiado!',
         backToBooking: 'Volver a la página de reservas',
+        pendingKicker: 'Comprobante enviado · Horario apartado',
+        pendingGreeting: (firstName: string) => `¡Gracias, ${firstName}!`,
+        pendingBanner:
+          'Tu comprobante fue recibido y tu horario quedó apartado mientras el negocio confirma el pago en 1 toque.',
+        pendingBadge: (amount: string, method: string) =>
+          `Anticipo de ${amount} (${method}) en verificación por el negocio`,
+      },
+      verifyFlow: {
+        transferStepTitle: '1. Transfiere el anticipo a esta cuenta',
+        copyAccountBtn: 'Copiar cuenta',
+        accountCopied: 'Cuenta copiada',
+        uploadStepTitle: '2. Sube la captura de tu comprobante',
+        uploadBtn: 'Subir comprobante de pago',
+        changeReceiptBtn: 'Cambiar imagen',
+        uploadHint: 'JPG, PNG o WebP · La IA verificará monto, estado y validez al instante.',
+        analyzingTitle: 'Verificando comprobante con IA...',
+        analyzingDesc: 'Comprobando que sea un recibo real, monto exacto y transferencia completada.',
+        verdictVerifiedTitle: 'Comprobante verificado por IA',
+        verdictReviewTitle: 'Comprobante recibido · Revisión rápida del dueño',
+        verdictRejectedTitle: 'No pudimos validar este comprobante',
+        rejectedLockNote:
+          'La cita NO ha sido agendada. Sube una captura clara de un pago completado por el monto exacto.',
+        checkIsReceipt: 'Recibo real',
+        checkCompleted: 'Pago completado',
+        checkAmount: 'Monto exacto',
+        checkRecipient: 'Destinatario',
+        confirmVerifiedBtn: (amount: string) => `Confirmar cita (${amount} verificado)`,
+        submitForReviewBtn: 'Enviar comprobante y apartar horario',
+        retryUploadBtn: 'Subir otro comprobante',
+        uploadRequiredHint: 'Sube y verifica tu comprobante para habilitar la reserva.',
+        gatewayTitle: 'Pago instantáneo vía Stripe',
+        gatewayDesc:
+          'Tu tarjeta se valida en el acto con Stripe y la cita se bloquea automáticamente al aprobarse.',
+        gatewaySecurityBadge: 'Stripe · Verificación automática en servidor',
+        pendingReviewInfo:
+          'Tu horario quedará protegido mientras el negocio confirma tu comprobante en segundos.',
       },
     },
     magic: {
@@ -997,10 +1148,13 @@ export const TRANSLATIONS = {
         hoursSub: (days: number, cancelH: number, hasBreak: boolean) =>
           `${days} dias · Cancela ${cancelH}h antes${hasBreak ? ' · Com pausa' : ''}`,
         paymentsSub: (policyShort: string) => policyShort,
-        teamTitle: 'Equipe e ganhos',
-        teamSub: (pros: number, totalToday: string) =>
+        financeTitle: 'Finanças do negócio',
+        financeSub: (netWeek: string, grossWeek: string) =>
+          `Semana: ${netWeek} líquido · ${grossWeek} faturado`,
+        teamTitle: 'Equipe e profissionais',
+        teamSub: (pros: number) =>
           pros > 0
-            ? `${pros} ${pros === 1 ? 'profissional' : 'profissionais'} · Hoje: ${totalToday}`
+            ? `${pros} ${pros === 1 ? 'profissional ativo' : 'profissionais ativos'} · Comissões e PIN`
             : 'Ative profissionais, comissões e PIN',
         settingsTitle: 'Estilo, capa e PIN',
         settingsSub: 'Capa, dados do negócio e PIN do chefe',
@@ -1008,6 +1162,31 @@ export const TRANSLATIONS = {
         notificationsSubActive: (toneLabel: string, vib: boolean) =>
           `Som ativo (${toneLabel})${vib ? ' · Vibração' : ''}`,
         notificationsSubMuted: 'Alertas silenciados',
+      },
+      finance: {
+        title: 'Finanças do negócio',
+        subtitle: 'Faturamento, lucro líquido, pagamentos e gráficos em tempo real',
+        avgTicketLabel: 'Ticket médio',
+        marginLabel: (pct: number) => `${pct}% margem líquida`,
+        trendChartTitle: 'Evolução de receitas',
+        trendChartHint: 'Toque ou passe sobre qualquer barra para ver os detalhes',
+        metricGross: 'Faturado',
+        metricNet: 'Líquido negócio',
+        metricCommission: 'Comissões',
+        distributionTitle: 'Distribuição financeira',
+        viewSplit: 'Divisão',
+        viewServices: 'Serviços',
+        sliceOwnerNet: 'Líquido para você',
+        slicePaidTeam: 'Pago à equipe',
+        slicePendingTeam: 'A pagar à equipe',
+        teamPerformanceTitle: 'Pagamentos e desempenho da equipe',
+        teamPerformanceHint: 'Sincronizado ao vivo com o painel de cada profissional',
+        emptyChartTitle: 'Sem horários concluídos neste período',
+        emptyChartDesc:
+          'Quando marcar horários como atendidos na Agenda, os gráficos e saldos serão atualizados automaticamente.',
+        appointmentsCount: (n: number) => `${n} ${n === 1 ? 'atendimento' : 'atendimentos'}`,
+        noServicesYet: 'Ainda não há serviços concluídos neste período.',
+        shareOfTotal: (pct: number) => `${pct}% do total`,
       },
       proPanel: {
         roleLabel: 'Painel pessoal',
@@ -1074,6 +1253,11 @@ export const TRANSLATIONS = {
         removeProConfirmPrompt: (name: string) => `Remover ${name} do negócio?`,
         removeProConfirmYes: 'Sim, remover',
         proRemovedToast: (name: string) => `${name} foi removido da equipe.`,
+        proPhotoUploadBtn: 'Enviar foto',
+        proPhotoChangeBtn: 'Trocar foto',
+        proPhotoRemoveBtn: 'Remover',
+        proPhotoUpdatedToast: 'Foto de perfil do profissional atualizada.',
+        proPhotoRemovedToast: 'Foto do profissional removida.',
         rescheduleOwnBtn: 'Reagendar',
         newBookingBtn: 'Agendar horário',
         proBookedNotifTitle: (proName: string) => `${proName} agendou um horário`,
@@ -1269,6 +1453,12 @@ export const TRANSLATIONS = {
       newServiceTitle: 'Novo serviço',
       newServicePlaceholder: 'Ex.: Design de sobrancelhas, Massagem express',
       addServiceBtn: 'Adicionar serviço',
+      servicePhotoLabel: 'Foto de perfil do serviço',
+      servicePhotoHint: 'Exibida junto ao serviço na sua página de agendamento.',
+      servicePhotoUploadBtn: 'Enviar foto',
+      servicePhotoChangeBtn: 'Trocar foto',
+      servicePhotoRemoveBtn: 'Remover',
+      servicePhotoInvalid: 'Selecione uma imagem válida (JPG, PNG ou WebP).',
       cancelPolicyTitle: 'Política de cancelamento',
       cancelPolicyDesc:
         'Antecedência mínima exigida para o cliente cancelar ou reagendar pelo Link Mágico.',
@@ -1279,6 +1469,8 @@ export const TRANSLATIONS = {
       toasts: {
         serviceAdded: 'Serviço adicionado à sua página pública.',
         serviceUpdated: 'Alterações salvas no catálogo.',
+        servicePhotoUpdated: 'Foto de perfil do serviço atualizada.',
+        servicePhotoRemoved: 'Foto do serviço removida.',
         serviceMinOne: 'Você precisa manter pelo menos um serviço ativo.',
         serviceDeleted: 'Serviço removido.',
         hoursUpdated: 'Horário atualizado.',
@@ -1297,6 +1489,41 @@ export const TRANSLATIONS = {
         heroImageRestored: 'Capa padrão do nicho restaurada.',
         notificationsUpdated: 'Preferências de alertas e som salvas.',
         profileUpdated: 'Dados e PIN atualizados com sucesso.',
+        paymentApproved: 'Pagamento aprovado · Horário confirmado e bloqueado na agenda.',
+        paymentRejected: 'Comprovante recusado · Horário liberado novamente.',
+      },
+      paymentVerify: {
+        modeTitle: 'Verificação antes de bloquear horário',
+        modeHint: 'Nenhum horário com sinal é bloqueado sem passar pela verificação escolhida.',
+        aiAutoApproveTitle: 'Confirmação automática por IA',
+        aiAutoApproveDesc:
+          'Se a IA confirmar comprovante real, valor exato e destinatário com alta confiança, bloqueia na hora. Em caso de dúvida, pede sua aprovação em 1 toque.',
+        aiManualOnlyDesc:
+          'A IA bloqueia imagens falsas e audita cada comprovante, mas sempre aguarda sua aprovação em 1 toque antes de confirmar.',
+        bankDetailsTitle: 'Dados para receber Pix / Transferências',
+        bankNameLabel: 'Banco ou carteira (Nubank, Inter, Itaú, etc.)',
+        bankNamePlaceholder: 'Ex.: Nubank / Itaú / Pix',
+        accountHolderLabel: 'Titular da conta',
+        accountHolderPlaceholder: 'Ex.: Atelier Brava LTDA',
+        accountIdLabel: 'Chave Pix, agência/conta ou CNPJ',
+        accountIdPlaceholder: 'Ex.: pix@meunegocio.com.br',
+        instructionsLabel: 'Observação curta (opcional)',
+        instructionsPlaceholder: 'Ex.: Coloque seu nome na descrição',
+        queueTitle: (count: number) =>
+          count === 1 ? '1 pagamento aguardando revisão' : `${count} pagamentos aguardando revisão`,
+        queueSubtitle: 'A IA auditou o comprovante e segurou o horário até sua confirmação.',
+        approveBtn: 'Aprovar pagamento e confirmar',
+        rejectBtn: 'Recusar e liberar',
+        viewReceiptBtn: 'Ver comprovante',
+        hideReceiptBtn: 'Ocultar comprovante',
+        aiVerifiedTag: (confidence: number) => `IA verificou (${confidence}%)`,
+        aiReviewTag: (confidence: number) => `IA sugere revisar (${confidence}%)`,
+        detectedAmountLabel: 'Valor detectado',
+        detectedBankLabel: 'Banco / App',
+        detectedRefLabel: 'Referência',
+        detectedRecipientLabel: 'Destinatário',
+        liveReviewTitle: 'Comprovante aguardando revisão',
+        liveAiVerifiedTitle: 'Novo agendamento com pago verificado pela IA!',
       },
     },
     booking: {
@@ -1393,6 +1620,42 @@ export const TRANSLATIONS = {
         copyMagicBtn: 'Copiar Link Mágico',
         copiedMagicBtn: 'Link Mágico copiado!',
         backToBooking: 'Voltar para a página de agendamento',
+        pendingKicker: 'Comprovante enviado · Horário reservado',
+        pendingGreeting: (firstName: string) => `Obrigado, ${firstName}!`,
+        pendingBanner:
+          'Recebemos seu comprovante e seguramos seu horário enquanto o negócio confirma o pagamento em 1 toque.',
+        pendingBadge: (amount: string, method: string) =>
+          `Sinal de ${amount} (${method}) em verificação pelo negócio`,
+      },
+      verifyFlow: {
+        transferStepTitle: '1. Faça o Pix ou transferência para esta conta',
+        copyAccountBtn: 'Copiar chave/conta',
+        accountCopied: 'Copiado!',
+        uploadStepTitle: '2. Envie o print do comprovante',
+        uploadBtn: 'Enviar comprovante de pagamento',
+        changeReceiptBtn: 'Trocar imagem',
+        uploadHint: 'JPG, PNG ou WebP · A IA valida valor, status e autenticidade na hora.',
+        analyzingTitle: 'Verificando comprovante com IA...',
+        analyzingDesc: 'Conferindo se é um recibo real, valor exato e transferência concluída.',
+        verdictVerifiedTitle: 'Comprovante verificado pela IA',
+        verdictReviewTitle: 'Comprovante recebido · Revisão rápida do dono',
+        verdictRejectedTitle: 'Não conseguimos validar este comprovante',
+        rejectedLockNote:
+          'O horário NÃO foi agendado. Envie um print nítido de um pagamento concluído no valor exato.',
+        checkIsReceipt: 'Recibo real',
+        checkCompleted: 'Pago concluído',
+        checkAmount: 'Valor exato',
+        checkRecipient: 'Destinatário',
+        confirmVerifiedBtn: (amount: string) => `Confirmar horário (${amount} verificado)`,
+        submitForReviewBtn: 'Enviar comprovante e segurar horário',
+        retryUploadBtn: 'Enviar outro comprovante',
+        uploadRequiredHint: 'Envie e valide seu comprovante para liberar o agendamento.',
+        gatewayTitle: 'Pagamento instantâneo via Mercado Pago',
+        gatewayDesc:
+          'Seu pagamento via Mercado Pago é validado na hora e o horário é bloqueado automaticamente ao aprovar.',
+        gatewaySecurityBadge: 'Mercado Pago · Confirmação automática no servidor',
+        pendingReviewInfo:
+          'Seu horário ficará protegido enquanto o negócio confirma o comprovante.',
       },
     },
     magic: {

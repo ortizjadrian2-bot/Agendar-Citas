@@ -257,38 +257,60 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
   return (
     <main
       data-niche={business.niche}
-      className="niche-canvas min-h-dvh px-4 pt-5 pb-28 sm:px-6 lg:py-9"
+      className="niche-canvas niche-admin-dark min-h-dvh px-4 pt-5 pb-28 sm:px-6 lg:py-9"
     >
       <div className="mx-auto max-w-4xl space-y-5">
         {/* Top Layout: Left Identity + Prominent Corner Animated Earnings Counter on the Right */}
         <header className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           <div className="md:col-span-6 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-[var(--niche-accent)]">
-                {t.admin.proPanel.roleLabel}
-              </div>
-              <h1 className="mt-0.5 niche-display text-3xl sm:text-4xl font-bold tracking-tight text-white truncate">
-                {professional.name}
-              </h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-zinc-200 tabular-nums">
-                <span className="inline-flex items-center gap-1.5 font-medium text-white">
-                  <CalendarDays
-                    className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{t.admin.proPanel.tenureWorkedLabel(tenureDays)}</span>
-                </span>
-                <span className="text-zinc-500" aria-hidden="true">·</span>
-                <span className="text-xs text-zinc-400">
-                  {t.admin.proPanel.sinceDateShort(joinedDateText)}
-                </span>
-              </div>
-              <div className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
-                <span className="truncate">{business.name}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-zinc-300 tabular-nums whitespace-nowrap">
-                  {t.admin.proPanel.commissionTag(periodEarnings.commissionPercent)}
-                </span>
+            <div className="flex items-start gap-3.5 min-w-0">
+              {professional.avatar ? (
+                <img
+                  src={professional.avatar}
+                  alt={professional.name}
+                  className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl object-cover shrink-0 border border-[var(--niche-accent-border-subtle)] bg-black/40"
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl shrink-0 border border-[var(--niche-accent-border-subtle)] bg-[var(--niche-accent-soft)] text-[var(--niche-accent)] flex items-center justify-center niche-display text-lg sm:text-xl font-bold"
+                >
+                  {professional.name
+                    .split(' ')
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join('')
+                    .toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-[var(--niche-accent)]">
+                  {t.admin.proPanel.roleLabel}
+                </div>
+                <h1 className="mt-0.5 niche-display text-3xl sm:text-4xl font-bold tracking-tight text-white truncate">
+                  {professional.name}
+                </h1>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-zinc-200 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-white">
+                    <CalendarDays
+                      className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{t.admin.proPanel.tenureWorkedLabel(tenureDays)}</span>
+                  </span>
+                  <span className="text-zinc-500" aria-hidden="true">·</span>
+                  <span className="text-xs text-zinc-400">
+                    {t.admin.proPanel.sinceDateShort(joinedDateText)}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
+                  <span className="truncate">{business.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-zinc-300 tabular-nums whitespace-nowrap">
+                    {t.admin.proPanel.commissionTag(periodEarnings.commissionPercent)}
+                  </span>
+                </div>
               </div>
             </div>
 

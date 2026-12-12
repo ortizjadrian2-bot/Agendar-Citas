@@ -2,18 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Clock,
-  Dumbbell,
-  Flower2,
   Globe,
   ImagePlus,
   KeyRound,
   LocateFixed,
   Palette,
-  PenTool,
   RotateCcw,
-  Scissors,
-  Sparkles,
-  Stethoscope,
 } from 'lucide-react';
 import { getNicheConfig, NICHE_LIST } from '../config/niches';
 import {
@@ -26,26 +20,10 @@ import {
 } from '../config/timezones';
 import { useApp } from '../context/AppContext';
 import { BusinessNiche } from '../types';
+import { NicheGlyphIcon } from './NicheAtmosphereEffects';
 
 interface AdminSettingsTabProps {
   onSaved: (message: string) => void;
-}
-
-function SettingsNicheIcon({ niche, className }: { niche: BusinessNiche; className?: string }) {
-  switch (niche) {
-    case 'barberia':
-      return <Scissors className={className} aria-hidden="true" />;
-    case 'salon_belleza':
-      return <Sparkles className={className} aria-hidden="true" />;
-    case 'spa_estetica':
-      return <Flower2 className={className} aria-hidden="true" />;
-    case 'clinica_salud':
-      return <Stethoscope className={className} aria-hidden="true" />;
-    case 'fitness_entrenamiento':
-      return <Dumbbell className={className} aria-hidden="true" />;
-    case 'tatuajes_arte':
-      return <PenTool className={className} aria-hidden="true" />;
-  }
 }
 
 /**
@@ -284,7 +262,7 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {NICHE_LIST.map((nicheId) => {
               const cfg = getNicheConfig(nicheId);
               const isActive = business.niche === nicheId;
@@ -295,7 +273,7 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
                   data-niche={nicheId}
                   aria-pressed={isActive}
                   onClick={() => handleSelectNiche(nicheId)}
-                  className={`niche-canvas min-h-[58px] rounded-2xl px-3 py-2.5 text-left transition-all duration-150 active:scale-[0.98] border flex items-center gap-2.5 ${
+                  className={`niche-canvas niche-admin-dark min-h-[62px] rounded-2xl px-3 py-2.5 text-left transition-all duration-150 active:scale-[0.98] border flex items-center gap-2.5 ${
                     isActive
                       ? 'border-[var(--niche-accent-border)] bg-[var(--niche-accent-soft)] text-white shadow-[0_6px_18px_var(--niche-accent-shadow)]'
                       : 'border-white/[0.09] bg-black/30 text-zinc-300 hover:bg-white/[0.06] hover:text-white'
@@ -308,14 +286,27 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
                         : 'bg-white/[0.05] text-[var(--niche-accent)] border-white/10'
                     }`}
                   >
-                    <SettingsNicheIcon niche={nicheId} className="h-4 w-4" />
+                    <NicheGlyphIcon niche={nicheId} className="h-4 w-4" />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="niche-display text-xs sm:text-sm font-semibold leading-tight truncate">
                       {cfg.label[language]}
                     </div>
-                    <div className="text-[10px] text-zinc-400 truncate mt-0.5">
-                      {cfg.fontLabel.split(' · ')[0]}
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-400 truncate">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center -space-x-0.5 shrink-0"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full border border-white/30"
+                          style={{ backgroundColor: cfg.bgHex }}
+                        />
+                        <span
+                          className="w-2 h-2 rounded-full border border-white/30"
+                          style={{ backgroundColor: cfg.accentHex }}
+                        />
+                      </span>
+                      <span className="truncate">{cfg.styleSummary[language]}</span>
                     </div>
                   </div>
                 </button>

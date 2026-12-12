@@ -5,21 +5,28 @@ import {
   ArrowRight,
   Calendar,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
   CreditCard,
   Landmark,
   Loader2,
   Lock,
-  MapPin,
   MessageCircle,
+  Minus,
+  Package,
+  Plus,
   QrCode,
   RefreshCw,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Ticket,
+  Upload,
   User,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AnimatedMoneyFigure } from '../components/AnimatedEarningsCounter';
@@ -27,16 +34,28 @@ import {
   NICHE_MOTION_PROFILES,
   NicheCardSheen,
   NicheConfirmationBurst,
-  NicheHeroAtmosphere,
 } from '../components/NicheAtmosphereEffects';
+import { NicheBookingHero } from '../components/NicheBookingHero';
+import { PixQrCodeBox } from '../components/PixQrCodeBox';
+import { ProductMediaReel } from '../components/ProductMediaReel';
+import { StripeCardMode, StripeCheckoutBox } from '../components/StripeCheckoutBox';
+import { getNicheConfig } from '../config/niches';
 import { useApp } from '../context/AppContext';
 import {
   COUNTRY_CODES,
   getDefaultCountryCodeForLanguage,
   PAYMENT_METHOD_LABELS,
-  PAYMENT_POLICY_META,
 } from '../i18n/translations';
-import { Appointment, PaymentHold, PaymentMethodId } from '../types';
+import {
+  Appointment,
+  AppointmentPaymentStatus,
+  AppointmentStatus,
+  PaymentHold,
+  PaymentMethodId,
+  ReceiptVerificationResult,
+  ReservedProductItem,
+} from '../types';
+import { readAndOptimizeImage } from '../utils/imageUpload';
 import {
   buildPublicUrl,
   buildUpcomingDays,
@@ -48,6 +67,7 @@ import {
   formatHumanDate,
   formatShortDate,
   formatTimeRange,
+  getLocalDateISO,
   getTimeSlotsForDay,
   TimeSlotOption,
 } from '../utils/scheduling';
@@ -91,9 +111,13 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     rescheduleAppointment,
     getAppointmentByToken,
     navigate,
+    logSystemEvent,
   } = useApp();
 
   const prefersReducedMotion = useReducedMotion();
+  const nicheCfg = getNicheConfig(business.niche);
+  const nicheVoice = nicheCfg.copy[language];
+  const isLight = nicheCfg.themeMode === 'light';
   const nicheMotion = NICHE_MOTION_PROFILES[business.niche];
 
   // Active checkout hold (blocks slot for 10 min while client completes payment)
@@ -159,6 +183,54 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     [selectedServices]
   );
 
+  // Optional retail product catalog (visible only when owner enables hasProducts & stock > 0)
+  const availableProducts = useMemo(() => {
+    if (!business.hasProducts || isRescheduleMode) return [];
+    return (business.products ?? []).filter((p) => p.active && p.stock > 0);
+  }, [business.hasProducts, business.products, isRescheduleMode]);
+
+  const [selectedProductsQty, setSelectedProductsQty] = useState<Record<string, number>>({});
+
+  const adjustSelectedProduct = (productId: string, delta: number, maxStock: number) => {
+    setSelectedProductsQty((prev) => {
+      const current = prev[productId] ?? 0;
+      const next = Math.max(0, Math.min(maxStock, current + delta));
+      if (next === 0) {
+        const clone = { ...prev };
+        delete clone[productId];
+        return clone;
+      }
+      return { ...prev, [productId]: next };
+    });
+  };
+
+  const selectedReservedProducts = useMemo<ReservedProductItem[]>(() => {
+    const items: ReservedProductItem[] = [];
+    for (const prod of availableProducts) {
+      const qty = Math.min(prod.stock, selectedProductsQty[prod.id] ?? 0);
+      if (qty > 0) {
+        items.push({
+          productId: prod.id,
+          name: prod.name,
+          price: prod.price,
+          quantity: qty,
+          image: prod.image,
+        });
+      }
+    }
+    return items;
+  }, [availableProducts, selectedProductsQty]);
+
+  const selectedProductsTotal = useMemo(
+    () => selectedReservedProducts.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    [selectedReservedProducts]
+  );
+
+  const selectedProductsCount = useMemo(
+    () => selectedReservedProducts.reduce((sum, item) => sum + item.quantity, 0),
+    [selectedReservedProducts]
+  );
+
   // Days calculated specifically for the summed totalDurationMin (respecting holds & lead time)
   const upcomingDays = useMemo(
     () =>
@@ -214,26 +286,63 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     }
   }, [language, rescheduleTarget]);
 
-  // Payment step state
+  // Payment step state & Hybrid verification configuration
+  const verificationMode = business.payment.verificationMode ?? 'hybrid';
+  const aiAutoApprove = business.payment.aiAutoApprove ?? true;
+
   const digitalMethods = useMemo(() => {
-    const filtered = business.payment.acceptedMethods.filter((m) => m !== 'cash');
-    return filtered.length > 0 ? filtered : (['card', 'pix'] as PaymentMethodId[]);
-  }, [business.payment.acceptedMethods]);
+    if (verificationMode === 'gateway_auto') {
+      return (language === 'pt-BR' ? ['pix', 'card'] : ['card']) as PaymentMethodId[];
+    }
+    if (verificationMode === 'ai_receipt') {
+      const receiptOnly = business.payment.acceptedMethods.filter(
+        (m) => m !== 'cash' && m !== 'card' && (language === 'pt-BR' || m !== 'pix')
+      );
+      return receiptOnly.length > 0
+        ? receiptOnly
+        : ((language === 'pt-BR' ? ['pix', 'transfer'] : ['transfer']) as PaymentMethodId[]);
+    }
+    const filtered = business.payment.acceptedMethods.filter(
+      (m) => m !== 'cash' && (language === 'pt-BR' || m !== 'pix')
+    );
+    if (language === 'pt-BR' && business.id === 'biz-demo' && !filtered.includes('pix')) {
+      return ['pix', ...filtered] as PaymentMethodId[];
+    }
+    return filtered.length > 0
+      ? filtered
+      : ((language === 'pt-BR' ? ['pix', 'card'] : ['card', 'transfer']) as PaymentMethodId[]);
+  }, [business.id, business.payment.acceptedMethods, language, verificationMode]);
 
   const [chosenPaymentMethod, setChosenPaymentMethod] = useState<PaymentMethodId>(
     digitalMethods[0] ?? 'card'
   );
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [copiedPix, setCopiedPix] = useState(false);
+  const [copiedBankAccount, setCopiedBankAccount] = useState(false);
+
+  // AI Receipt Verification & Live Dynamic Pix state (transfer / pix path)
+  const [receiptImage, setReceiptImage] = useState<string | null>(null);
+  const [isVerifyingReceipt, setIsVerifyingReceipt] = useState(false);
+  const [receiptAudit, setReceiptAudit] = useState<ReceiptVerificationResult | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [gatewayError, setGatewayError] = useState<string | null>(null);
+  const [isDynamicPixActive, setIsDynamicPixActive] = useState(false);
+  const [stripeCardMode, setStripeCardMode] = useState<StripeCardMode>('demo');
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
   // Confirmation state
   const [confirmedApt, setConfirmedApt] = useState<Appointment | null>(null);
   const [copiedMagic, setCopiedMagic] = useState(false);
   const [coverImgFailed, setCoverImgFailed] = useState(false);
+  const [failedServiceImages, setFailedServiceImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setCoverImgFailed(false);
   }, [business.coverImage]);
+
+  useEffect(() => {
+    setFailedServiceImages({});
+  }, [business.services]);
 
   // Sync valid services & client info
   useEffect(() => {
@@ -358,14 +467,34 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     }
   };
 
+  const resetReceiptState = () => {
+    setReceiptImage(null);
+    setIsVerifyingReceipt(false);
+    setReceiptAudit(null);
+    setReceiptError(null);
+    setGatewayError(null);
+    setIsDynamicPixActive(false);
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = '';
+    }
+  };
+
+  useEffect(() => {
+    if (chosenPaymentMethod !== 'pix' || language !== 'pt-BR') {
+      setIsDynamicPixActive(false);
+    }
+  }, [chosenPaymentMethod, language]);
+
   const closeSheetSafely = () => {
-    if (isProcessingPayment) return;
+    if (isProcessingPayment || isVerifyingReceipt) return;
     releaseActiveHoldNow();
+    resetReceiptState();
     setSheetOpen(false);
   };
 
   const handleSelectSlot = (slot: TimeSlotOption) => {
     releaseActiveHoldNow();
+    resetReceiptState();
     setSelectedSlot(slot);
     setFormError(null);
     setSheetStep('details');
@@ -373,7 +502,16 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     setSheetOpen(true);
   };
 
-  const finalizeAndLockBooking = (paidMethod?: PaymentMethodId) => {
+  const finalizeAndLockBooking = (
+    paidMethod?: PaymentMethodId,
+    paymentMeta?: {
+      status?: AppointmentStatus;
+      paymentStatus?: AppointmentPaymentStatus;
+      receiptImage?: string;
+      receiptVerification?: ReceiptVerificationResult;
+      paymentGatewayRef?: string;
+    }
+  ) => {
     if (!selectedSlot || selectedServices.length === 0) return;
 
     const fullClientWhatsapp = `${clientCountryCode} ${clientWhatsappNum.trim()}`;
@@ -423,16 +561,21 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       clientName,
       clientWhatsapp: fullClientWhatsapp,
       professionalName: resolvedProfessional,
+      status: paymentMeta?.status ?? 'confirmada',
       paymentStatus: requiresPaymentNow
-        ? paymentDue.isNoShowHold
-          ? 'no_show_authorized'
-          : 'deposit_paid'
+        ? (paymentMeta?.paymentStatus ?? 'deposit_paid')
         : 'none',
       paidAmount: requiresPaymentNow ? paymentDue.dueNow : undefined,
       paymentMethod: requiresPaymentNow ? paidMethod ?? chosenPaymentMethod : undefined,
+      receiptImage: paymentMeta?.receiptImage,
+      receiptVerification: paymentMeta?.receiptVerification,
+      paymentGatewayRef: paymentMeta?.paymentGatewayRef,
       ignoreHoldId: activeHold?.id,
+      reservedProducts: selectedReservedProducts.length > 0 ? selectedReservedProducts : undefined,
     });
     setActiveHold(null);
+    setSelectedProductsQty({});
+    resetReceiptState();
     setSheetOpen(false);
     setConfirmedApt(created);
   };
@@ -471,6 +614,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
         setFormError(t.booking.errors[holdRes.reason]);
         return;
       }
+      resetReceiptState();
       setActiveHold(holdRes.hold);
       setHoldNowMs(Date.now());
       setSheetStep('payment');
@@ -480,13 +624,200 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     finalizeAndLockBooking();
   };
 
-  const handlePayAndLock = () => {
-    if (isProcessingPayment || isHoldExpired) return;
+  const handleReceiptFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setReceiptError(null);
+    setReceiptAudit(null);
+    setGatewayError(null);
+
+    let optimizedDataUrl: string;
+    try {
+      optimizedDataUrl = await readAndOptimizeImage(file, 1280, 0.88);
+    } catch {
+      setReceiptError(
+        language === 'pt-BR'
+          ? 'Selecione uma imagem válida (JPG, PNG ou WebP).'
+          : 'Selecciona una imagen válida (JPG, PNG o WebP).'
+      );
+      return;
+    }
+
+    setReceiptImage(optimizedDataUrl);
+    setIsVerifyingReceipt(true);
+
+    try {
+      const clientKnownHashes = appointments
+        .map((a) => a.receiptVerification?.receiptHash)
+        .filter((h): h is string => Boolean(h));
+
+      const clientKnownE2eIds = appointments
+        .map((a) => a.receiptVerification?.pixEndToEndId)
+        .filter((id): id is string => Boolean(id));
+
+      const response = await fetch('/api/payments/verify-receipt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageDataUrl: optimizedDataUrl,
+          expectedAmount: paymentDue.dueNow,
+          currencySymbol: language === 'pt-BR' ? 'R$' : '$',
+          businessName: business.name,
+          accountHolder: business.payment.bankDetails?.accountHolder,
+          accountIdentifier: business.payment.bankDetails?.accountIdentifier,
+          bankName: business.payment.bankDetails?.bankName,
+          paymentMethod: chosenPaymentMethod === 'pix' ? 'pix' : 'transfer',
+          language,
+          todayISO: getLocalDateISO(0, business.timezone),
+          clientKnownHashes,
+          clientKnownE2eIds,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as
+        | (ReceiptVerificationResult & { error?: string })
+        | null;
+
+      if (!response.ok || !payload || !payload.verdict) {
+        throw new Error(
+          payload?.error ||
+            (language === 'pt-BR'
+              ? 'Não foi possível verificar o comprovante agora. Tente novamente.'
+              : 'No pudimos verificar el comprobante en este momento. Intenta de nuevo.')
+        );
+      }
+
+      setReceiptAudit(payload);
+      logSystemEvent({
+        category: 'payment_ai',
+        severity:
+          payload.verdict === 'rejected'
+            ? 'warning'
+            : payload.verdict === 'needs_review'
+              ? 'warning'
+              : 'info',
+        action: `ai_receipt_${payload.verdict}`,
+        summary: `IA analizó comprobante (${payload.verdict}, ${Math.round(payload.confidence * 100)}%): ${payload.reason}`,
+        businessId: business.id,
+        businessName: business.name,
+        actor: `Cliente · ${clientName.trim() || 'Sin nombre'}`,
+      });
+    } catch (err) {
+      setReceiptAudit(null);
+      const errMsg =
+        err instanceof Error
+          ? err.message
+          : language === 'pt-BR'
+            ? 'Erro ao conectar com a verificação por IA.'
+            : 'Error al conectar con la verificación por IA.';
+      setReceiptError(errMsg);
+      logSystemEvent({
+        category: 'payment_ai',
+        severity: 'warning',
+        action: 'ai_receipt_error',
+        summary: `Error al verificar comprobante con IA: ${errMsg}`,
+        businessId: business.id,
+        businessName: business.name,
+        actor: `Cliente · ${clientName.trim() || 'Sin nombre'}`,
+      });
+    } finally {
+      setIsVerifyingReceipt(false);
+    }
+  };
+
+  const handlePayAndLock = async () => {
+    if (isProcessingPayment || isVerifyingReceipt || isHoldExpired) return;
+    setGatewayError(null);
+
+    // Path 1: Instant Gateway (Card Demo Mode) — validated server-side before locking
+    // Note: Live Stripe Checkout auto-approves via StripeCheckoutBox, and Stripe Payment Link flows through Path 2 AI audit.
+    if (chosenPaymentMethod === 'card' && stripeCardMode === 'demo') {
+      setIsProcessingPayment(true);
+      try {
+        const res = await fetch('/api/payments/gateway-confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: paymentDue.dueNow,
+            currency: language === 'pt-BR' ? 'BRL' : 'USD',
+            language,
+            method: 'card',
+            holdId: activeHold?.id,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          gatewayRef?: string;
+          error?: string;
+        } | null;
+
+        if (!res.ok || !data?.ok || !data.gatewayRef) {
+          throw new Error(
+            data?.error ||
+              (language === 'pt-BR'
+                ? 'Não foi possível confirmar o pagamento no servidor.'
+                : 'No pudimos confirmar el pago en el servidor.')
+          );
+        }
+
+        finalizeAndLockBooking('card', {
+          status: 'confirmada',
+          paymentStatus: 'deposit_paid',
+          paymentGatewayRef: data.gatewayRef,
+        });
+      } catch (err) {
+        setGatewayError(
+          err instanceof Error
+            ? err.message
+            : language === 'pt-BR'
+              ? 'Erro ao validar o pagamento.'
+              : 'Error al validar el pago.'
+        );
+      } finally {
+        setIsProcessingPayment(false);
+      }
+      return;
+    }
+
+    // Path 2: Transfer / Pix with Gemini AI Receipt Verification — ZERO BYPASS
+    if (!receiptImage || !receiptAudit || receiptAudit.verdict === 'rejected') {
+      return;
+    }
+
     setIsProcessingPayment(true);
-    window.setTimeout(() => {
+    try {
+      if (receiptAudit.verdict === 'verified' && aiAutoApprove) {
+        // Register receipt fingerprint + Pix E2E ID server-side so this payment cannot be reused
+        await fetch('/api/payments/mark-receipt-used', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            receiptHash: receiptAudit.receiptHash,
+            pixEndToEndId: receiptAudit.pixEndToEndId ?? undefined,
+          }),
+        }).catch(() => {
+          // Best-effort registration
+        });
+
+        finalizeAndLockBooking(chosenPaymentMethod, {
+          status: 'confirmada',
+          paymentStatus: 'deposit_paid',
+          receiptImage,
+          receiptVerification: receiptAudit,
+        });
+      } else {
+        // Needs quick 1-tap owner approval (either AI flagged needs_review or owner disabled auto-approve)
+        finalizeAndLockBooking(chosenPaymentMethod, {
+          status: 'pendiente_pago',
+          paymentStatus: 'pending_review',
+          receiptImage,
+          receiptVerification: receiptAudit,
+        });
+      }
+    } finally {
       setIsProcessingPayment(false);
-      finalizeAndLockBooking(chosenPaymentMethod);
-    }, 650);
+    }
   };
 
   const handleCopyMagicLink = async () => {
@@ -498,15 +829,89 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
   };
 
   const handleCopyPixCode = async () => {
-    await copyToClipboard('00020126580014BR.GOV.BCB.PIX0136turno-demo-pix-reserva52040000');
+    const pixTarget =
+      business.payment.bankDetails?.accountIdentifier?.trim() ||
+      '00020126580014BR.GOV.BCB.PIX0136turno-demo-pix-reserva52040000';
+    await copyToClipboard(pixTarget);
     setCopiedPix(true);
     window.setTimeout(() => setCopiedPix(false), 2000);
   };
+
+  const handleCopyBankAccount = async () => {
+    const acct = business.payment.bankDetails?.accountIdentifier?.trim();
+    if (!acct) return;
+    await copyToClipboard(acct);
+    setCopiedBankAccount(true);
+    window.setTimeout(() => setCopiedBankAccount(false), 2000);
+  };
+
+  // --- SUSPENDED BUSINESS VIEW ---
+  if (business.status === 'suspended') {
+    const waDigits = business.whatsapp.replace(/\D/g, '');
+    const waHref = waDigits
+      ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+          language === 'pt-BR'
+            ? `Olá ${business.name}, vi que a agenda online está pausada e gostaria de consultar horários.`
+            : `Hola ${business.name}, vi que la agenda online está pausada y me gustaría consultar horarios.`
+        )}`
+      : undefined;
+
+    return (
+      <main
+        data-niche={business.niche}
+        className="niche-canvas min-h-dvh px-4 pt-12 pb-28 flex items-center justify-center"
+      >
+        <div className="w-full max-w-md niche-surface niche-card-radius p-6 sm:p-8 text-center space-y-5">
+          <div
+            className={`mx-auto flex h-12 w-12 items-center justify-center niche-inner-radius border ${
+              isLight
+                ? 'bg-amber-50 border-amber-200 text-amber-700'
+                : 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+            }`}
+          >
+            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <p
+              className={`text-xs font-medium ${
+                isLight ? 'text-amber-700' : 'text-amber-300'
+              }`}
+            >
+              {business.name}
+            </p>
+            <h1 className="niche-display text-2xl font-semibold text-[var(--niche-text)]">
+              {language === 'pt-BR'
+                ? 'Agenda temporariamente pausada'
+                : 'Agenda temporalmente pausada'}
+            </h1>
+            <p className="text-sm text-[var(--niche-text-muted)] leading-relaxed">
+              {business.suspensionReason ||
+                (language === 'pt-BR'
+                  ? 'Este negócio pausou os agendamentos online no momento.'
+                  : 'Este negocio pausó las reservas online por el momento.')}
+            </p>
+          </div>
+          {waHref && (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[46px] w-full niche-btn-radius bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              {language === 'pt-BR' ? 'Falar no WhatsApp' : 'Contactar por WhatsApp'}
+            </a>
+          )}
+        </div>
+      </main>
+    );
+  }
 
   // --- CONFIRMATION VIEW WITH MAGIC LINK ---
   if (confirmedApt) {
     const magicUrl = buildPublicUrl(`/cita/${confirmedApt.token}`);
     const wasRescheduled = confirmedApt.status === 'reagendada';
+    const isPendingReview = confirmedApt.status === 'pendiente_pago';
     const confirmedRange = formatTimeRange(confirmedApt.time, confirmedApt.endTime);
     const clientWhatsappDigits = confirmedApt.clientWhatsapp.replace(/\D/g, '');
     const selfWhatsappMessage = t.booking.confirmed.whatsappSelfText(
@@ -530,61 +935,143 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             initial={prefersReducedMotion ? false : { opacity: 0, y: 16, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={nicheMotion.spring}
-            className="glass-surface relative overflow-hidden rounded-3xl p-6 sm:p-8"
+            className="niche-surface niche-card-radius relative overflow-hidden p-6 sm:p-8"
           >
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/50 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/55 to-transparent" />
             <div className="flex items-center gap-3.5">
-              <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--niche-accent-soft-strong)] border border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)]">
-                <NicheConfirmationBurst niche={business.niche} />
+              <div
+                className={`relative flex h-12 w-12 shrink-0 items-center justify-center niche-inner-radius border ${
+                  isPendingReview
+                    ? isLight
+                      ? 'bg-amber-50 border-amber-200 text-amber-700'
+                      : 'bg-amber-500/15 border-amber-400/35 text-amber-300'
+                    : 'bg-[var(--niche-accent-soft-strong)] border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)]'
+                }`}
+              >
+                {!isPendingReview && <NicheConfirmationBurst niche={business.niche} />}
                 <motion.span
                   initial={prefersReducedMotion ? false : { scale: 0.4, rotate: -18 }}
                   animate={{ scale: 1, rotate: 0 }}
                   transition={nicheMotion.spring}
                   className="relative z-10 flex items-center justify-center"
                 >
-                  <Check className="h-6 w-6" aria-hidden="true" />
+                  {isPendingReview ? (
+                    <Clock className="h-6 w-6" aria-hidden="true" />
+                  ) : (
+                    <Check className="h-6 w-6" aria-hidden="true" />
+                  )}
                 </motion.span>
               </div>
               <div>
-                <p className="text-xs font-medium text-[var(--niche-accent)]">
-                  {wasRescheduled
-                    ? t.booking.confirmed.rescheduledKicker
-                    : t.booking.confirmed.newKicker}
+                <p
+                  className={`text-xs font-medium ${
+                    isPendingReview
+                      ? isLight
+                        ? 'text-amber-700'
+                        : 'text-amber-300'
+                      : 'text-[var(--niche-accent)]'
+                  }`}
+                >
+                  {isPendingReview
+                    ? t.booking.confirmed.pendingKicker
+                    : wasRescheduled
+                      ? t.booking.confirmed.rescheduledKicker
+                      : nicheVoice.passHeaderTag}
                 </p>
-                <h1 className="niche-display text-2xl sm:text-3xl font-semibold text-white">
-                  {t.booking.confirmed.greeting(confirmedApt.clientName.split(' ')[0])}
+                <h1 className="niche-display text-2xl sm:text-3xl font-semibold text-[var(--niche-text)]">
+                  {isPendingReview
+                    ? t.booking.confirmed.pendingGreeting(confirmedApt.clientName.split(' ')[0])
+                    : nicheVoice.confirmGreeting(confirmedApt.clientName.split(' ')[0])}
                 </h1>
               </div>
             </div>
 
-            {confirmedApt.paymentStatus !== 'none' &&
-              confirmedApt.paidAmount &&
-              confirmedApt.paymentMethod && (
-                <div className="mt-5 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 px-4 py-3 text-xs sm:text-sm text-emerald-200 flex items-center gap-2.5">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+            {isPendingReview && confirmedApt.paidAmount && confirmedApt.paymentMethod ? (
+              <div
+                className={`mt-5 niche-inner-radius border px-4 py-3.5 space-y-1.5 ${
+                  isLight
+                    ? 'bg-amber-50 border-amber-200'
+                    : 'bg-amber-500/12 border-amber-400/30'
+                }`}
+              >
+                <div
+                  className={`flex items-center gap-2 text-xs sm:text-sm font-semibold ${
+                    isLight ? 'text-amber-900' : 'text-amber-200'
+                  }`}
+                >
+                  <Clock
+                    className={`h-4 w-4 shrink-0 ${
+                      isLight ? 'text-amber-600' : 'text-amber-300'
+                    }`}
+                    aria-hidden="true"
+                  />
                   <span>
-                    {confirmedApt.paymentStatus === 'no_show_authorized'
-                      ? t.booking.confirmed.paymentBadgeNoShow(
-                          formatCurrency(confirmedApt.paidAmount, language),
-                          PAYMENT_METHOD_LABELS[language][confirmedApt.paymentMethod]
-                        )
-                      : t.booking.confirmed.paymentBadgePaid(
-                          formatCurrency(confirmedApt.paidAmount, language),
-                          PAYMENT_METHOD_LABELS[language][confirmedApt.paymentMethod]
-                        )}
+                    {t.booking.confirmed.pendingBadge(
+                      formatCurrency(confirmedApt.paidAmount, language),
+                      PAYMENT_METHOD_LABELS[language][confirmedApt.paymentMethod]
+                    )}
                   </span>
                 </div>
-              )}
+                <p
+                  className={`text-xs leading-relaxed ${
+                    isLight ? 'text-amber-800' : 'text-amber-100/80'
+                  }`}
+                >
+                  {t.booking.confirmed.pendingBanner}
+                </p>
+              </div>
+            ) : (
+              confirmedApt.paymentStatus !== 'none' &&
+              confirmedApt.paidAmount &&
+              confirmedApt.paymentMethod && (
+                <div
+                  className={`mt-5 niche-inner-radius border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 ${
+                    isLight
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <ShieldCheck
+                      className={`h-4 w-4 shrink-0 ${
+                        isLight ? 'text-emerald-600' : 'text-emerald-300'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {t.booking.confirmed.paymentBadgePaid(
+                        formatCurrency(confirmedApt.paidAmount, language),
+                        PAYMENT_METHOD_LABELS[language][confirmedApt.paymentMethod]
+                      )}
+                    </span>
+                  </span>
+                  {confirmedApt.receiptVerification?.verdict === 'verified' && (
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                        isLight ? 'text-emerald-700' : 'text-emerald-300'
+                      }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {t.admin.paymentVerify.aiVerifiedTag(
+                          confirmedApt.receiptVerification.confidence
+                        )}
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )
+            )}
 
-            <div className="mt-5 rounded-2xl bg-black/30 border border-white/[0.08] p-4 sm:p-5 space-y-3">
+            <div className="mt-5 niche-subcard niche-inner-radius p-4 sm:p-5 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-xs text-zinc-400">{business.name}</div>
-                  <div className="text-base font-semibold text-white mt-0.5">
+                  <div className="text-xs text-[var(--niche-text-muted)]">{business.name}</div>
+                  <div className="text-base font-semibold text-[var(--niche-text)] mt-0.5">
                     {confirmedApt.serviceName}
                   </div>
                   {confirmedApt.professionalName && (
-                    <div className="mt-1 text-xs text-zinc-300 inline-flex items-center gap-1.5">
+                    <div className="mt-1 text-xs text-[var(--niche-text-secondary)] inline-flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5 text-[var(--niche-accent)]" />
                       <span>{confirmedApt.professionalName}</span>
                     </div>
@@ -595,7 +1082,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-white/[0.07] flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-200 tabular-nums">
+              <div className="pt-3 border-t border-[var(--niche-border)] flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--niche-text-secondary)] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-4 w-4 text-[var(--niche-accent)]" />
                   <span>{formatHumanDate(confirmedApt.dateISO, language)}</span>
@@ -607,25 +1094,70 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   </span>
                 </span>
               </div>
+
+              {confirmedApt.reservedProducts && confirmedApt.reservedProducts.length > 0 && (
+                <div className="pt-3 border-t border-[var(--niche-border)] space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--niche-text)]">
+                    <span className="inline-flex items-center gap-1.5 text-[var(--niche-accent)]">
+                      <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {language === 'pt-BR'
+                          ? 'Produtos reservados para retirar na visita'
+                          : 'Productos apartados para recoger en tu cita'}
+                      </span>
+                    </span>
+                    <span className="font-mono tabular-nums text-[var(--niche-accent)]">
+                      {formatCurrency(
+                        confirmedApt.productsTotal ??
+                          confirmedApt.reservedProducts.reduce(
+                            (sum, p) => sum + p.price * p.quantity,
+                            0
+                          ),
+                        language
+                      )}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {confirmedApt.reservedProducts.map((rp) => (
+                      <div
+                        key={rp.productId}
+                        className="flex items-center justify-between gap-2 text-xs text-[var(--niche-text-secondary)] tabular-nums"
+                      >
+                        <span className="truncate">
+                          {rp.quantity}× {rp.name}
+                        </span>
+                        <span className="font-mono shrink-0">
+                          {formatCurrency(rp.price * rp.quantity, language)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[var(--niche-text-muted)]">
+                    {language === 'pt-BR'
+                      ? 'Pagamento dos produtos na retirada durante o atendimento.'
+                      : 'Los productos se pagan al recogerlos en tu cita.'}
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div className="mt-5 rounded-2xl bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] p-4 sm:p-5">
+            <div className="mt-5 niche-inner-radius bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Ticket className="h-4 w-4 text-[var(--niche-accent)]" aria-hidden="true" />
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-semibold text-[var(--niche-text)]">
                     {t.booking.confirmed.magicTitle}
                   </span>
                 </div>
-                <span className="text-xs text-[var(--niche-accent)]">
+                <span className="text-xs font-medium text-[var(--niche-accent)]">
                   {t.booking.confirmed.magicNoPassword}
                 </span>
               </div>
-              <p className="mt-1.5 text-xs text-zinc-300 leading-relaxed">
+              <p className="mt-1.5 text-xs text-[var(--niche-text-secondary)] leading-relaxed">
                 {t.booking.confirmed.magicDesc}
               </p>
 
-              <div className="mt-3 font-mono text-xs text-zinc-200 break-all bg-black/35 rounded-xl px-3.5 py-2.5 border border-white/[0.08]">
+              <div className="mt-3 font-mono text-xs text-[var(--niche-text)] break-all bg-[var(--niche-surface)] niche-inner-radius px-3.5 py-2.5 border border-[var(--niche-border)]">
                 {magicUrl}
               </div>
 
@@ -635,7 +1167,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
                   transition={nicheMotion.spring}
                   onClick={() => navigate({ screen: 'magic', token: confirmedApt.token })}
-                  className="niche-cta-btn w-full min-h-[52px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-colors"
+                  className="niche-cta-btn w-full min-h-[52px] niche-btn-radius bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <span>{t.booking.confirmed.openMagicBtn}</span>
                   <ArrowRight className="h-5 w-5" />
@@ -645,7 +1177,11 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   href={selfWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full min-h-[50px] rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-sm font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
+                  className={`w-full min-h-[50px] niche-btn-radius border text-sm font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] ${
+                    isLight
+                      ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-900'
+                      : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/35 text-emerald-200'
+                  }`}
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{t.booking.confirmed.sendWhatsappBtn}</span>
@@ -654,11 +1190,13 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 <button
                   type="button"
                   onClick={handleCopyMagicLink}
-                  className="w-full min-h-[48px] rounded-2xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
+                  className="w-full min-h-[48px] niche-btn-radius bg-[var(--niche-surface)] hover:bg-[var(--niche-surface-hover)] border border-[var(--niche-border-strong)] text-[var(--niche-text)] text-sm font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   {copiedMagic ? (
                     <>
-                      <Check className="h-4 w-4 text-emerald-300" />
+                      <Check
+                        className={`h-4 w-4 ${isLight ? 'text-emerald-600' : 'text-emerald-300'}`}
+                      />
                       <span>{t.booking.confirmed.copiedMagicBtn}</span>
                     </>
                   ) : (
@@ -681,7 +1219,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                     navigate({ screen: 'booking', slug: business.slug });
                   }
                 }}
-                className="min-h-[44px] px-4 text-xs text-zinc-400 hover:text-white underline underline-offset-4"
+                className="min-h-[44px] px-4 text-xs text-[var(--niche-text-muted)] hover:text-[var(--niche-text)] underline underline-offset-4 cursor-pointer"
               >
                 {t.booking.confirmed.backToBooking}
               </button>
@@ -705,10 +1243,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                <p className="text-xs sm:text-sm font-semibold text-[var(--niche-text)] truncate">
                   {t.booking.reschedulingTitle(rescheduleTarget.clientName)}
                 </p>
-                <p className="text-[11px] text-zinc-400 truncate">
+                <p className="text-[11px] text-[var(--niche-text-muted)] truncate">
                   {t.booking.previousSchedule(
                     formatShortDate(rescheduleTarget.dateISO, language),
                     formatTimeRange(rescheduleTarget.time, rescheduleTarget.endTime)
@@ -719,7 +1257,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             <button
               type="button"
               onClick={() => navigate({ screen: 'magic', token: rescheduleTarget.token })}
-              className="min-h-[38px] px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-zinc-200 flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="min-h-[38px] px-3 niche-btn-radius bg-[var(--niche-surface)] hover:bg-[var(--niche-surface-hover)] border border-[var(--niche-border)] text-xs font-medium text-[var(--niche-text)] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>{t.booking.cancelChange}</span>
@@ -728,94 +1266,27 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
         </div>
       )}
 
-      {/* Atmospheric Niche Hero Banner */}
-      <section className="relative overflow-hidden border-b border-white/[0.07]">
-        <div className="relative h-56 sm:h-64 lg:h-72 w-full bg-[var(--niche-bg)] overflow-hidden">
-          {!coverImgFailed ? (
-            <img
-              src={business.coverImage}
-              alt={business.name}
-              referrerPolicy="no-referrer"
-              onError={() => setCoverImgFailed(true)}
-              className={`h-full w-full object-cover object-center opacity-78 ${
-                prefersReducedMotion ? '' : 'niche-hero-kenburns'
-              }`}
-            />
-          ) : (
-            <div className="h-full w-full bg-white/[0.04]" />
-          )}
-          <div className="absolute inset-0 niche-hero-fade" />
-          <NicheHeroAtmosphere niche={business.niche} />
-
-          <div className="absolute inset-x-0 bottom-0 px-4 pb-5 sm:px-6 lg:pb-7">
-            <div className="mx-auto max-w-6xl">
-              <motion.p
-                key={`cat-${business.niche}`}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: nicheMotion.heroRevealDuration, ease: nicheMotion.ease }}
-                className="text-xs font-medium tracking-wide text-[var(--niche-accent)]"
-              >
-                {business.category}
-              </motion.p>
-              <motion.h1
-                key={`title-${business.niche}`}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: nicheMotion.heroRevealDuration,
-                  delay: prefersReducedMotion ? 0 : 0.06,
-                  ease: nicheMotion.ease,
-                }}
-                className="mt-1 niche-display text-3xl sm:text-4xl font-semibold tracking-tight text-white"
-              >
-                {business.name}
-              </motion.h1>
-              <motion.div
-                key={`meta-${business.niche}`}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: nicheMotion.heroRevealDuration,
-                  delay: prefersReducedMotion ? 0 : 0.12,
-                  ease: nicheMotion.ease,
-                }}
-                className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-zinc-300"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-                  <span>{business.address}</span>
-                </span>
-                <span aria-hidden="true" className="text-zinc-600">
-                  ·
-                </span>
-                <span>{t.common.cancelPolicyShort(business.cancelLimitHours)}</span>
-                {business.payment.policy !== 'none' && (
-                  <>
-                    <span aria-hidden="true" className="text-zinc-600">
-                      ·
-                    </span>
-                    <span className="text-[var(--niche-accent)]">
-                      {PAYMENT_POLICY_META[language][business.payment.policy].short}
-                    </span>
-                  </>
-                )}
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Bespoke Niche Architectural Hero */}
+      <NicheBookingHero
+        business={business}
+        language={language}
+        cancelPolicyText={t.common.cancelPolicyShort(business.cancelLimitHours)}
+        coverImgFailed={coverImgFailed}
+        onCoverImgError={() => setCoverImgFailed(true)}
+      />
 
       {/* Main Responsive Booking Grid */}
-      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8">
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:pt-9">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
           {/* Column 1: Multi-Service Selection */}
           <section className="lg:col-span-5 space-y-3.5">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className="niche-display text-lg sm:text-xl font-semibold text-white">
-                {t.booking.stepService}
+              <h2 className="niche-display text-lg sm:text-xl font-semibold text-[var(--niche-text)]">
+                {nicheVoice.serviceStepTitle}
               </h2>
-              <span className="text-xs text-zinc-400">{t.booking.multiServiceHint}</span>
+              <span className="text-xs text-[var(--niche-text-muted)]">
+                {t.booking.multiServiceHint}
+              </span>
             </div>
 
             <div className="space-y-2.5">
@@ -830,20 +1301,20 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                     whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
                     transition={nicheMotion.spring}
                     onClick={() => toggleService(srv.id)}
-                    className={`relative overflow-hidden w-full text-left rounded-2xl p-4 sm:p-5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] border ${
+                    className={`relative overflow-hidden w-full text-left niche-card-radius p-4 sm:p-5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] border cursor-pointer ${
                       isSelected
                         ? 'bg-[var(--niche-accent-soft)] border-[var(--niche-accent-border)] shadow-[0_12px_28px_-14px_var(--niche-accent-shadow)]'
-                        : 'glass-surface hover:bg-white/[0.07] hover:border-white/[0.16] border-white/[0.09]'
+                        : 'niche-surface hover:bg-[var(--niche-surface-hover)] hover:border-[var(--niche-border-strong)]'
                     }`}
                   >
-                    <NicheCardSheen active={isSelected} />
+                    <NicheCardSheen active={isSelected} niche={business.niche} />
                     <div className="relative z-10 flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3 min-w-0">
                         <span
                           className={`mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                             isSelected
                               ? 'bg-[var(--niche-accent)] border-[var(--niche-accent)] text-[var(--niche-accent-fg)]'
-                              : 'border-white/25 bg-black/30'
+                              : 'border-[var(--niche-border-strong)] bg-[var(--niche-surface-subtle)]'
                           }`}
                         >
                           <AnimatePresence mode="wait" initial={false}>
@@ -861,10 +1332,25 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                             )}
                           </AnimatePresence>
                         </span>
+                        {srv.image && !failedServiceImages[srv.id] && (
+                          <div className="h-14 w-14 sm:h-16 sm:w-16 niche-inner-radius overflow-hidden border border-[var(--niche-border)] bg-[var(--niche-surface-subtle)] shrink-0">
+                            <img
+                              src={srv.image}
+                              alt={srv.name}
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setFailedServiceImages((prev) => ({ ...prev, [srv.id]: true }))
+                              }
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        )}
                         <div className="min-w-0">
-                          <div className="text-base font-semibold text-white">{srv.name}</div>
+                          <div className="text-base font-semibold text-[var(--niche-text)]">
+                            {srv.name}
+                          </div>
                           {srv.description && (
-                            <p className="mt-1 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            <p className="mt-1 text-xs sm:text-sm text-[var(--niche-text-muted)] leading-relaxed">
                               {srv.description}
                             </p>
                           )}
@@ -875,7 +1361,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         <div className="font-mono text-base font-semibold text-[var(--niche-accent)] tabular-nums">
                           {formatCurrency(srv.price, language)}
                         </div>
-                        <div className="mt-0.5 text-xs text-zinc-400 tabular-nums">
+                        <div className="mt-0.5 text-xs text-[var(--niche-text-muted)] tabular-nums">
                           {formatDuration(srv.durationMin, language)}
                         </div>
                       </div>
@@ -891,17 +1377,17 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               initial={prefersReducedMotion ? false : { scale: 0.988 }}
               animate={{ scale: 1 }}
               transition={nicheMotion.spring}
-              className="relative overflow-hidden rounded-2xl bg-white/[0.045] border border-[var(--niche-accent-border-subtle)] px-4 py-3.5 flex items-center justify-between gap-3"
+              className="relative overflow-hidden niche-surface niche-card-radius border-[var(--niche-accent-border-subtle)] px-4 py-3.5 flex items-center justify-between gap-3"
             >
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/40 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/45 to-transparent" />
               <div className="min-w-0">
-                <div className="text-xs font-medium text-white">
+                <div className="text-xs font-semibold text-[var(--niche-text)]">
                   {t.booking.selectedServicesSummary(
                     selectedServices.length,
                     formatDuration(totalDurationMin, language)
                   )}
                 </div>
-                <div className="text-[11px] text-zinc-400 truncate mt-0.5">
+                <div className="text-[11px] text-[var(--niche-text-muted)] truncate mt-0.5">
                   {selectedServices.map((s) => s.name).join(' + ')}
                 </div>
               </div>
@@ -916,10 +1402,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             {showProfessionals && (
               <div className="space-y-3">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="niche-display text-lg sm:text-xl font-semibold text-white">
-                    {t.booking.stepProfessional(2)}
+                  <h2 className="niche-display text-lg sm:text-xl font-semibold text-[var(--niche-text)]">
+                    {nicheVoice.professionalStepTitle}
                   </h2>
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-xs text-[var(--niche-text-muted)]">
                     {selectedProfessional || t.common.anyProfessional}
                   </span>
                 </div>
@@ -933,17 +1419,17 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                       setSelectedProfessional('');
                       setSelectedSlot(null);
                     }}
-                    className={`relative min-h-[54px] px-4 rounded-2xl flex items-center gap-2.5 transition-colors shrink-0 border ${
+                    className={`relative min-h-[54px] px-4 niche-card-radius flex items-center gap-2.5 transition-colors shrink-0 border cursor-pointer ${
                       selectedProfessional === ''
-                        ? 'border-[var(--niche-accent-border)] text-white'
-                        : 'glass-surface text-zinc-300 hover:bg-white/[0.08]'
+                        ? 'border-[var(--niche-accent-border)] text-[var(--niche-text)]'
+                        : 'niche-surface text-[var(--niche-text-secondary)] hover:bg-[var(--niche-surface-hover)]'
                     }`}
                   >
                     {selectedProfessional === '' && (
                       <motion.span
                         layoutId="booking-pro-active-bg"
                         transition={nicheMotion.spring}
-                        className="absolute inset-0 rounded-2xl bg-[var(--niche-accent-soft-strong)] shadow-[0_8px_22px_-12px_var(--niche-accent-shadow)]"
+                        className="absolute inset-0 niche-card-radius bg-[var(--niche-accent-soft-strong)] shadow-[0_8px_22px_-12px_var(--niche-accent-shadow)]"
                       />
                     )}
                     <Users
@@ -954,7 +1440,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                       <div className="text-xs sm:text-sm font-medium whitespace-nowrap">
                         {t.common.anyProfessional}
                       </div>
-                      <div className="text-[10px] text-zinc-400 whitespace-nowrap">
+                      <div className="text-[10px] text-[var(--niche-text-muted)] whitespace-nowrap">
                         {t.booking.anyProfessionalSub}
                       </div>
                     </div>
@@ -978,28 +1464,40 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                           setSelectedProfessional(pro.name);
                           setSelectedSlot(null);
                         }}
-                        className={`relative min-h-[54px] px-4 rounded-2xl flex items-center gap-2.5 transition-colors shrink-0 border ${
+                        className={`relative min-h-[54px] px-4 niche-card-radius flex items-center gap-2.5 transition-colors shrink-0 border cursor-pointer ${
                           active
-                            ? 'border-[var(--niche-accent-border)] text-white'
-                            : 'glass-surface text-zinc-300 hover:bg-white/[0.08]'
+                            ? 'border-[var(--niche-accent-border)] text-[var(--niche-text)]'
+                            : 'niche-surface text-[var(--niche-text-secondary)] hover:bg-[var(--niche-surface-hover)]'
                         }`}
                       >
                         {active && (
                           <motion.span
                             layoutId="booking-pro-active-bg"
                             transition={nicheMotion.spring}
-                            className="absolute inset-0 rounded-2xl bg-[var(--niche-accent-soft-strong)] shadow-[0_8px_22px_-12px_var(--niche-accent-shadow)]"
+                            className="absolute inset-0 niche-card-radius bg-[var(--niche-accent-soft-strong)] shadow-[0_8px_22px_-12px_var(--niche-accent-shadow)]"
                           />
                         )}
-                        <span
-                          className={`relative z-10 h-7 w-7 rounded-xl flex items-center justify-center niche-display text-xs font-semibold shrink-0 transition-colors ${
-                            active
-                              ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)]'
-                              : 'bg-white/[0.08] text-zinc-200'
-                          }`}
-                        >
-                          {initials}
-                        </span>
+                        {pro.avatar ? (
+                          <img
+                            src={pro.avatar}
+                            alt={pro.name}
+                            className={`relative z-10 h-8 w-8 niche-inner-radius object-cover shrink-0 border transition-colors ${
+                              active
+                                ? 'border-[var(--niche-accent)]'
+                                : 'border-[var(--niche-border-strong)]'
+                            }`}
+                          />
+                        ) : (
+                          <span
+                            className={`relative z-10 h-8 w-8 niche-inner-radius flex items-center justify-center niche-display text-xs font-semibold shrink-0 transition-colors ${
+                              active
+                                ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)]'
+                                : 'bg-[var(--niche-surface-subtle)] text-[var(--niche-text)] border border-[var(--niche-border)]'
+                            }`}
+                          >
+                            {initials}
+                          </span>
+                        )}
                         <span className="relative z-10 text-xs sm:text-sm font-medium whitespace-nowrap">
                           {pro.name}
                         </span>
@@ -1013,10 +1511,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             {/* Day Scroller: only days with continuous availability for totalDurationMin are enabled */}
             <div className="space-y-3.5">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="niche-display text-lg sm:text-xl font-semibold text-white">
+                <h2 className="niche-display text-lg sm:text-xl font-semibold text-[var(--niche-text)]">
                   {t.booking.stepDay(dayStepNum)}
                 </h2>
-                <span className="text-xs text-zinc-400 capitalize">
+                <span className="text-xs text-[var(--niche-text-muted)] capitalize">
                   {formatHumanDate(selectedDateISO, language)}
                 </span>
               </div>
@@ -1049,28 +1547,26 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         setSelectedDateISO(day.dateISO);
                         setSelectedSlot(null);
                       }}
-                      className={`relative min-w-[70px] min-h-[84px] rounded-2xl px-2.5 py-2.5 flex flex-col items-center justify-between transition-colors duration-150 shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
+                      className={`relative min-w-[70px] min-h-[84px] niche-card-radius px-2.5 py-2.5 flex flex-col items-center justify-between transition-colors duration-150 shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
                         !hasRoom
-                          ? 'bg-white/[0.015] border-white/[0.04] text-zinc-600 cursor-not-allowed'
+                          ? 'bg-[var(--niche-surface-subtle)] border-[var(--niche-border)] text-[var(--niche-text-muted)] opacity-45 cursor-not-allowed'
                           : isSelected
-                            ? 'border-[var(--niche-accent)] text-[var(--niche-accent-fg)]'
-                            : 'glass-surface text-zinc-200 hover:bg-white/[0.08] hover:border-white/[0.18]'
+                            ? 'border-[var(--niche-accent)] text-[var(--niche-accent-fg)] cursor-pointer'
+                            : 'niche-surface text-[var(--niche-text)] hover:bg-[var(--niche-surface-hover)] hover:border-[var(--niche-border-strong)] cursor-pointer'
                       }`}
                     >
                       {isSelected && (
                         <motion.span
                           layoutId="booking-day-active-bg"
                           transition={nicheMotion.spring}
-                          className="absolute inset-0 rounded-2xl bg-[var(--niche-accent)] shadow-[0_10px_26px_-6px_var(--niche-accent-shadow)]"
+                          className="absolute inset-0 niche-card-radius bg-[var(--niche-accent)] shadow-[0_10px_26px_-6px_var(--niche-accent-shadow)]"
                         />
                       )}
                       <span
                         className={`relative z-10 text-[11px] font-medium ${
                           isSelected
-                            ? 'opacity-80'
-                            : hasRoom
-                              ? 'text-zinc-400'
-                              : 'text-zinc-600'
+                            ? 'opacity-85'
+                            : 'text-[var(--niche-text-muted)]'
                         }`}
                       >
                         {day.relativeTag ?? day.weekdayShort}
@@ -1081,10 +1577,8 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                       <span
                         className={`relative z-10 text-[10px] whitespace-nowrap ${
                           isSelected
-                            ? 'opacity-80 font-semibold'
-                            : hasRoom
-                              ? 'text-zinc-400'
-                              : 'text-zinc-600'
+                            ? 'opacity-85 font-semibold'
+                            : 'text-[var(--niche-text-muted)]'
                         }`}
                       >
                         {!day.enabled
@@ -1100,24 +1594,29 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             </div>
 
             {/* Specific Free Time Ranges (e.g. 9am - 10:30am) */}
-            <div className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 space-y-4">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/35 to-transparent" />
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="niche-display text-lg sm:text-xl font-semibold text-white">
-                  {t.booking.stepTime(timeStepNum)}
-                </h2>
-                <span className="text-xs text-[var(--niche-accent)] font-medium tabular-nums">
-                  {formatDuration(totalDurationMin, language)} ·{' '}
-                  {t.booking.slotsCount(freeSlots.length)}
-                </span>
+            <div className="niche-surface niche-card-radius relative overflow-hidden p-5 sm:p-6 space-y-4">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/40 to-transparent" />
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="niche-display text-lg sm:text-xl font-semibold text-[var(--niche-text)]">
+                    {t.booking.stepTime(timeStepNum)}
+                  </h2>
+                  <span className="text-xs text-[var(--niche-accent)] font-semibold tabular-nums">
+                    {formatDuration(totalDurationMin, language)} ·{' '}
+                    {t.booking.slotsCount(freeSlots.length)}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--niche-text-muted)]">
+                  {nicheVoice.slotPromptHint}
+                </p>
               </div>
 
               {!anyDayHasSlots ? (
-                <div className="rounded-2xl border border-dashed border-white/12 p-6 text-center text-sm text-zinc-400">
+                <div className="niche-inner-radius border border-dashed border-[var(--niche-border-strong)] p-6 text-center text-sm text-[var(--niche-text-muted)]">
                   {t.booking.noDaysAvailable}
                 </div>
               ) : freeSlots.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-white/12 p-6 text-center text-sm text-zinc-400">
+                <div className="niche-inner-radius border border-dashed border-[var(--niche-border-strong)] p-6 text-center text-sm text-[var(--niche-text-muted)]">
                   {t.booking.noSlots}
                 </div>
               ) : (
@@ -1147,10 +1646,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                           prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }
                         }
                         onClick={() => handleSelectSlot(slot)}
-                        className={`niche-slot-btn min-h-[50px] rounded-xl px-3 font-mono text-xs sm:text-sm font-medium tabular-nums whitespace-nowrap border flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
+                        className={`niche-slot-btn niche-slot-radius min-h-[50px] px-3 font-mono text-xs sm:text-sm font-medium tabular-nums whitespace-nowrap border flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] cursor-pointer ${
                           isPicked
                             ? 'bg-[var(--niche-accent)] border-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold shadow-[0_8px_22px_-8px_var(--niche-accent-shadow)]'
-                            : 'bg-white/[0.05] hover:bg-[var(--niche-accent-soft-strong)] hover:border-[var(--niche-accent-border)] border-white/10 text-white'
+                            : 'bg-[var(--niche-surface-subtle)] hover:bg-[var(--niche-accent-soft-strong)] hover:border-[var(--niche-accent-border)] border-[var(--niche-border)] text-[var(--niche-text)]'
                         }`}
                       >
                         {slot.rangeLabel}
@@ -1160,10 +1659,10 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 </div>
               )}
 
-              <div className="pt-3 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+              <div className="pt-3 border-t border-[var(--niche-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--niche-text-muted)]">
                 <span className="truncate max-w-full">
                   {t.booking.selectedSummary}{' '}
-                  <strong className="text-zinc-200">
+                  <strong className="text-[var(--niche-text)]">
                     {selectedServices.map((s) => s.name).join(' + ')}
                   </strong>
                   {showProfessionals && (
@@ -1173,7 +1672,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                     </>
                   )}
                 </span>
-                <span className="tabular-nums font-medium text-[var(--niche-accent)]">
+                <span className="tabular-nums font-semibold text-[var(--niche-accent)]">
                   {formatDuration(totalDurationMin, language)} ·{' '}
                   <AnimatedMoneyFigure value={totalPrice} language={language} />
                 </span>
@@ -1181,6 +1680,142 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             </div>
           </section>
         </div>
+
+        {/* Optional Retail Product Storefront Showcase (Auto-Formatted 4:3 Studio Cards) */}
+        {availableProducts.length > 0 && (
+          <section className="mt-8 sm:mt-10 space-y-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShoppingBag
+                  className="h-4 w-4 text-[var(--niche-accent)] shrink-0"
+                  aria-hidden="true"
+                />
+                <h2 className="niche-display text-lg sm:text-xl font-semibold text-[var(--niche-text)]">
+                  {language === 'pt-BR'
+                    ? 'Reserve produtos para retirar na sua visita'
+                    : 'Aparta productos para recoger en tu cita'}
+                </h2>
+              </div>
+              <span className="text-xs text-[var(--niche-text-muted)]">
+                {selectedProductsCount > 0
+                  ? language === 'pt-BR'
+                    ? `${selectedProductsCount} selecionado(s) · ${formatCurrency(selectedProductsTotal, language)}`
+                    : `${selectedProductsCount} apartado(s) · ${formatCurrency(selectedProductsTotal, language)}`
+                  : language === 'pt-BR'
+                    ? 'Opcional · Pague ao retirar no local'
+                    : 'Opcional · Pagas al recoger en el local'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+              {availableProducts.map((prod) => {
+                const qty = selectedProductsQty[prod.id] ?? 0;
+                const isPicked = qty > 0;
+                const isLowStock = prod.stock <= 3;
+                return (
+                  <article
+                    key={prod.id}
+                    className={`niche-card-radius overflow-hidden flex flex-col border transition-all duration-200 hover:-translate-y-0.5 ${
+                      isPicked
+                        ? 'bg-[var(--niche-accent-soft)] border-[var(--niche-accent-border)] shadow-[0_12px_28px_-14px_var(--niche-accent-shadow)]'
+                        : 'niche-surface hover:border-[var(--niche-border-strong)]'
+                    }`}
+                  >
+                    {/* Uniform 4:3 Studio Product Frame (auto-loops as GIF when 2+ photos) */}
+                    <div className="aspect-[4/3] w-full bg-[#14161e] overflow-hidden">
+                      <ProductMediaReel
+                        image={prod.image}
+                        images={prod.images}
+                        intervalMs={prod.reelIntervalMs}
+                        alt={prod.name}
+                        fallback={
+                          <div className="h-full w-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[var(--niche-accent-soft)] via-[var(--niche-surface-subtle)] to-transparent text-[var(--niche-text-muted)]">
+                            <Package
+                              className="h-7 w-7 text-[var(--niche-accent)] opacity-75"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        }
+                      />
+                    </div>
+
+                    <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+                      <div className="space-y-1">
+                        <h3 className="text-xs sm:text-sm font-semibold text-[var(--niche-text)] leading-snug line-clamp-2">
+                          {prod.name}
+                        </h3>
+                        {prod.description && (
+                          <p className="text-[11px] text-[var(--niche-text-muted)] line-clamp-2 leading-relaxed">
+                            {prod.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-mono text-sm sm:text-base font-semibold text-[var(--niche-accent)] tabular-nums">
+                            {formatCurrency(prod.price, language)}
+                          </span>
+                          <span
+                            className={`text-[10px] sm:text-[11px] font-medium tabular-nums ${
+                              isLowStock
+                                ? isLight
+                                  ? 'text-amber-700'
+                                  : 'text-amber-300'
+                                : 'text-[var(--niche-text-muted)]'
+                            }`}
+                          >
+                            {isLowStock
+                              ? language === 'pt-BR'
+                                ? `Restam ${prod.stock}`
+                                : `Quedan ${prod.stock}`
+                              : language === 'pt-BR'
+                                ? 'Disponível'
+                                : 'Disponible'}
+                          </span>
+                        </div>
+
+                        {qty === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => adjustSelectedProduct(prod.id, 1, prod.stock)}
+                            className="w-full min-h-[38px] px-3 niche-slot-radius bg-[var(--niche-surface-subtle)] hover:bg-[var(--niche-accent)] hover:text-[var(--niche-accent-fg)] border border-[var(--niche-border-strong)] hover:border-[var(--niche-accent)] text-xs font-semibold text-[var(--niche-text)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{language === 'pt-BR' ? 'Reservar' : 'Apartar'}</span>
+                          </button>
+                        ) : (
+                          <div className="w-full min-h-[38px] niche-slot-radius bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] flex items-center justify-between px-1.5">
+                            <button
+                              type="button"
+                              onClick={() => adjustSelectedProduct(prod.id, -1, prod.stock)}
+                              aria-label={language === 'pt-BR' ? 'Remover 1' : 'Quitar 1'}
+                              className="h-7 w-7 rounded-lg hover:bg-black/15 flex items-center justify-center cursor-pointer"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="font-mono text-xs font-bold tabular-nums">
+                              {qty} {language === 'pt-BR' ? 'no carrinho' : 'apartado(s)'}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={qty >= prod.stock}
+                              onClick={() => adjustSelectedProduct(prod.id, 1, prod.stock)}
+                              aria-label={language === 'pt-BR' ? 'Adicionar 1' : 'Agregar 1'}
+                              className="h-7 w-7 rounded-lg hover:bg-black/15 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Bottom Sheet: Step A (Name & WhatsApp) -> Step B (Pay First to Lock Calendar) */}
@@ -1192,7 +1827,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             animate={{ opacity: 1 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="booking-sheet-title"
@@ -1206,391 +1841,1034 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReducedMotion ? undefined : { opacity: 0, y: 28, scale: 0.98 }}
               transition={nicheMotion.spring}
-              className="relative w-full sm:max-w-md glass-surface-strong rounded-t-3xl sm:rounded-3xl p-6 pb-8 sm:pb-6 shadow-2xl border-t sm:border border-white/15 max-h-[92dvh] overflow-y-auto"
+              className="relative w-full sm:max-w-md niche-surface-strong rounded-t-3xl sm:niche-card-radius p-6 pb-8 sm:pb-6 shadow-2xl max-h-[92dvh] overflow-y-auto"
             >
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/55 to-transparent" />
-              <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5 sm:hidden" />
+              <div className="w-10 h-1 bg-[var(--niche-border-strong)] rounded-full mx-auto mb-5 sm:hidden" />
 
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-[var(--niche-accent)]">
-                  {sheetStep === 'payment'
-                    ? t.booking.sheetPayKicker
-                    : isRescheduleMode
-                      ? t.booking.sheetRescheduleKicker
-                      : t.booking.sheetNewKicker}
-                </p>
-                <h3
-                  id="booking-sheet-title"
-                  className="niche-display text-lg sm:text-xl font-semibold text-white mt-0.5 leading-snug"
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-[var(--niche-accent)]">
+                    {sheetStep === 'payment'
+                      ? t.booking.sheetPayKicker
+                      : isRescheduleMode
+                        ? t.booking.sheetRescheduleKicker
+                        : t.booking.sheetNewKicker}
+                  </p>
+                  <h3
+                    id="booking-sheet-title"
+                    className="niche-display text-lg sm:text-xl font-semibold text-[var(--niche-text)] mt-0.5 leading-snug"
+                  >
+                    {selectedServices.map((s) => s.name).join(' + ')}
+                  </h3>
+                  <p className="mt-1 text-xs text-[var(--niche-text-muted)] tabular-nums">
+                    {formatHumanDate(selectedDateISO, language)} ·{' '}
+                    <span className="font-mono text-[var(--niche-text)] font-medium">
+                      {selectedSlot.rangeLabel}
+                    </span>{' '}
+                    · {formatDuration(totalDurationMin, language)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isProcessingPayment}
+                  onClick={closeSheetSafely}
+                  aria-label={t.common.cancel}
+                  className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center niche-inner-radius text-[var(--niche-text-muted)] hover:text-[var(--niche-text)] hover:bg-[var(--niche-surface-hover)] cursor-pointer"
                 >
-                  {selectedServices.map((s) => s.name).join(' + ')}
-                </h3>
-                <p className="mt-1 text-xs text-zinc-300 tabular-nums">
-                  {formatHumanDate(selectedDateISO, language)} ·{' '}
-                  <span className="font-mono text-white font-medium">
-                    {selectedSlot.rangeLabel}
-                  </span>{' '}
-                  · {formatDuration(totalDurationMin, language)}
-                </p>
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={isProcessingPayment}
-                onClick={closeSheetSafely}
-                aria-label={t.common.cancel}
-                className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/[0.08]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
 
-            {/* SHEET STEP A / STEP B with smooth niche transition */}
-            <AnimatePresence mode="wait" initial={false}>
-            {sheetStep === 'details' && (
-              <motion.form
-                key="sheet-step-details"
-                initial={prefersReducedMotion ? false : { opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, x: -12 }}
-                transition={{ duration: 0.18, ease: nicheMotion.ease }}
-                onSubmit={handleSubmitDetails}
-                className="mt-5 space-y-4"
-              >
-                {formError && (
-                  <div className="rounded-xl bg-rose-500/12 border border-rose-400/25 px-3.5 py-2.5 text-xs text-rose-200">
-                    {formError}
-                  </div>
-                )}
-
-                <div>
-                  <label
-                    htmlFor="client-name"
-                    className="block text-xs font-medium text-zinc-300 mb-1.5"
+              {/* SHEET STEP A / STEP B with smooth niche transition */}
+              <AnimatePresence mode="wait" initial={false}>
+                {sheetStep === 'details' && (
+                  <motion.form
+                    key="sheet-step-details"
+                    initial={prefersReducedMotion ? false : { opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, x: -12 }}
+                    transition={{ duration: 0.18, ease: nicheMotion.ease }}
+                    onSubmit={handleSubmitDetails}
+                    className="mt-5 space-y-4"
                   >
-                    {t.booking.clientNameLabel}
-                  </label>
-                  <input
-                    id="client-name"
-                    type="text"
-                    autoFocus
-                    value={clientName}
-                    onChange={(e) => setClientName(e.target.value)}
-                    placeholder={t.booking.clientNamePlaceholder}
-                    className="w-full min-h-[52px] rounded-2xl bg-black/45 border border-white/14 px-4 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:border-[var(--niche-accent)] focus:ring-1 focus:ring-[var(--niche-accent)]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="client-wa"
-                    className="block text-xs font-medium text-zinc-300 mb-1.5"
-                  >
-                    {t.booking.clientWhatsappLabel}
-                  </label>
-                  <div className="flex items-stretch gap-2">
-                    <select
-                      aria-label={t.create.whatsappCountryAria}
-                      value={clientCountryCode}
-                      onChange={(e) => setClientCountryCode(e.target.value)}
-                      className="min-h-[52px] w-[108px] shrink-0 rounded-2xl bg-black/45 border border-white/14 px-2.5 font-mono text-sm text-white focus:outline-none focus:border-[var(--niche-accent)]"
-                    >
-                      {COUNTRY_CODES.map((c) => (
-                        <option key={`${c.iso}-${c.code}`} value={c.code} className="bg-[#11131B]">
-                          {c.iso} {c.code}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      id="client-wa"
-                      type="tel"
-                      inputMode="tel"
-                      value={clientWhatsappNum}
-                      onChange={(e) => setClientWhatsappNum(e.target.value)}
-                      placeholder={t.booking.clientWhatsappPlaceholder}
-                      className="flex-1 min-w-0 min-h-[52px] rounded-2xl bg-black/45 border border-white/14 px-4 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:border-[var(--niche-accent)] focus:ring-1 focus:ring-[var(--niche-accent)]"
-                    />
-                  </div>
-                </div>
-
-                {/* Payment breakdown preview */}
-                {requiresPaymentNow && (
-                  <div className="rounded-2xl bg-black/35 border border-white/[0.08] p-4 space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-zinc-400 tabular-nums">
-                      <span>{t.booking.paymentSummaryTotal}</span>
-                      <span>{formatCurrency(totalPrice, language)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-white font-semibold text-sm tabular-nums">
-                      <span>
-                        {paymentDue.isNoShowHold
-                          ? t.booking.paymentDueNowNoShow
-                          : t.booking.paymentDueNowDeposit}
-                      </span>
-                      <span className="font-mono text-[var(--niche-accent)]">
-                        {formatCurrency(paymentDue.dueNow, language)}
-                      </span>
-                    </div>
-                    {!paymentDue.isNoShowHold && paymentDue.remainingAtVenue > 0 && (
-                      <div className="flex items-center justify-between text-zinc-400 tabular-nums pt-1 border-t border-white/[0.06]">
-                        <span>{t.booking.paymentBalanceAtVenue}</span>
-                        <span>{formatCurrency(paymentDue.remainingAtVenue, language)}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <motion.button
-                  type="submit"
-                  whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
-                  transition={nicheMotion.spring}
-                  className="niche-cta-btn w-full min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-colors"
-                >
-                  <span>
-                    {isRescheduleMode
-                      ? t.booking.confirmRescheduleBtn
-                      : requiresPaymentNow
-                        ? paymentDue.isNoShowHold
-                          ? t.booking.continueToNoShowBtn(
-                              formatCurrency(paymentDue.dueNow, language)
-                            )
-                          : t.booking.continueToPaymentBtn(
-                              formatCurrency(paymentDue.dueNow, language)
-                            )
-                        : t.booking.confirmNewBtn}
-                  </span>
-                  {requiresPaymentNow ? (
-                    <ArrowRight className="h-5 w-5" />
-                  ) : (
-                    <Check className="h-5 w-5" />
-                  )}
-                </motion.button>
-              </motion.form>
-            )}
-
-            {/* SHEET STEP B: PAY FIRST -> 10-MINUTE TEMPORARY HOLD LOCK */}
-            {sheetStep === 'payment' && (
-              <motion.div
-                key="sheet-step-payment"
-                initial={prefersReducedMotion ? false : { opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, x: 14 }}
-                transition={{ duration: 0.18, ease: nicheMotion.ease }}
-                className="mt-5 space-y-4"
-              >
-                {/* Temporary Payment Hold Countdown Banner */}
-                {isHoldExpired ? (
-                  <div className="rounded-2xl bg-rose-500/12 border border-rose-400/30 p-4 space-y-3">
-                    <div className="flex items-start gap-2.5">
-                      <AlertTriangle
-                        className="h-5 w-5 text-rose-300 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <div className="space-y-1">
-                        <div className="text-sm font-semibold text-rose-100">
-                          {t.booking.hold.expiredTitle}
-                        </div>
-                        <p className="text-xs text-rose-200/85 leading-relaxed">
-                          {t.booking.hold.expiredDesc}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        releaseActiveHoldNow();
-                        setSelectedSlot(null);
-                        setSheetOpen(false);
-                      }}
-                      className="w-full min-h-[46px] rounded-xl bg-white text-[#090A0F] font-semibold text-sm"
-                    >
-                      {t.booking.hold.pickAnotherBtn}
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {holdCountdown && (
+                    {formError && (
                       <div
-                        className={`rounded-2xl p-3.5 border flex items-center justify-between gap-3 ${
-                          holdCountdown.remainingMs <= 120_000
-                            ? 'bg-amber-500/12 border-amber-400/30'
-                            : 'bg-emerald-500/10 border-emerald-400/25'
+                        className={`niche-inner-radius border px-3.5 py-2.5 text-xs ${
+                          isLight
+                            ? 'bg-rose-50 border-rose-200 text-rose-800'
+                            : 'bg-rose-500/12 border-rose-400/25 text-rose-200'
                         }`}
                       >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <Lock
-                            className={`h-4 w-4 shrink-0 mt-0.5 ${
-                              holdCountdown.remainingMs <= 120_000
-                                ? 'text-amber-300'
-                                : 'text-emerald-300'
+                        {formError}
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="client-name"
+                        className="block text-xs font-medium text-[var(--niche-text-secondary)] mb-1.5"
+                      >
+                        {t.booking.clientNameLabel}
+                      </label>
+                      <input
+                        id="client-name"
+                        type="text"
+                        autoFocus
+                        value={clientName}
+                        onChange={(e) => setClientName(e.target.value)}
+                        placeholder={t.booking.clientNamePlaceholder}
+                        className="w-full min-h-[52px] niche-inner-radius bg-[var(--niche-surface-subtle)] border border-[var(--niche-border-strong)] px-4 text-base text-[var(--niche-text)] placeholder:text-[var(--niche-text-muted)] focus:outline-none focus:border-[var(--niche-accent)] focus:ring-1 focus:ring-[var(--niche-accent)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="client-wa"
+                        className="block text-xs font-medium text-[var(--niche-text-secondary)] mb-1.5"
+                      >
+                        {t.booking.clientWhatsappLabel}
+                      </label>
+                      <div className="flex items-stretch gap-2">
+                        <select
+                          aria-label={t.create.whatsappCountryAria}
+                          value={clientCountryCode}
+                          onChange={(e) => setClientCountryCode(e.target.value)}
+                          className="min-h-[52px] w-[108px] shrink-0 niche-inner-radius bg-[var(--niche-surface-subtle)] border border-[var(--niche-border-strong)] px-2.5 font-mono text-sm text-[var(--niche-text)] focus:outline-none focus:border-[var(--niche-accent)]"
+                        >
+                          {COUNTRY_CODES.map((c) => (
+                            <option
+                              key={`${c.iso}-${c.code}`}
+                              value={c.code}
+                              className={isLight ? 'bg-white text-slate-900' : 'bg-[#11131B] text-white'}
+                            >
+                              {c.iso} {c.code}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          id="client-wa"
+                          type="tel"
+                          inputMode="tel"
+                          value={clientWhatsappNum}
+                          onChange={(e) => setClientWhatsappNum(e.target.value)}
+                          placeholder={t.booking.clientWhatsappPlaceholder}
+                          className="flex-1 min-w-0 min-h-[52px] niche-inner-radius bg-[var(--niche-surface-subtle)] border border-[var(--niche-border-strong)] px-4 text-base text-[var(--niche-text)] placeholder:text-[var(--niche-text-muted)] focus:outline-none focus:border-[var(--niche-accent)] focus:ring-1 focus:ring-[var(--niche-accent)]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Reserved products summary preview */}
+                    {selectedReservedProducts.length > 0 && (
+                      <div className="niche-subcard niche-inner-radius p-3.5 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2 font-semibold text-[var(--niche-text)]">
+                          <span className="inline-flex items-center gap-1.5 text-[var(--niche-accent)]">
+                            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {language === 'pt-BR'
+                                ? 'Produtos reservados (retirar na visita)'
+                                : 'Productos apartados (recoges en tu cita)'}
+                            </span>
+                          </span>
+                          <span className="font-mono tabular-nums text-[var(--niche-accent)]">
+                            {formatCurrency(selectedProductsTotal, language)}
+                          </span>
+                        </div>
+                        <div className="space-y-1">
+                          {selectedReservedProducts.map((rp) => (
+                            <div
+                              key={rp.productId}
+                              className="flex items-center justify-between gap-2 text-[var(--niche-text-secondary)] tabular-nums"
+                            >
+                              <span className="truncate">
+                                {rp.quantity}× {rp.name}
+                              </span>
+                              <span className="font-mono shrink-0">
+                                {formatCurrency(rp.price * rp.quantity, language)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-[var(--niche-text-muted)] pt-1 border-t border-[var(--niche-border)]">
+                          {language === 'pt-BR'
+                            ? 'Você paga os produtos ao retirar no local.'
+                            : 'Los productos se pagan al recogerlos en el local.'}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Payment breakdown preview */}
+                    {requiresPaymentNow && (
+                      <div className="niche-subcard niche-inner-radius p-4 space-y-2 text-xs">
+                        <div className="flex items-center justify-between text-[var(--niche-text-muted)] tabular-nums">
+                          <span>{t.booking.paymentSummaryTotal}</span>
+                          <span>{formatCurrency(totalPrice, language)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[var(--niche-text)] font-semibold text-sm tabular-nums">
+                          <span>{t.booking.paymentDueNowDeposit}</span>
+                          <span className="font-mono text-[var(--niche-accent)]">
+                            {formatCurrency(paymentDue.dueNow, language)}
+                          </span>
+                        </div>
+                        {paymentDue.remainingAtVenue > 0 && (
+                          <div className="flex items-center justify-between text-[var(--niche-text-muted)] tabular-nums pt-1 border-t border-[var(--niche-border)]">
+                            <span>{t.booking.paymentBalanceAtVenue}</span>
+                            <span>{formatCurrency(paymentDue.remainingAtVenue, language)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <motion.button
+                      type="submit"
+                      whileTap={prefersReducedMotion ? undefined : { scale: nicheMotion.tapScale }}
+                      transition={nicheMotion.spring}
+                      className="niche-cta-btn w-full min-h-[54px] niche-btn-radius bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <span>
+                        {isRescheduleMode
+                          ? t.booking.confirmRescheduleBtn
+                          : requiresPaymentNow
+                            ? t.booking.continueToPaymentBtn(
+                                formatCurrency(paymentDue.dueNow, language)
+                              )
+                            : t.booking.confirmNewBtn}
+                      </span>
+                      {requiresPaymentNow ? (
+                        <ArrowRight className="h-5 w-5" />
+                      ) : (
+                        <Check className="h-5 w-5" />
+                      )}
+                    </motion.button>
+                  </motion.form>
+                )}
+
+                {/* SHEET STEP B: PAY FIRST -> 10-MINUTE TEMPORARY HOLD LOCK */}
+                {sheetStep === 'payment' && (
+                  <motion.div
+                    key="sheet-step-payment"
+                    initial={prefersReducedMotion ? false : { opacity: 0, x: 14 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, x: 14 }}
+                    transition={{ duration: 0.18, ease: nicheMotion.ease }}
+                    className="mt-5 space-y-4"
+                  >
+                    {/* Temporary Payment Hold Countdown Banner */}
+                    {isHoldExpired ? (
+                      <div
+                        className={`niche-inner-radius border p-4 space-y-3 ${
+                          isLight
+                            ? 'bg-rose-50 border-rose-200'
+                            : 'bg-rose-500/12 border-rose-400/30'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <AlertTriangle
+                            className={`h-5 w-5 shrink-0 mt-0.5 ${
+                              isLight ? 'text-rose-600' : 'text-rose-300'
                             }`}
                             aria-hidden="true"
                           />
-                          <div className="min-w-0">
+                          <div className="space-y-1">
                             <div
-                              className={`text-xs font-semibold ${
-                                holdCountdown.remainingMs <= 120_000
-                                  ? 'text-amber-100'
-                                  : 'text-emerald-100'
+                              className={`text-sm font-semibold ${
+                                isLight ? 'text-rose-900' : 'text-rose-100'
                               }`}
                             >
-                              {t.booking.hold.bannerTitle}
+                              {t.booking.hold.expiredTitle}
                             </div>
-                            <p className="text-[11px] text-zinc-300 leading-relaxed mt-0.5">
-                              {t.booking.hold.bannerDesc}
+                            <p
+                              className={`text-xs leading-relaxed ${
+                                isLight ? 'text-rose-700' : 'text-rose-200/85'
+                              }`}
+                            >
+                              {t.booking.hold.expiredDesc}
                             </p>
                           </div>
                         </div>
-                        <div className="shrink-0 text-right">
-                          <div className="text-[10px] uppercase tracking-wider text-zinc-400">
-                            {t.booking.hold.timeLeftLabel}
-                          </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            releaseActiveHoldNow();
+                            setSelectedSlot(null);
+                            setSheetOpen(false);
+                          }}
+                          className="w-full min-h-[46px] niche-btn-radius bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] font-semibold text-sm cursor-pointer"
+                        >
+                          {t.booking.hold.pickAnotherBtn}
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {holdCountdown && (
                           <div
-                            className={`font-mono text-lg font-bold tabular-nums ${
+                            className={`niche-inner-radius p-3.5 border flex items-center justify-between gap-3 ${
                               holdCountdown.remainingMs <= 120_000
-                                ? 'text-amber-300'
-                                : 'text-emerald-300'
+                                ? isLight
+                                  ? 'bg-amber-50 border-amber-200'
+                                  : 'bg-amber-500/12 border-amber-400/30'
+                                : isLight
+                                  ? 'bg-emerald-50 border-emerald-200'
+                                  : 'bg-emerald-500/10 border-emerald-400/25'
                             }`}
                           >
-                            {holdCountdown.label}
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <Lock
+                                className={`h-4 w-4 shrink-0 mt-0.5 ${
+                                  holdCountdown.remainingMs <= 120_000
+                                    ? isLight
+                                      ? 'text-amber-700'
+                                      : 'text-amber-300'
+                                    : isLight
+                                      ? 'text-emerald-700'
+                                      : 'text-emerald-300'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0">
+                                <div
+                                  className={`text-xs font-semibold ${
+                                    holdCountdown.remainingMs <= 120_000
+                                      ? isLight
+                                        ? 'text-amber-900'
+                                        : 'text-amber-100'
+                                      : isLight
+                                        ? 'text-emerald-900'
+                                        : 'text-emerald-100'
+                                  }`}
+                                >
+                                  {t.booking.hold.bannerTitle}
+                                </div>
+                                <p className="text-[11px] text-[var(--niche-text-secondary)] leading-relaxed mt-0.5">
+                                  {t.booking.hold.bannerDesc}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <div className="text-[10px] uppercase tracking-wider text-[var(--niche-text-muted)]">
+                                {t.booking.hold.timeLeftLabel}
+                              </div>
+                              <div
+                                className={`font-mono text-lg font-bold tabular-nums ${
+                                  holdCountdown.remainingMs <= 120_000
+                                    ? isLight
+                                      ? 'text-amber-700'
+                                      : 'text-amber-300'
+                                    : isLight
+                                      ? 'text-emerald-700'
+                                      : 'text-emerald-300'
+                                }`}
+                              >
+                                {holdCountdown.label}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="niche-inner-radius bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] p-4 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="text-xs font-medium text-[var(--niche-text)]">
+                              {t.booking.paymentDueNowDeposit}
+                            </div>
+                            <div className="text-[11px] text-[var(--niche-text-muted)] mt-0.5">
+                              {t.booking.paymentLockedBanner}
+                            </div>
+                          </div>
+                          <div className="font-mono text-xl font-bold text-[var(--niche-accent)] tabular-nums shrink-0">
+                            {formatCurrency(paymentDue.dueNow, language)}
                           </div>
                         </div>
-                      </div>
-                    )}
 
-                    <div className="rounded-2xl bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] p-4 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="text-xs text-zinc-300">
-                          {paymentDue.isNoShowHold
-                            ? t.booking.paymentDueNowNoShow
-                            : t.booking.paymentDueNowDeposit}
+                        {/* Method selector */}
+                        <div className="space-y-2">
+                          <div className="text-xs font-medium text-[var(--niche-text-secondary)]">
+                            {t.booking.choosePaymentMethod}
+                          </div>
+                          <div
+                            className={`grid gap-2 ${
+                              digitalMethods.length === 1
+                                ? 'grid-cols-1'
+                                : digitalMethods.length === 2
+                                  ? 'grid-cols-2'
+                                  : 'grid-cols-3'
+                            }`}
+                          >
+                            {digitalMethods.map((method) => {
+                              const active = chosenPaymentMethod === method;
+                              return (
+                                <button
+                                  key={method}
+                                  type="button"
+                                  onClick={() => {
+                                    if (chosenPaymentMethod !== method) {
+                                      setChosenPaymentMethod(method);
+                                      resetReceiptState();
+                                    }
+                                  }}
+                                  className={`min-h-[46px] px-2.5 niche-slot-radius text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] border-[var(--niche-accent)] font-semibold'
+                                      : 'bg-[var(--niche-surface-subtle)] border-[var(--niche-border)] text-[var(--niche-text-secondary)] hover:bg-[var(--niche-surface-hover)]'
+                                  }`}
+                                >
+                                  <CheckoutMethodIcon method={method} />
+                                  <span className="truncate">
+                                    {PAYMENT_METHOD_LABELS[language][method]}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-zinc-400 mt-0.5">
-                          {t.booking.paymentLockedBanner}
-                        </div>
-                      </div>
-                      <div className="font-mono text-xl font-bold text-[var(--niche-accent)] tabular-nums shrink-0">
-                        {formatCurrency(paymentDue.dueNow, language)}
-                      </div>
-                    </div>
 
-                    {/* Method selector */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-medium text-zinc-300">
-                        {t.booking.choosePaymentMethod}
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {digitalMethods.map((method) => {
-                          const active = chosenPaymentMethod === method;
-                          return (
-                            <button
-                              key={method}
-                              type="button"
-                              onClick={() => setChosenPaymentMethod(method)}
-                              className={`min-h-[46px] px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-                                active
-                                  ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] border-[var(--niche-accent)] font-semibold'
-                                  : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]'
+                        {/* PATH A: STRIPE CARD (LIVE CHECKOUT / OWNER PAYMENT LINK / DEMO PREVIEW) */}
+                        {chosenPaymentMethod === 'card' && (
+                          <StripeCheckoutBox
+                            amount={paymentDue.dueNow}
+                            language={language}
+                            businessName={business.name}
+                            businessSlug={business.slug}
+                            description={selectedServices.map((s) => s.name).join(' + ')}
+                            customerName={clientName}
+                            holdId={activeHold?.id}
+                            stripePaymentLink={business.payment.bankDetails?.stripePaymentLink}
+                            stripeConnectAccountId={
+                              business.payment.bankDetails?.stripeConnectAccountId
+                            }
+                            isHoldExpired={isHoldExpired}
+                            themeMode={nicheCfg.themeMode}
+                            cardSimulatedLabel={t.booking.cardSimulatedLabel}
+                            gatewayTitle={t.booking.verifyFlow.gatewayTitle}
+                            gatewayDesc={t.booking.verifyFlow.gatewayDesc}
+                            gatewaySecurityBadge={t.booking.verifyFlow.gatewaySecurityBadge}
+                            gatewayError={gatewayError}
+                            onModeChange={setStripeCardMode}
+                            onAutoApproved={(gatewayRef) => {
+                              logSystemEvent({
+                                category: 'payment_ai',
+                                severity: 'info',
+                                action: 'stripe_checkout_approved',
+                                summary: `Pago con tarjeta aprobado automáticamente en Stripe (${gatewayRef})`,
+                                businessId: business.id,
+                                businessName: business.name,
+                                actor: `Cliente · ${clientName.trim() || 'Sin nombre'}`,
+                              });
+                              finalizeAndLockBooking('card', {
+                                status: 'confirmada',
+                                paymentStatus: 'deposit_paid',
+                                paymentGatewayRef: gatewayRef,
+                              });
+                            }}
+                          />
+                        )}
+
+                        {/* PATH B: TRANSFER / PIX / OWNER STRIPE PAYMENT LINK (AI RECEIPT VERIFICATION) */}
+                        {(chosenPaymentMethod === 'transfer' ||
+                          chosenPaymentMethod === 'pix' ||
+                          (chosenPaymentMethod === 'card' &&
+                            stripeCardMode === 'payment_link')) && (
+                          <div className="space-y-3">
+                            {/* Step 1: Brazil Real Pix QR (Dynamic Mercado Pago OR Static Banco Central EMV) vs Standard Bank Details */}
+                            {chosenPaymentMethod === 'pix' && language === 'pt-BR' ? (
+                              <PixQrCodeBox
+                                pixKey={
+                                  (business.payment.bankDetails?.accountIdentifier || '')
+                                    .split(' · ')[0]
+                                    .trim()
+                                }
+                                merchantName={
+                                  business.payment.bankDetails?.accountHolder || business.name
+                                }
+                                amount={paymentDue.dueNow}
+                                description={selectedServices.map((s) => s.name).join(' + ')}
+                                payerName={clientName}
+                                holdId={activeHold?.id}
+                                verificationMode={verificationMode}
+                                isHoldExpired={isHoldExpired}
+                                themeMode={nicheCfg.themeMode}
+                                onDynamicModeChange={setIsDynamicPixActive}
+                                onAutoApproved={(gatewayRef) => {
+                                  logSystemEvent({
+                                    category: 'payment_ai',
+                                    severity: 'info',
+                                    action: 'mercadopago_pix_approved',
+                                    summary: `Pix Dinâmico aprovado automaticamente pelo Mercado Pago (${gatewayRef})`,
+                                    businessId: business.id,
+                                    businessName: business.name,
+                                    actor: `Cliente · ${clientName.trim() || 'Sin nombre'}`,
+                                  });
+                                  finalizeAndLockBooking('pix', {
+                                    status: 'confirmada',
+                                    paymentStatus: 'deposit_paid',
+                                    paymentGatewayRef: gatewayRef,
+                                  });
+                                }}
+                              />
+                            ) : chosenPaymentMethod !== 'card' ? (
+                              <div className="niche-subcard niche-inner-radius p-4 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold text-[var(--niche-text)]">
+                                    {t.booking.verifyFlow.transferStepTitle}
+                                  </span>
+                                  {chosenPaymentMethod === 'pix' ? (
+                                    <button
+                                      type="button"
+                                      onClick={handleCopyPixCode}
+                                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--niche-accent)] hover:underline shrink-0 cursor-pointer"
+                                    >
+                                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                      <span>
+                                        {copiedPix
+                                          ? t.booking.verifyFlow.accountCopied
+                                          : t.booking.verifyFlow.copyAccountBtn}
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    business.payment.bankDetails?.accountIdentifier && (
+                                      <button
+                                        type="button"
+                                        onClick={handleCopyBankAccount}
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--niche-accent)] hover:underline shrink-0 cursor-pointer"
+                                      >
+                                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>
+                                          {copiedBankAccount
+                                            ? t.booking.verifyFlow.accountCopied
+                                            : t.booking.verifyFlow.copyAccountBtn}
+                                        </span>
+                                      </button>
+                                    )
+                                  )}
+                                </div>
+
+                                <div className="niche-inner-radius bg-[var(--niche-surface)] border border-[var(--niche-border)] p-3 space-y-1.5 text-xs">
+                                  {business.payment.bankDetails?.bankName && (
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[var(--niche-text-muted)]">
+                                        {t.admin.paymentVerify.detectedBankLabel}
+                                      </span>
+                                      <span className="font-medium text-[var(--niche-text)] text-right">
+                                        {business.payment.bankDetails.bankName}
+                                      </span>
+                                    </div>
+                                  )}
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[var(--niche-text-muted)]">
+                                      {t.admin.paymentVerify.accountHolderLabel}
+                                    </span>
+                                    <span className="font-medium text-[var(--niche-text)] text-right">
+                                      {business.payment.bankDetails?.accountHolder || business.name}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[var(--niche-text-muted)]">
+                                      {t.admin.paymentVerify.accountIdLabel}
+                                    </span>
+                                    <span className="font-mono text-[11px] text-[var(--niche-accent)] text-right break-all">
+                                      {business.payment.bankDetails?.accountIdentifier ||
+                                        t.booking.transferSimulatedLabel}
+                                    </span>
+                                  </div>
+                                  {business.payment.bankDetails?.instructions && (
+                                    <p className="pt-1.5 border-t border-[var(--niche-border)] text-[11px] text-[var(--niche-text-muted)] leading-relaxed">
+                                      {business.payment.bankDetails.instructions}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {/* Step 2: Receipt upload + Gemini Vision AI audit (hidden automatically when Live Dynamic Pix is active) */}
+                            {!(chosenPaymentMethod === 'pix' && language === 'pt-BR' && isDynamicPixActive) && (
+                              <div className="niche-subcard niche-inner-radius p-4 space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold text-[var(--niche-text)] inline-flex items-center gap-1.5">
+                                    <Sparkles
+                                      className="h-3.5 w-3.5 text-[var(--niche-accent)]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{t.booking.verifyFlow.uploadStepTitle}</span>
+                                  </span>
+                                  {receiptImage && !isVerifyingReceipt && (
+                                    <button
+                                      type="button"
+                                      onClick={() => receiptInputRef.current?.click()}
+                                      className="text-[11px] font-medium text-[var(--niche-accent)] hover:underline cursor-pointer"
+                                    >
+                                      {t.booking.verifyFlow.changeReceiptBtn}
+                                    </button>
+                                  )}
+                                </div>
+
+                                <input
+                                  ref={receiptInputRef}
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  onChange={handleReceiptFileChange}
+                                  className="hidden"
+                                />
+
+                                {!receiptImage ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => receiptInputRef.current?.click()}
+                                    className="w-full niche-inner-radius border border-dashed border-[var(--niche-border-strong)] hover:border-[var(--niche-accent-border)] bg-[var(--niche-surface)] hover:bg-[var(--niche-surface-hover)] px-4 py-5 flex flex-col items-center justify-center gap-2 text-center transition-colors cursor-pointer"
+                                  >
+                                    <div className="flex h-10 w-10 items-center justify-center niche-inner-radius bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)]">
+                                      <Upload className="h-5 w-5" aria-hidden="true" />
+                                    </div>
+                                    <span className="text-xs font-semibold text-[var(--niche-text)]">
+                                      {t.booking.verifyFlow.uploadBtn}
+                                    </span>
+                                    <span className="text-[11px] text-[var(--niche-text-muted)] max-w-xs leading-relaxed">
+                                      {t.booking.verifyFlow.uploadHint}
+                                    </span>
+                                  </button>
+                                ) : (
+                                  <div className="space-y-3">
+                                    {/* Uploaded receipt thumbnail */}
+                                    <div className="relative overflow-hidden niche-inner-radius border border-[var(--niche-border)] bg-black/80">
+                                      <img
+                                        src={receiptImage}
+                                        alt={t.booking.verifyFlow.uploadStepTitle}
+                                        className="max-h-44 w-full object-contain"
+                                      />
+                                      {isVerifyingReceipt && (
+                                        <div className="absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center gap-2 px-4 text-center">
+                                          <Loader2 className="h-6 w-6 animate-spin text-[var(--niche-accent)]" />
+                                          <div className="text-xs font-semibold text-white">
+                                            {t.booking.verifyFlow.analyzingTitle}
+                                          </div>
+                                          <p className="text-[11px] text-zinc-300 max-w-xs leading-relaxed">
+                                            {t.booking.verifyFlow.analyzingDesc}
+                                          </p>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {/* API / upload error */}
+                                    {receiptError && (
+                                      <div
+                                        className={`niche-inner-radius border p-3 space-y-1.5 ${
+                                          isLight
+                                            ? 'bg-rose-50 border-rose-200'
+                                            : 'bg-rose-500/12 border-rose-400/30'
+                                        }`}
+                                      >
+                                        <div
+                                          className={`flex items-start gap-2 text-xs ${
+                                            isLight ? 'text-rose-800' : 'text-rose-200'
+                                          }`}
+                                        >
+                                          <XCircle
+                                            className={`h-4 w-4 shrink-0 mt-0.5 ${
+                                              isLight ? 'text-rose-600' : 'text-rose-300'
+                                            }`}
+                                          />
+                                          <span>{receiptError}</span>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Gemini AI Structured Audit Result */}
+                                    {receiptAudit && !isVerifyingReceipt && (
+                                      <div
+                                        className={`niche-inner-radius border p-3.5 space-y-3 ${
+                                          receiptAudit.verdict === 'verified'
+                                            ? isLight
+                                              ? 'bg-emerald-50 border-emerald-200'
+                                              : 'bg-emerald-500/10 border-emerald-400/30'
+                                            : receiptAudit.verdict === 'needs_review'
+                                              ? isLight
+                                                ? 'bg-amber-50 border-amber-200'
+                                                : 'bg-amber-500/10 border-amber-400/30'
+                                              : isLight
+                                                ? 'bg-rose-50 border-rose-200'
+                                                : 'bg-rose-500/12 border-rose-400/35'
+                                        }`}
+                                      >
+                                        <div className="flex items-start justify-between gap-2">
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            {receiptAudit.verdict === 'verified' && (
+                                              <CheckCircle2
+                                                className={`h-4 w-4 shrink-0 ${
+                                                  isLight ? 'text-emerald-600' : 'text-emerald-300'
+                                                }`}
+                                              />
+                                            )}
+                                            {receiptAudit.verdict === 'needs_review' && (
+                                              <Clock
+                                                className={`h-4 w-4 shrink-0 ${
+                                                  isLight ? 'text-amber-600' : 'text-amber-300'
+                                                }`}
+                                              />
+                                            )}
+                                            {receiptAudit.verdict === 'rejected' && (
+                                              <XCircle
+                                                className={`h-4 w-4 shrink-0 ${
+                                                  isLight ? 'text-rose-600' : 'text-rose-300'
+                                                }`}
+                                              />
+                                            )}
+                                            <span
+                                              className={`text-xs font-semibold ${
+                                                receiptAudit.verdict === 'verified'
+                                                  ? isLight
+                                                    ? 'text-emerald-900'
+                                                    : 'text-emerald-200'
+                                                  : receiptAudit.verdict === 'needs_review'
+                                                    ? isLight
+                                                      ? 'text-amber-900'
+                                                      : 'text-amber-200'
+                                                    : isLight
+                                                      ? 'text-rose-900'
+                                                      : 'text-rose-200'
+                                              }`}
+                                            >
+                                              {receiptAudit.verdict === 'verified'
+                                                ? t.booking.verifyFlow.verdictVerifiedTitle
+                                                : receiptAudit.verdict === 'needs_review'
+                                                  ? t.booking.verifyFlow.verdictReviewTitle
+                                                  : t.booking.verifyFlow.verdictRejectedTitle}
+                                            </span>
+                                          </div>
+                                          <span className="font-mono text-[11px] font-semibold text-[var(--niche-text)] shrink-0 tabular-nums">
+                                            {receiptAudit.confidence}%
+                                          </span>
+                                        </div>
+
+                                        {/* 4-point AI audit matrix */}
+                                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                                          {[
+                                            {
+                                              label: t.booking.verifyFlow.checkIsReceipt,
+                                              ok: receiptAudit.isPaymentReceipt,
+                                            },
+                                            {
+                                              label: t.booking.verifyFlow.checkCompleted,
+                                              ok: receiptAudit.paymentCompleted,
+                                            },
+                                            {
+                                              label: t.booking.verifyFlow.checkAmount,
+                                              ok: receiptAudit.amountMatches,
+                                            },
+                                            {
+                                              label: t.booking.verifyFlow.checkRecipient,
+                                              ok: receiptAudit.recipientMatches,
+                                            },
+                                          ].map((chk) => (
+                                            <div
+                                              key={chk.label}
+                                              className={`rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 border ${
+                                                chk.ok
+                                                  ? isLight
+                                                    ? 'bg-emerald-100/70 border-emerald-200 text-emerald-900'
+                                                    : 'bg-emerald-500/10 border-emerald-400/20 text-emerald-200'
+                                                  : isLight
+                                                    ? 'bg-rose-100/70 border-rose-200 text-rose-900'
+                                                    : 'bg-rose-500/10 border-rose-400/20 text-rose-200'
+                                              }`}
+                                            >
+                                              {chk.ok ? (
+                                                <CheckCircle2
+                                                  className={`h-3.5 w-3.5 shrink-0 ${
+                                                    isLight ? 'text-emerald-600' : 'text-emerald-300'
+                                                  }`}
+                                                />
+                                              ) : (
+                                                <XCircle
+                                                  className={`h-3.5 w-3.5 shrink-0 ${
+                                                    isLight ? 'text-rose-600' : 'text-rose-300'
+                                                  }`}
+                                                />
+                                              )}
+                                              <span className="truncate">{chk.label}</span>
+                                            </div>
+                                          ))}
+                                        </div>
+
+                                        {/* Extracted facts */}
+                                        {(receiptAudit.detectedAmount !== null ||
+                                          receiptAudit.detectedBankOrApp ||
+                                          receiptAudit.detectedReference ||
+                                          receiptAudit.pixEndToEndId) && (
+                                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--niche-text-secondary)] border-t border-[var(--niche-border)] pt-2">
+                                            {receiptAudit.detectedAmount !== null && (
+                                              <span>
+                                                {t.admin.paymentVerify.detectedAmountLabel}:{' '}
+                                                <strong className="font-mono text-[var(--niche-text)]">
+                                                  {formatCurrency(receiptAudit.detectedAmount, language)}
+                                                </strong>
+                                              </span>
+                                            )}
+                                            {receiptAudit.detectedBankOrApp && (
+                                              <span>
+                                                {t.admin.paymentVerify.detectedBankLabel}:{' '}
+                                                <strong className="text-[var(--niche-text)]">
+                                                  {receiptAudit.detectedBankOrApp}
+                                                </strong>
+                                              </span>
+                                            )}
+                                            {receiptAudit.detectedReference && (
+                                              <span>
+                                                {t.admin.paymentVerify.detectedRefLabel}:{' '}
+                                                <strong className="font-mono text-[var(--niche-text)]">
+                                                  {receiptAudit.detectedReference}
+                                                </strong>
+                                              </span>
+                                            )}
+                                            {receiptAudit.pixEndToEndId && (
+                                              <span className="w-full">
+                                                ID Pix (E2E):{' '}
+                                                <strong
+                                                  className={`font-mono break-all ${
+                                                    isLight ? 'text-emerald-800' : 'text-emerald-200'
+                                                  }`}
+                                                >
+                                                  {receiptAudit.pixEndToEndId}
+                                                </strong>
+                                              </span>
+                                            )}
+                                          </div>
+                                        )}
+
+                                        <p className="text-xs text-[var(--niche-text-secondary)] leading-relaxed">
+                                          {receiptAudit.reason}
+                                        </p>
+
+                                        {receiptAudit.redFlags.length > 0 && (
+                                          <ul
+                                            className={`space-y-1 text-[11px] list-disc pl-4 ${
+                                              isLight ? 'text-rose-800' : 'text-rose-200/90'
+                                            }`}
+                                          >
+                                            {receiptAudit.redFlags.map((flag, idx) => (
+                                              <li key={idx}>{flag}</li>
+                                            ))}
+                                          </ul>
+                                        )}
+
+                                        {receiptAudit.verdict === 'rejected' && (
+                                          <div
+                                            className={`rounded-xl border px-3 py-2 text-[11px] font-medium leading-relaxed ${
+                                              isLight
+                                                ? 'bg-rose-100/80 border-rose-200 text-rose-900'
+                                                : 'bg-rose-500/15 border-rose-400/25 text-rose-100'
+                                            }`}
+                                          >
+                                            {t.booking.verifyFlow.rejectedLockNote}
+                                          </div>
+                                        )}
+
+                                        {(receiptAudit.verdict === 'needs_review' ||
+                                          (receiptAudit.verdict === 'verified' && !aiAutoApprove)) && (
+                                          <div
+                                            className={`rounded-xl border px-3 py-2 text-[11px] leading-relaxed ${
+                                              isLight
+                                                ? 'bg-amber-100/80 border-amber-200 text-amber-900'
+                                                : 'bg-amber-500/15 border-amber-400/25 text-amber-100'
+                                            }`}
+                                          >
+                                            {t.booking.verifyFlow.pendingReviewInfo}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Bottom Action Row — Zero-Bypass Gate */}
+                        <div className="flex items-center gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            disabled={isProcessingPayment || isVerifyingReceipt}
+                            onClick={() => {
+                              releaseActiveHoldNow();
+                              resetReceiptState();
+                              setSheetStep('details');
+                            }}
+                            className="min-h-[54px] px-4 niche-btn-radius bg-[var(--niche-surface-subtle)] hover:bg-[var(--niche-surface-hover)] border border-[var(--niche-border-strong)] text-[var(--niche-text)] text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                            <span>{t.common.back}</span>
+                          </button>
+
+                          {chosenPaymentMethod === 'card' && stripeCardMode === 'live_checkout' ? (
+                            <div
+                              className={`flex-1 min-h-[54px] px-3.5 niche-btn-radius border font-medium text-xs sm:text-sm flex items-center justify-center gap-2 ${
+                                isLight
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                  : 'bg-emerald-500/12 border-emerald-400/30 text-emerald-200'
                               }`}
                             >
-                              <CheckoutMethodIcon method={method} />
+                              <Loader2
+                                className={`h-4 w-4 animate-spin shrink-0 ${
+                                  isLight ? 'text-emerald-600' : 'text-emerald-300'
+                                }`}
+                              />
                               <span className="truncate">
-                                {PAYMENT_METHOD_LABELS[language][method]}
+                                {language === 'pt-BR'
+                                  ? 'Aguardando confirmação automática do Stripe...'
+                                  : 'Esperando confirmación automática de Stripe...'}
                               </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Simulated payment method instructions */}
-                    <div className="rounded-2xl bg-black/40 border border-white/[0.08] p-4 space-y-2.5">
-                      {chosenPaymentMethod === 'pix' && (
-                        <>
-                          <div className="flex items-center justify-between gap-2 text-xs text-zinc-300">
-                            <span>{t.booking.pixSimulatedCodeLabel}</span>
+                            </div>
+                          ) : chosenPaymentMethod === 'card' && stripeCardMode === 'loading' ? (
+                            <div className="flex-1 min-h-[54px] px-3.5 niche-btn-radius border border-[var(--niche-border)] bg-[var(--niche-surface-subtle)] text-[var(--niche-text-muted)] font-medium text-xs sm:text-sm flex items-center justify-center gap-2">
+                              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                              <span className="truncate">
+                                {language === 'pt-BR'
+                                  ? 'Conectando Stripe...'
+                                  : 'Conectando con Stripe...'}
+                              </span>
+                            </div>
+                          ) : chosenPaymentMethod === 'card' && stripeCardMode === 'demo' ? (
+                            <motion.button
+                              type="button"
+                              disabled={isProcessingPayment || isHoldExpired}
+                              whileTap={
+                                prefersReducedMotion || isProcessingPayment || isHoldExpired
+                                  ? undefined
+                                  : { scale: nicheMotion.tapScale }
+                              }
+                              transition={nicheMotion.spring}
+                              onClick={handlePayAndLock}
+                              className="niche-cta-btn flex-1 min-h-[54px] niche-btn-radius bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors disabled:opacity-75 cursor-pointer"
+                            >
+                              {isProcessingPayment ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  <span>{t.booking.processingPayment}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ShieldCheck className="h-4 w-4" />
+                                  <span>
+                                    {t.booking.payAndLockBtn(
+                                      formatCurrency(paymentDue.dueNow, language)
+                                    )}
+                                  </span>
+                                </>
+                              )}
+                            </motion.button>
+                          ) : chosenPaymentMethod === 'pix' &&
+                            language === 'pt-BR' &&
+                            isDynamicPixActive ? (
+                            <div
+                              className={`flex-1 min-h-[54px] px-3.5 niche-btn-radius border font-medium text-xs sm:text-sm flex items-center justify-center gap-2 ${
+                                isLight
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                  : 'bg-emerald-500/12 border-emerald-400/30 text-emerald-200'
+                              }`}
+                            >
+                              <Loader2
+                                className={`h-4 w-4 animate-spin shrink-0 ${
+                                  isLight ? 'text-emerald-600' : 'text-emerald-300'
+                                }`}
+                              />
+                              <span className="truncate">
+                                Aguardando confirmação automática do Pix...
+                              </span>
+                            </div>
+                          ) : receiptAudit?.verdict === 'rejected' ? (
                             <button
                               type="button"
-                              onClick={handleCopyPixCode}
-                              className="text-[var(--niche-accent)] hover:underline font-medium"
+                              onClick={() => receiptInputRef.current?.click()}
+                              className={`flex-1 min-h-[54px] niche-btn-radius border font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                                isLight
+                                  ? 'bg-rose-600 hover:bg-rose-500 border-rose-600 text-white'
+                                  : 'bg-rose-500/20 hover:bg-rose-500/30 border-rose-400/40 text-rose-100'
+                              }`}
                             >
-                              {copiedPix ? t.common.copied : t.common.copyLink}
+                              <Upload className="h-4 w-4" />
+                              <span>{t.booking.verifyFlow.retryUploadBtn}</span>
                             </button>
-                          </div>
-                          <div className="font-mono text-[11px] text-zinc-400 break-all bg-black/40 rounded-xl px-3 py-2 border border-white/[0.06]">
-                            00020126580014BR.GOV.BCB.PIX0136turno-demo-pix-reserva
-                          </div>
-                        </>
-                      )}
-
-                      {chosenPaymentMethod === 'card' && (
-                        <div className="flex items-center justify-between gap-3 text-xs sm:text-sm text-zinc-200">
-                          <span className="inline-flex items-center gap-2">
-                            <CreditCard className="h-4 w-4 text-[var(--niche-accent)]" />
-                            <span>{t.booking.cardSimulatedLabel}</span>
-                          </span>
-                          <span className="font-mono text-xs text-zinc-400">12/28</span>
+                          ) : receiptAudit &&
+                            receiptAudit.verdict === 'verified' &&
+                            aiAutoApprove ? (
+                            <motion.button
+                              type="button"
+                              disabled={isProcessingPayment || isVerifyingReceipt || isHoldExpired}
+                              whileTap={
+                                prefersReducedMotion || isProcessingPayment || isHoldExpired
+                                  ? undefined
+                                  : { scale: nicheMotion.tapScale }
+                              }
+                              transition={nicheMotion.spring}
+                              onClick={handlePayAndLock}
+                              className="flex-1 min-h-[54px] niche-btn-radius bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                            >
+                              {isProcessingPayment ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  <span>{t.booking.processingPayment}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  <span>
+                                    {t.booking.verifyFlow.confirmVerifiedBtn(
+                                      formatCurrency(paymentDue.dueNow, language)
+                                    )}
+                                  </span>
+                                </>
+                              )}
+                            </motion.button>
+                          ) : receiptAudit ? (
+                            <motion.button
+                              type="button"
+                              disabled={isProcessingPayment || isVerifyingReceipt || isHoldExpired}
+                              whileTap={
+                                prefersReducedMotion || isProcessingPayment || isHoldExpired
+                                  ? undefined
+                                  : { scale: nicheMotion.tapScale }
+                              }
+                              transition={nicheMotion.spring}
+                              onClick={handlePayAndLock}
+                              className="flex-1 min-h-[54px] niche-btn-radius bg-amber-400 hover:bg-amber-300 text-[#1A1204] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                            >
+                              {isProcessingPayment ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  <span>{t.booking.processingPayment}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Clock className="h-4 w-4" />
+                                  <span>{t.booking.verifyFlow.submitForReviewBtn}</span>
+                                </>
+                              )}
+                            </motion.button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              className="flex-1 min-h-[54px] px-3 niche-btn-radius bg-[var(--niche-surface-subtle)] border border-[var(--niche-border)] text-[var(--niche-text-muted)] font-medium text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+                            >
+                              {isVerifyingReceipt ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin text-[var(--niche-accent)]" />
+                                  <span>{t.booking.verifyFlow.analyzingTitle}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="h-4 w-4 shrink-0" />
+                                  <span className="truncate">
+                                    {t.booking.verifyFlow.uploadRequiredHint}
+                                  </span>
+                                </>
+                              )}
+                            </button>
+                          )}
                         </div>
-                      )}
-
-                      {chosenPaymentMethod === 'transfer' && (
-                        <div className="text-xs text-zinc-300 font-mono leading-relaxed">
-                          {t.booking.transferSimulatedLabel}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        disabled={isProcessingPayment}
-                        onClick={() => {
-                          releaseActiveHoldNow();
-                          setSheetStep('details');
-                        }}
-                        className="min-h-[54px] px-4 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-sm font-medium flex items-center justify-center gap-1.5"
-                      >
-                        <ArrowLeft className="h-4 w-4" />
-                        <span>{t.common.back}</span>
-                      </button>
-
-                      <motion.button
-                        type="button"
-                        disabled={isProcessingPayment || isHoldExpired}
-                        whileTap={
-                          prefersReducedMotion || isProcessingPayment || isHoldExpired
-                            ? undefined
-                            : { scale: nicheMotion.tapScale }
-                        }
-                        transition={nicheMotion.spring}
-                        onClick={handlePayAndLock}
-                        className="niche-cta-btn flex-1 min-h-[54px] rounded-2xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors disabled:opacity-75"
-                      >
-                        {isProcessingPayment ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            <span>{t.booking.processingPayment}</span>
-                          </>
-                        ) : (
-                          <>
-                            <ShieldCheck className="h-4 w-4" />
-                            <span>
-                              {paymentDue.isNoShowHold
-                                ? t.booking.authorizeAndLockBtn(
-                                    formatCurrency(paymentDue.dueNow, language)
-                                  )
-                                : t.booking.payAndLockBtn(
-                                    formatCurrency(paymentDue.dueNow, language)
-                                  )}
-                            </span>
-                          </>
-                        )}
-                      </motion.button>
-                    </div>
-                  </>
+                      </>
+                    )}
+                  </motion.div>
                 )}
-              </motion.div>
-            )}
-            </AnimatePresence>
+              </AnimatePresence>
             </motion.div>
           </motion.div>
         )}

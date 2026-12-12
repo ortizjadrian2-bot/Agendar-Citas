@@ -1,4 +1,4 @@
-import { AlertOctagon, CheckCheck, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
+import { AlertOctagon, CheckCheck, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { STATUS_TEXT } from '../i18n/translations';
 import { AppointmentStatus } from '../types';
@@ -6,9 +6,10 @@ import { AppointmentStatus } from '../types';
 interface StatusLabelProps {
   status: AppointmentStatus;
   size?: 'sm' | 'md';
+  themeMode?: 'light' | 'dark';
 }
 
-const STATUS_STYLE: Record<
+const STATUS_STYLE_DARK: Record<
   AppointmentStatus,
   {
     colorClass: string;
@@ -16,6 +17,11 @@ const STATUS_STYLE: Record<
     Icon: typeof CheckCircle2;
   }
 > = {
+  pendiente_pago: {
+    colorClass: 'text-amber-300',
+    bgClass: 'bg-amber-400/12 border-amber-400/30',
+    Icon: Clock,
+  },
   confirmada: {
     colorClass: 'text-emerald-300',
     bgClass: 'bg-emerald-400/10 border-emerald-400/20',
@@ -43,9 +49,50 @@ const STATUS_STYLE: Record<
   },
 };
 
-export function StatusLabel({ status, size = 'sm' }: StatusLabelProps) {
+const STATUS_STYLE_LIGHT: Record<
+  AppointmentStatus,
+  {
+    colorClass: string;
+    bgClass: string;
+    Icon: typeof CheckCircle2;
+  }
+> = {
+  pendiente_pago: {
+    colorClass: 'text-amber-800',
+    bgClass: 'bg-amber-50 border-amber-200',
+    Icon: Clock,
+  },
+  confirmada: {
+    colorClass: 'text-emerald-800',
+    bgClass: 'bg-emerald-50 border-emerald-200',
+    Icon: CheckCircle2,
+  },
+  reagendada: {
+    colorClass: 'text-amber-800',
+    bgClass: 'bg-amber-50 border-amber-200',
+    Icon: RefreshCw,
+  },
+  completada: {
+    colorClass: 'text-sky-800',
+    bgClass: 'bg-sky-50 border-sky-200',
+    Icon: CheckCheck,
+  },
+  no_show: {
+    colorClass: 'text-orange-800',
+    bgClass: 'bg-orange-50 border-orange-200',
+    Icon: AlertOctagon,
+  },
+  cancelada: {
+    colorClass: 'text-rose-800',
+    bgClass: 'bg-rose-50 border-rose-200',
+    Icon: XCircle,
+  },
+};
+
+export function StatusLabel({ status, size = 'sm', themeMode = 'dark' }: StatusLabelProps) {
   const { language } = useApp();
-  const { colorClass, bgClass, Icon } = STATUS_STYLE[status];
+  const palette = themeMode === 'light' ? STATUS_STYLE_LIGHT : STATUS_STYLE_DARK;
+  const { colorClass, bgClass, Icon } = palette[status];
   const label = STATUS_TEXT[language][status];
 
   return (

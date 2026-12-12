@@ -1,5 +1,16 @@
 import { AppLanguage, BusinessNiche, ServiceItem } from '../types';
 
+export type NicheThemeMode = 'light' | 'dark';
+
+export type NicheHeroVariant =
+  | 'architectural_dark'
+  | 'boutique_arch_light'
+  | 'magazine_frame_light'
+  | 'sanctuary_light'
+  | 'clinical_light'
+  | 'kinetic_dark'
+  | 'gallery_dark';
+
 export interface NichePresetService {
   key: string;
   name: Record<AppLanguage, string>;
@@ -8,25 +19,46 @@ export interface NichePresetService {
   price: Record<AppLanguage, number>;
 }
 
+export interface NicheVoiceCopy {
+  heroTagline: string;
+  serviceStepTitle: string;
+  professionalStepTitle: string;
+  professionalRoleLabel: string;
+  slotPromptHint: string;
+  passHeaderTag: string;
+  confirmGreeting: (firstName: string) => string;
+}
+
 export interface NicheConfig {
   id: BusinessNiche;
+  themeMode: NicheThemeMode;
+  heroVariant: NicheHeroVariant;
   label: Record<AppLanguage, string>;
   category: Record<AppLanguage, string>;
+  styleSummary: Record<AppLanguage, string>;
   fontLabel: string;
   fontClassName: string;
   accentHex: string;
   accentFgHex: string;
   bgHex: string;
+  surfaceHex: string;
+  textHex: string;
+  mutedHex: string;
+  borderHex: string;
+  radiusStyle: 'sharp' | 'soft' | 'pill' | 'editorial' | 'brutalist';
   coverImage: string;
   detailImage: string;
   sampleName: Record<AppLanguage, string>;
   sampleAddress: Record<AppLanguage, string>;
   sampleProfessionals: Record<AppLanguage, string[]>;
+  copy: Record<AppLanguage, NicheVoiceCopy>;
   presetServices: NichePresetService[];
 }
 
 export const NICHE_LIST: BusinessNiche[] = [
   'barberia',
+  'salon_unas',
+  'estetica_pestanas',
   'salon_belleza',
   'spa_estetica',
   'clinica_salud',
@@ -37,19 +69,30 @@ export const NICHE_LIST: BusinessNiche[] = [
 export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
   barberia: {
     id: 'barberia',
+    themeMode: 'dark',
+    heroVariant: 'architectural_dark',
     label: {
       es: 'Barbería',
       'pt-BR': 'Barbearia',
     },
     category: {
-      es: 'Barbería & Cuidado Personal',
-      'pt-BR': 'Barbearia & Cuidados Pessoais',
+      es: 'Barbería Clásica & Grooming',
+      'pt-BR': 'Barbearia Clássica & Grooming',
     },
-    fontLabel: 'Outfit · Oro Cálido',
-    fontClassName: 'font-["Outfit",sans-serif]',
-    accentHex: '#E5B96F',
-    accentFgHex: '#090A0F',
-    bgHex: '#090A0F',
+    styleSummary: {
+      es: 'Obsidiana y latón · Esquinas precisas',
+      'pt-BR': 'Obsidiana e latão · Cantos precisos',
+    },
+    fontLabel: 'Oswald · Latón Cepillado',
+    fontClassName: 'font-["Oswald",sans-serif]',
+    accentHex: '#E2B565',
+    accentFgHex: '#0B0A09',
+    bgHex: '#0B0A09',
+    surfaceHex: '#151311',
+    textHex: '#F7F3EB',
+    mutedHex: '#A69D8E',
+    borderHex: 'rgba(226, 181, 101, 0.22)',
+    radiusStyle: 'sharp',
     coverImage: '/src/assets/images/studio_hero_backdrop_1796450378454.jpg',
     detailImage: '/src/assets/images/studio_detail_texture_1796450379326.jpg',
     sampleName: {
@@ -61,8 +104,28 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
       'pt-BR': 'Rua dos Pinheiros 218, São Paulo',
     },
     sampleProfessionals: {
-      es: ['Mateo Ríos', 'Camila Duarte'],
+      es: ['Mateo Ríos', 'Diego Serrano'],
       'pt-BR': ['Lucas Ferraz', 'Rafael Mendes'],
+    },
+    copy: {
+      es: {
+        heroTagline: 'Precisión clásica, navaja caliente y horarios puntuales sin esperas.',
+        serviceStepTitle: '1. Elige tu corte o ritual',
+        professionalStepTitle: '2. Elige tu barbero',
+        professionalRoleLabel: 'Barbero',
+        slotPromptHint: 'Toca un horario libre para apartar tu sillón al instante.',
+        passHeaderTag: 'Pase de barbería',
+        confirmGreeting: (first) => `Tu sillón está reservado, ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Precisão clássica, navalha quente e atendimento pontual sem filas.',
+        serviceStepTitle: '1. Escolha seu corte ou ritual',
+        professionalStepTitle: '2. Escolha seu barbeiro',
+        professionalRoleLabel: 'Barbeiro',
+        slotPromptHint: 'Toque em um horário livre para garantir sua cadeira agora.',
+        passHeaderTag: 'Passe de barbearia',
+        confirmGreeting: (first) => `Sua cadeira está reservada, ${first}`,
+      },
     },
     presetServices: [
       {
@@ -108,21 +171,240 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     ],
   },
 
-  salon_belleza: {
-    id: 'salon_belleza',
+  salon_unas: {
+    id: 'salon_unas',
+    themeMode: 'light',
+    heroVariant: 'boutique_arch_light',
     label: {
-      es: 'Salón & Uñas',
-      'pt-BR': 'Salão & Unhas',
+      es: 'Salón de Uñas',
+      'pt-BR': 'Nail Studio',
     },
     category: {
-      es: 'Salón de Belleza & Uñas',
-      'pt-BR': 'Salão de Beleza & Unhas',
+      es: 'Nail Studio & Manicura de Autor',
+      'pt-BR': 'Nail Studio & Esmalteria',
     },
-    fontLabel: 'Playfair · Rosa Editorial',
+    styleSummary: {
+      es: 'Porcelana rosa claro · Acabado gloss',
+      'pt-BR': 'Porcelana rosa claro · Acabamento gloss',
+    },
+    fontLabel: 'Cormorant · Rosa Gloss',
+    fontClassName: 'font-["Cormorant_Garamond",Georgia,serif]',
+    accentHex: '#C2356E',
+    accentFgHex: '#FFFFFF',
+    bgHex: '#FDF8FA',
+    surfaceHex: '#FFFFFF',
+    textHex: '#25151E',
+    mutedHex: '#7A5B6B',
+    borderHex: 'rgba(194, 53, 110, 0.16)',
+    radiusStyle: 'pill',
+    coverImage: '/src/assets/images/niche_nails_hero_1797108224905.jpg',
+    detailImage: '/src/assets/images/niche_nails_hero_1797108224905.jpg',
+    sampleName: {
+      es: 'Pétalo Nail Bar',
+      'pt-BR': 'Pétala Nail Studio',
+    },
+    sampleAddress: {
+      es: 'Calle Colima 168, Roma Norte',
+      'pt-BR': 'Rua Melo Alves 340, Jardins',
+    },
+    sampleProfessionals: {
+      es: ['Valentina Cruz', 'Camila Soto'],
+      'pt-BR': ['Larissa Melo', 'Giovanna Dias'],
+    },
+    copy: {
+      es: {
+        heroTagline: 'Manicura rusa, gel estructural y nail art delicado con cita puntual.',
+        serviceStepTitle: '1. Elige tu servicio de uñas',
+        professionalStepTitle: '2. Elige tu manicurista',
+        professionalRoleLabel: 'Manicurista',
+        slotPromptHint: 'Selecciona tu hora ideal para consentir tus manos y pies.',
+        passHeaderTag: 'Tu cita de uñas',
+        confirmGreeting: (first) => `Tu cita de uñas está lista, ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Manicure russa, banho de gel e nail art delicada com hora marcada.',
+        serviceStepTitle: '1. Escolha seu serviço de unhas',
+        professionalStepTitle: '2. Escolha sua nail designer',
+        professionalRoleLabel: 'Nail Designer',
+        slotPromptHint: 'Selecione o melhor horário para cuidar das suas unhas.',
+        passHeaderTag: 'Seu horário no nail studio',
+        confirmGreeting: (first) => `Seu horário de unhas está confirmado, ${first}`,
+      },
+    },
+    presetServices: [
+      {
+        key: 'nail-1',
+        name: { es: 'Manicura Rusa + Gelish', 'pt-BR': 'Manicure Russa + Gel' },
+        description: {
+          es: 'Limpieza profunda de cutícula en seco, nivelación base rubber y esmaltado en gel.',
+          'pt-BR': 'Cutilagem russa a seco, nivelamento em base rubber e esmaltação em gel.',
+        },
+        durationMin: 60,
+        price: { es: 48, 'pt-BR': 110 },
+      },
+      {
+        key: 'nail-2',
+        name: { es: 'Uñas Esculpidas PolyGel / Soft Gel', 'pt-BR': 'Alongamento em Gel / Fibra' },
+        description: {
+          es: 'Extensión natural y ultra resistente en largo S/M con acabado brillo espejo.',
+          'pt-BR': 'Alongamento natural resistente em tamanho P/M com acabamento brilho espelhado.',
+        },
+        durationMin: 90,
+        price: { es: 75, 'pt-BR': 185 },
+      },
+      {
+        key: 'nail-3',
+        name: { es: 'Pedicure Spa & Esmaltado Gel', 'pt-BR': 'Spa dos Pés + Esmaltação Gel' },
+        description: {
+          es: 'Exfoliación botánica, retiro de durezas, hidratación tibia y color impecable.',
+          'pt-BR': 'Esfoliação suave, hidratação profunda, cutilagem e esmaltação duradoura.',
+        },
+        durationMin: 60,
+        price: { es: 55, 'pt-BR': 125 },
+      },
+      {
+        key: 'nail-4',
+        name: { es: 'Retoque + Diseño Nail Art', 'pt-BR': 'Manutenção + Nail Art Autoral' },
+        description: {
+          es: 'Mantenimiento de crecimiento con diseño francés, chrome pearl o minimalista.',
+          'pt-BR': 'Manutenção completa com francesinha, efeito perolado ou arte minimalista.',
+        },
+        durationMin: 75,
+        price: { es: 62, 'pt-BR': 145 },
+      },
+    ],
+  },
+
+  estetica_pestanas: {
+    id: 'estetica_pestanas',
+    themeMode: 'light',
+    heroVariant: 'magazine_frame_light',
+    label: {
+      es: 'Estética & Pestañas',
+      'pt-BR': 'Estética & Cílios',
+    },
+    category: {
+      es: 'Lash & Brow Atelier · Estética Facial',
+      'pt-BR': 'Lash & Brow Atelier · Estética Facial',
+    },
+    styleSummary: {
+      es: 'Marfil champagne · Editorial fino',
+      'pt-BR': 'Marfim champagne · Editorial fino',
+    },
+    fontLabel: 'Bodoni · Champagne',
+    fontClassName: 'font-["Bodoni_Moda",Georgia,serif]',
+    accentHex: '#9A6838',
+    accentFgHex: '#FFFFFF',
+    bgHex: '#FAF6F0',
+    surfaceHex: '#FFFFFF',
+    textHex: '#1F1A15',
+    mutedHex: '#76685B',
+    borderHex: 'rgba(154, 104, 56, 0.19)',
+    radiusStyle: 'editorial',
+    coverImage: '/src/assets/images/niche_lashes_hero_1797108224052.jpg',
+    detailImage: '/src/assets/images/niche_lashes_hero_1797108224052.jpg',
+    sampleName: {
+      es: 'Atelier Mirada & Piel',
+      'pt-BR': 'Atelier Olhar & Pele',
+    },
+    sampleAddress: {
+      es: 'Av. Presidente Masaryk 198, Polanco',
+      'pt-BR': 'Rua Bela Cintra 1240, Jardins',
+    },
+    sampleProfessionals: {
+      es: ['Renata Campos', 'Isabella Mora'],
+      'pt-BR': ['Beatriz Nogueira', 'Isadora Tavares'],
+    },
+    copy: {
+      es: {
+        heroTagline: 'Diseño de mirada, lifting de pestañas y estética facial con técnica delicada.',
+        serviceStepTitle: '1. Elige tu tratamiento',
+        professionalStepTitle: '2. Elige tu especialista',
+        professionalRoleLabel: 'Especialista',
+        slotPromptHint: 'Reserva tu espacio en cabina con atención exclusiva.',
+        passHeaderTag: 'Cita de estética',
+        confirmGreeting: (first) => `Tu sesión en cabina está lista, ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Design do olhar, lash lifting e estética facial com técnica delicada.',
+        serviceStepTitle: '1. Escolha seu procedimento',
+        professionalStepTitle: '2. Escolha sua especialista',
+        professionalRoleLabel: 'Especialista',
+        slotPromptHint: 'Reserve seu horário em cabine com atendimento exclusivo.',
+        passHeaderTag: 'Agendamento de estética',
+        confirmGreeting: (first) => `Seu atendimento está confirmado, ${first}`,
+      },
+    },
+    presetServices: [
+      {
+        key: 'lash-1',
+        name: { es: 'Lifting de Pestañas + Keratina', 'pt-BR': 'Lash Lifting + Nutrição' },
+        description: {
+          es: 'Curvatura natural desde la raíz, tinte negro profundo y nutrición con keratina.',
+          'pt-BR': 'Curvatura natural desde a raiz, tintura intensa e nutrição com queratina.',
+        },
+        durationMin: 60,
+        price: { es: 58, 'pt-BR': 150 },
+      },
+      {
+        key: 'lash-2',
+        name: { es: 'Extensiones Efecto Seda / Volumen', 'pt-BR': 'Extensão Fio a Fio / Brasileiro' },
+        description: {
+          es: 'Mapeo personalizado según tu ojo con fibras ultraligeras de acabado natural.',
+          'pt-BR': 'Mapping personalizado para o seu olhar com fios ultraleves e acabamento natural.',
+        },
+        durationMin: 90,
+        price: { es: 85, 'pt-BR': 210 },
+      },
+      {
+        key: 'lash-3',
+        name: { es: 'Brow Lamination & Visagismo', 'pt-BR': 'Brow Lamination & Design' },
+        description: {
+          es: 'Alisado direccional de cejas, diseño con hilo/pinza y tinte híbrido suave.',
+          'pt-BR': 'Alinhamento dos fios, design estratégico e tintura suave de longa duração.',
+        },
+        durationMin: 45,
+        price: { es: 52, 'pt-BR': 135 },
+      },
+      {
+        key: 'lash-4',
+        name: { es: 'Limpieza Facial + Dermaplaning', 'pt-BR': 'Limpeza de Pele + Dermaplaning' },
+        description: {
+          es: 'Renovación epidérmica indolora, extracción suave, sérum de vitamina C y LED.',
+          'pt-BR': 'Renovação suave da pele, extração delicada, sérum antioxidante e LED terapia.',
+        },
+        durationMin: 75,
+        price: { es: 95, 'pt-BR': 230 },
+      },
+    ],
+  },
+
+  salon_belleza: {
+    id: 'salon_belleza',
+    themeMode: 'light',
+    heroVariant: 'boutique_arch_light',
+    label: {
+      es: 'Salón de Belleza',
+      'pt-BR': 'Salão de Beleza',
+    },
+    category: {
+      es: 'Salón de Belleza & Hair Atelier',
+      'pt-BR': 'Salão de Beleza & Hair Atelier',
+    },
+    styleSummary: {
+      es: 'Alabastro y ciruela · Revista de autor',
+      'pt-BR': 'Alabastro e ameixa · Editorial chic',
+    },
+    fontLabel: 'Playfair · Ciruela Editorial',
     fontClassName: 'font-["Playfair_Display",Georgia,serif]',
-    accentHex: '#E8A7B8',
-    accentFgHex: '#160A0F',
-    bgHex: '#0E090D',
+    accentHex: '#8A2B54',
+    accentFgHex: '#FFFFFF',
+    bgHex: '#FBF7F8',
+    surfaceHex: '#FFFFFF',
+    textHex: '#23141C',
+    mutedHex: '#745B66',
+    borderHex: 'rgba(138, 43, 84, 0.16)',
+    radiusStyle: 'editorial',
     coverImage: '/src/assets/images/niche_salon_hero_1796453719416.jpg',
     detailImage: '/src/assets/images/niche_salon_hero_1796453719416.jpg',
     sampleName: {
@@ -137,6 +419,26 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
       es: ['Sofía Valdés', 'Regina Lozano'],
       'pt-BR': ['Bianca Rocha', 'Juliana Alves'],
     },
+    copy: {
+      es: {
+        heroTagline: 'Colorimetría, corte de precisión y cuidado capilar en ambiente editorial.',
+        serviceStepTitle: '1. Elige tu servicio de cabello',
+        professionalStepTitle: '2. Elige tu estilista',
+        professionalRoleLabel: 'Estilista',
+        slotPromptHint: 'Elige tu horario disponible para reservar con tu estilista.',
+        passHeaderTag: 'Cita en salón',
+        confirmGreeting: (first) => `Te esperamos en el salón, ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Colorimetria, corte de precisão e terapia capilar em ambiente editorial.',
+        serviceStepTitle: '1. Escolha seu serviço capilar',
+        professionalStepTitle: '2. Escolha sua cabeleireira',
+        professionalRoleLabel: 'Estilista',
+        slotPromptHint: 'Escolha seu horário disponível para reservar com a equipe.',
+        passHeaderTag: 'Seu horário no salão',
+        confirmGreeting: (first) => `Esperamos você no salão, ${first}`,
+      },
+    },
     presetServices: [
       {
         key: 'sal-1',
@@ -150,27 +452,27 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
       },
       {
         key: 'sal-2',
-        name: { es: 'Manicure Gelish', 'pt-BR': 'Manicure em Gel' },
+        name: { es: 'Balayage / Iluminación Suave', 'pt-BR': 'Mechas & Iluminado Natural' },
         description: {
-          es: 'Limpieza rusa de cutícula, nivelación de uña natural y esmaltado en gel.',
-          'pt-BR': 'Cutilagem detalhada, blindagem natural e esmaltação em gel de longa duração.',
+          es: 'Diseño de luz personalizado con protector de enlaces y matizado brillante.',
+          'pt-BR': 'Design de luz sob medida com proteção dos fios e tonalização luminosa.',
         },
-        durationMin: 45,
-        price: { es: 45, 'pt-BR': 95 },
+        durationMin: 120,
+        price: { es: 145, 'pt-BR': 360 },
       },
       {
         key: 'sal-3',
-        name: { es: 'Diseño de Cejas & Laminado', 'pt-BR': 'Design de Sobrancelhas & Brow' },
+        name: { es: 'Peinado Social & Ondas', 'pt-BR': 'Penteado & Ondas Editorial' },
         description: {
-          es: 'Visagismo personalizado, perfilado con pinza y laminado nutritivo.',
-          'pt-BR': 'Visagismo sob medida, alinhamento dos fios e brow lamination nutritivo.',
+          es: 'Preparación térmica, ondas pulidas o recogido elegante de larga duración.',
+          'pt-BR': 'Preparação térmica, ondas polidas ou preso elegante de alta fixação.',
         },
-        durationMin: 45,
-        price: { es: 50, 'pt-BR': 110 },
+        durationMin: 60,
+        price: { es: 60, 'pt-BR': 150 },
       },
       {
         key: 'sal-4',
-        name: { es: 'Hidratación Capilar Profunda', 'pt-BR': 'Hidratação Capilar Profunda' },
+        name: { es: 'Hidratación Capilar Profunda', 'pt-BR': 'Terapia Capilar Profunda' },
         description: {
           es: 'Tratamiento reconstructor con aceites botánicos, vapor tibio y sellado de brillo.',
           'pt-BR': 'Tratamento reconstrutor com óleos botânicos, vapor morno e selagem de brilho.',
@@ -183,19 +485,30 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
 
   spa_estetica: {
     id: 'spa_estetica',
+    themeMode: 'light',
+    heroVariant: 'sanctuary_light',
     label: {
-      es: 'Spa & Estética',
-      'pt-BR': 'Spa & Estética',
-    },
-    category: {
       es: 'Spa & Bienestar',
       'pt-BR': 'Spa & Bem-Estar',
     },
-    fontLabel: 'Fraunces · Salvia Botánica',
+    category: {
+      es: 'Spa & Santuario Botánico',
+      'pt-BR': 'Spa & Santuário Botânico',
+    },
+    styleSummary: {
+      es: 'Lino piedra y eucalipto · Calma orgánica',
+      'pt-BR': 'Linho pedra e eucalipto · Calma orgânica',
+    },
+    fontLabel: 'Fraunces · Eucalipto',
     fontClassName: 'font-["Fraunces",Georgia,serif]',
-    accentHex: '#86C5A7',
-    accentFgHex: '#07130D',
-    bgHex: '#080D0B',
+    accentHex: '#2A684C',
+    accentFgHex: '#FFFFFF',
+    bgHex: '#F2F5F1',
+    surfaceHex: '#FAFBF9',
+    textHex: '#16241C',
+    mutedHex: '#596E61',
+    borderHex: 'rgba(42, 104, 76, 0.16)',
+    radiusStyle: 'pill',
     coverImage: '/src/assets/images/niche_spa_hero_1796453720708.jpg',
     detailImage: '/src/assets/images/niche_spa_hero_1796453720708.jpg',
     sampleName: {
@@ -209,6 +522,26 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     sampleProfessionals: {
       es: ['Elena Morales', 'Clara Ibáñez'],
       'pt-BR': ['Helena Prado', 'Marina Costa'],
+    },
+    copy: {
+      es: {
+        heroTagline: 'Tu pausa de descanso, aromaterapia y renovación corporal sin prisas.',
+        serviceStepTitle: '1. Elige tu experiencia de spa',
+        professionalStepTitle: '2. Elige tu terapeuta',
+        professionalRoleLabel: 'Terapeuta',
+        slotPromptHint: 'Escoge el momento ideal para desconectar y renovar tu energía.',
+        passHeaderTag: 'Pase de bienestar',
+        confirmGreeting: (first) => `Tu momento de calma está reservado, ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Sua pausa de descanso, aromaterapia e renovação corporal sem pressa.',
+        serviceStepTitle: '1. Escolha sua experiência de spa',
+        professionalStepTitle: '2. Escolha sua terapeuta',
+        professionalRoleLabel: 'Terapeuta',
+        slotPromptHint: 'Selecione o horário ideal para relaxar e restaurar sua energia.',
+        passHeaderTag: 'Passe de bem-estar',
+        confirmGreeting: (first) => `Seu momento de calma está reservado, ${first}`,
+      },
     },
     presetServices: [
       {
@@ -256,19 +589,30 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
 
   clinica_salud: {
     id: 'clinica_salud',
+    themeMode: 'light',
+    heroVariant: 'clinical_light',
     label: {
       es: 'Salud & Clínica',
       'pt-BR': 'Saúde & Clínica',
     },
     category: {
-      es: 'Consultorio & Salud',
-      'pt-BR': 'Consultório & Saúde',
+      es: 'Consultorio & Salud Especializada',
+      'pt-BR': 'Consultório & Saúde Especializada',
+    },
+    styleSummary: {
+      es: 'Blanco clínico y cobalto · Precisión médica',
+      'pt-BR': 'Branco clínico e cobalto · Precisão médica',
     },
     fontLabel: 'Manrope · Azul Clínico',
     fontClassName: 'font-["Manrope",sans-serif]',
-    accentHex: '#7CC4FA',
-    accentFgHex: '#071019',
-    bgHex: '#080B11',
+    accentHex: '#0F62FE',
+    accentFgHex: '#FFFFFF',
+    bgHex: '#F4F8FC',
+    surfaceHex: '#FFFFFF',
+    textHex: '#0F1B2D',
+    mutedHex: '#52657E',
+    borderHex: 'rgba(15, 98, 254, 0.16)',
+    radiusStyle: 'soft',
     coverImage: '/src/assets/images/niche_clinic_hero_1796453721328.jpg',
     detailImage: '/src/assets/images/niche_clinic_hero_1796453721328.jpg',
     sampleName: {
@@ -282,6 +626,26 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     sampleProfessionals: {
       es: ['Dra. Valeria Solís', 'Lic. Andrés Vega'],
       'pt-BR': ['Dra. Carolina Lima', 'Dr. Felipe Nogueira'],
+    },
+    copy: {
+      es: {
+        heroTagline: 'Atención clínica puntual, valoración detallada y seguimiento profesional.',
+        serviceStepTitle: '1. Selecciona tu consulta',
+        professionalStepTitle: '2. Elige tu especialista',
+        professionalRoleLabel: 'Especialista',
+        slotPromptHint: 'Selecciona una fecha y hora confirmada en agenda clínica.',
+        passHeaderTag: 'Confirmación clínica',
+        confirmGreeting: (first) => `Tu consulta está programada, ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Atendimento clínico pontual, avaliação detalhada e acompanhamento dedicado.',
+        serviceStepTitle: '1. Selecione sua consulta',
+        professionalStepTitle: '2. Escolha seu especialista',
+        professionalRoleLabel: 'Especialista',
+        slotPromptHint: 'Selecione o horário confirmado na agenda do consultório.',
+        passHeaderTag: 'Confirmação clínica',
+        confirmGreeting: (first) => `Sua consulta está agendada, ${first}`,
+      },
     },
     presetServices: [
       {
@@ -329,6 +693,8 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
 
   fitness_entrenamiento: {
     id: 'fitness_entrenamiento',
+    themeMode: 'dark',
+    heroVariant: 'kinetic_dark',
     label: {
       es: 'Fitness & Pilates',
       'pt-BR': 'Fitness & Pilates',
@@ -337,11 +703,20 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
       es: 'Estudio Fitness & Coaching',
       'pt-BR': 'Estúdio Fitness & Personal',
     },
-    fontLabel: 'Archivo · Lima Atlético',
-    fontClassName: 'font-["Archivo",sans-serif]',
-    accentHex: '#C8E85A',
-    accentFgHex: '#0B0F05',
-    bgHex: '#090A0C',
+    styleSummary: {
+      es: 'Asfalto y voltio lima · Energía cinética',
+      'pt-BR': 'Asfalto e volt lima · Energia cinética',
+    },
+    fontLabel: 'Barlow · Voltio Lima',
+    fontClassName: 'font-["Barlow_Condensed",sans-serif]',
+    accentHex: '#C8F135',
+    accentFgHex: '#0A0D05',
+    bgHex: '#0B0D0F',
+    surfaceHex: '#14171B',
+    textHex: '#F5F7FA',
+    mutedHex: '#96A0AD',
+    borderHex: 'rgba(200, 241, 53, 0.22)',
+    radiusStyle: 'sharp',
     coverImage: '/src/assets/images/niche_fitness_hero_1796453722414.jpg',
     detailImage: '/src/assets/images/niche_fitness_hero_1796453722414.jpg',
     sampleName: {
@@ -355,6 +730,26 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     sampleProfessionals: {
       es: ['Coach Bruno Díaz', 'Coach Paula Mena'],
       'pt-BR': ['Coach Tiago Souza', 'Coach Amanda Reis'],
+    },
+    copy: {
+      es: {
+        heroTagline: 'Entrenamiento enfocado en fuerza, técnica y progreso medible cada semana.',
+        serviceStepTitle: '1. Elige tu sesión',
+        professionalStepTitle: '2. Elige tu coach',
+        professionalRoleLabel: 'Coach',
+        slotPromptHint: 'Bloquea tu hora de entrenamiento y asegura tu cupo.',
+        passHeaderTag: 'Sesión confirmada',
+        confirmGreeting: (first) => `Sesión bloqueada, a entrenar ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Treinos focados em força, técnica e evolução mensurável toda semana.',
+        serviceStepTitle: '1. Escolha sua sessão',
+        professionalStepTitle: '2. Escolha seu coach',
+        professionalRoleLabel: 'Coach',
+        slotPromptHint: 'Bloqueie seu horário de treino e garanta sua vaga.',
+        passHeaderTag: 'Treino confirmado',
+        confirmGreeting: (first) => `Treino garantido, foco total ${first}`,
+      },
     },
     presetServices: [
       {
@@ -402,6 +797,8 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
 
   tatuajes_arte: {
     id: 'tatuajes_arte',
+    themeMode: 'dark',
+    heroVariant: 'gallery_dark',
     label: {
       es: 'Tatuajes & Arte',
       'pt-BR': 'Tattoo & Arte',
@@ -410,11 +807,20 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
       es: 'Estudio de Tatuajes & Piercing',
       'pt-BR': 'Estúdio de Tattoo & Piercing',
     },
-    fontLabel: 'Bricolage · Coral Tinta',
+    styleSummary: {
+      es: 'Tinta negra y bermellón · Galería recta',
+      'pt-BR': 'Tinta preta e vermelhão · Galeria reta',
+    },
+    fontLabel: 'Bricolage · Bermellón Tinta',
     fontClassName: 'font-["Bricolage_Grotesque",sans-serif]',
-    accentHex: '#E87A5D',
-    accentFgHex: '#140806',
-    bgHex: '#08080B',
+    accentHex: '#E85D4A',
+    accentFgHex: '#FFFFFF',
+    bgHex: '#08080A',
+    surfaceHex: '#121216',
+    textHex: '#F3EFEA',
+    mutedHex: '#9C9690',
+    borderHex: 'rgba(232, 93, 74, 0.25)',
+    radiusStyle: 'brutalist',
     coverImage: '/src/assets/images/niche_tattoo_hero_1796453722891.jpg',
     detailImage: '/src/assets/images/niche_tattoo_hero_1796453722891.jpg',
     sampleName: {
@@ -428,6 +834,26 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     sampleProfessionals: {
       es: ['Gael Navarro', 'Lía Santoro'],
       'pt-BR': ['Caio Moura', 'Nina Ribeiro'],
+    },
+    copy: {
+      es: {
+        heroTagline: 'Arte autoral en piel, bioseguridad certificada y diseño a medida.',
+        serviceStepTitle: '1. Elige tu formato de sesión',
+        professionalStepTitle: '2. Elige tu artista',
+        professionalRoleLabel: 'Artista',
+        slotPromptHint: 'Reserva tu bloque en estudio con material 100% estéril.',
+        passHeaderTag: 'Cita de estudio',
+        confirmGreeting: (first) => `Tu sesión en estudio está confirmada, ${first}`,
+      },
+      'pt-BR': {
+        heroTagline: 'Arte autoral na pele, biossegurança certificada e projeto sob medida.',
+        serviceStepTitle: '1. Escolha o formato da sessão',
+        professionalStepTitle: '2. Escolha seu artista',
+        professionalRoleLabel: 'Artista',
+        slotPromptHint: 'Reserve seu bloco no estúdio com material 100% estéril.',
+        passHeaderTag: 'Sessão no estúdio',
+        confirmGreeting: (first) => `Sua sessão no estúdio está confirmada, ${first}`,
+      },
     },
     presetServices: [
       {

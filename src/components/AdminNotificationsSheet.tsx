@@ -2,6 +2,7 @@ import {
   Bell,
   CalendarPlus,
   CheckCheck,
+  Clock,
   RefreshCw,
   Settings,
   Trash2,
@@ -123,13 +124,15 @@ export function AdminNotificationsSheet({
               const Icon =
                 item.type === 'new_booking'
                   ? CalendarPlus
-                  : item.type === 'rescheduled'
-                    ? RefreshCw
-                    : XCircle;
+                  : item.type === 'payment_review'
+                    ? Clock
+                    : item.type === 'rescheduled'
+                      ? RefreshCw
+                      : XCircle;
               const iconBg =
                 item.type === 'new_booking'
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25'
-                  : item.type === 'rescheduled'
+                  : item.type === 'payment_review' || item.type === 'rescheduled'
                     ? 'bg-amber-500/15 text-amber-300 border-amber-400/25'
                     : 'bg-rose-500/15 text-rose-300 border-rose-400/25';
 
