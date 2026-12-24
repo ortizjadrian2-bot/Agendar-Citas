@@ -105,6 +105,15 @@ export function AdminTeamTab({ onSaved }: AdminTeamTabProps) {
   const handleAddPro = () => {
     const clean = newProName.trim();
     if (!clean) return;
+    if (business.professionals.some((p) => p.name.trim().toLowerCase() === clean.toLowerCase())) {
+      setProPhotoError(
+        language === 'pt-BR'
+          ? 'Já existe um profissional com esse nome. Use nome e sobrenome.'
+          : 'Ya existe un profesional con ese nombre. Usa nombre y apellido.'
+      );
+      return;
+    }
+    setProPhotoError(null);
     const pctNum = Math.min(100, Math.max(0, Math.round(Number(newProCommission) || 40)));
     const next = [
       ...business.professionals,

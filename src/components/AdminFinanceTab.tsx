@@ -3,6 +3,7 @@ import {
   BarChart3,
   Check,
   CheckCircle2,
+  FileDown,
   PieChart,
   RotateCcw,
   TrendingUp,
@@ -11,6 +12,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { EarningsPeriod, ProfessionalItem } from '../types';
+import { downloadFinanceReportPdf } from '../utils/financePdfExport';
 import {
   buildBusinessFinanceAnalytics,
   formatPeriodRangeLabel,
@@ -18,6 +20,7 @@ import {
   getLocalDateISO,
 } from '../utils/scheduling';
 import { AnimatedMoneyFigure } from './AnimatedEarningsCounter';
+import { FinanceChartsPanel } from './FinanceChartsPanel';
 
 interface AdminFinanceTabProps {
   onSaved: (message: string) => void;
@@ -226,21 +229,66 @@ export function AdminFinanceTab({ onSaved }: AdminFinanceTabProps) {
     onSaved(t.admin.proPanel.payoutUndoneToast);
   };
 
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  const handleDownloadPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await downloadFinanceReportPdf({
+        businessName: business.name,
+        periodLabel: periodRangeText,
+        language,
+        totalGross: balance.totalGross,
+        totalTeamCommissions: balance.totalTeamCommission,
+        ownerNetEarnings: balance.ownerNetEarnings,
+        averageTicket,
+        completedCount: balance.completedCount,
+        profitMarginPercent,
+        services: serviceBreakdown,
+      });
+      onSaved(language === 'pt-BR' ? 'Relatório PDF baixado.' : 'Reporte PDF descargado.');
+    } catch {
+      onSaved(language === 'pt-BR' ? 'Erro ao gerar PDF.' : 'Error al generar el PDF.');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <section className="space-y-4">
       {/* Executive Balance & Period Selector Card */}
       <div className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/45 to-transparent" />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-[var(--niche-accent)]" aria-hidden="true" />
-              <h2 className="niche-display text-base sm:text-lg font-semibold text-white">
-                {t.admin.finance.title}
-              </h2>
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-[var(--niche-accent)] shrink-0" aria-hidden="true" />
+                <h2 className="niche-display text-base sm:text-lg font-semibold text-white">
+                  {t.admin.finance.title}
+                </h2>
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">{t.admin.finance.subtitle}</p>
             </div>
-            <p className="mt-0.5 text-xs text-zinc-400">{t.admin.finance.subtitle}</p>
+
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={exportingPdf}
+              aria-label={language === 'pt-BR' ? 'Baixar PDF' : 'Descargar PDF'}
+              className="min-h-[38px] min-w-[38px] px-2.5 sm:px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-zinc-100 inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <FileDown className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {exportingPdf
+                  ? '...'
+                  : language === 'pt-BR'
+                    ? 'Baixar PDF'
+                    : 'Descargar PDF'}
+              </span>
+            </button>
           </div>
 
           <div className="grid grid-cols-4 gap-1 rounded-xl bg-black/40 p-1 border border-white/[0.08]">
@@ -339,6 +387,13 @@ export function AdminFinanceTab({ onSaved }: AdminFinanceTabProps) {
           </div>
         </div>
       </div>
+
+      {/* Interactive Recharts Revenue & Top Services Analytics */}
+      <FinanceChartsPanel
+        language={language}
+        timeline={timeline}
+        serviceBreakdown={serviceBreakdown}
+      />
 
       {/* Interactive Animated Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">

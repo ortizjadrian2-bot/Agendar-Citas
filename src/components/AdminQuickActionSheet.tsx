@@ -131,7 +131,7 @@ function MiniCalendar({
           type="button"
           onClick={handlePrevMonth}
           disabled={!canGoPrev}
-          aria-label="Mes anterior"
+          aria-label={language === 'pt-BR' ? 'Mês anterior' : 'Mes anterior'}
           className="h-8 w-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center text-zinc-200 transition-colors"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -142,7 +142,7 @@ function MiniCalendar({
         <button
           type="button"
           onClick={handleNextMonth}
-          aria-label="Mes siguiente"
+          aria-label={language === 'pt-BR' ? 'Próximo mês' : 'Mes siguiente'}
           className="h-8 w-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] flex items-center justify-center text-zinc-200 transition-colors"
         >
           <ChevronRight className="h-4 w-4" />
@@ -693,7 +693,7 @@ export function AdminQuickActionSheet({
                   >
                     {TIME_OPTIONS.map((opt) => (
                       <option key={opt} value={opt} className="bg-[#11131B]">
-                        {formatCompact12h(opt)} ({opt})
+                        {opt}
                       </option>
                     ))}
                   </select>
@@ -713,7 +713,7 @@ export function AdminQuickActionSheet({
                   >
                     {TIME_OPTIONS.map((opt) => (
                       <option key={opt} value={opt} className="bg-[#11131B]">
-                        {formatCompact12h(opt)} ({opt})
+                        {opt}
                       </option>
                     ))}
                   </select>

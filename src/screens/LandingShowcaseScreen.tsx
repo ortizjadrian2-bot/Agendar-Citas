@@ -26,7 +26,14 @@ import {
 } from 'motion/react';
 import { LandingInteractiveDemo } from '../components/LandingInteractiveDemo';
 import { LandingRoiCalculator } from '../components/LandingRoiCalculator';
-import { getNicheConfig } from '../config/niches';
+import { LandingTemplatesShowcase } from '../components/LandingTemplatesShowcase';
+import { LegalModal, type LegalDocType } from '../components/LegalModals';
+import {
+  AnimatedGradientText,
+  BorderBeam,
+  Marquee,
+} from '../components/MagicUiPrimitives';
+import { getNicheConfig, NICHE_LIST } from '../config/niches';
 import {
   BILLING_PLANS,
   calculatePlanPricing,
@@ -34,9 +41,10 @@ import {
   TRIAL_DAYS,
 } from '../config/pricing';
 import { useApp } from '../context/AppContext';
+import { useShowcaseChoreography } from '../hooks/useTurnoMotion';
 import type { BillingCycleId, BusinessInvite, BusinessNiche } from '../types';
 
-const HERO_STUDIO_IMAGE = '/src/assets/images/landing_flagship_studio_1797004634832.jpg';
+const HERO_STUDIO_IMAGE = '/src/assets/images/landing_flagship_studio_1797004634832.webp';
 
 interface LandingShowcaseScreenProps {
   /** Optional invite token when rendered as the pre-form gateway on /crear?invite=... */
@@ -64,21 +72,13 @@ function SpotlightCard({
 }) {
   const prefersReducedMotion = useReducedMotion();
 
-  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
-  };
-
   return (
     <motion.div
-      onMouseMove={handleMouseMove}
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.18 }}
-      whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-      transition={{ duration: 0.38, delay, ease: [0.16, 1, 0.3, 1] }}
-      className={`spotlight-card transition-colors duration-200 hover:border-[#E5B96F]/35 ${className}`}
+      transition={{ duration: 0.32, delay, ease: [0.16, 1, 0.3, 1] }}
+      className={`spotlight-card transition-colors duration-150 hover:border-white/18 ${className}`}
     >
       {children}
     </motion.div>
@@ -264,7 +264,7 @@ function HeroAutomationStage({
               icon: Clock,
             },
             {
-              short: '2. Pago IA',
+              short: '2. Pix + IA',
               eyebrow: 'Fluxo automático · Passo 02',
               title: 'IA valida o Pix em 1,4s',
               subtitle: 'Valor exato · Destinatário · Antifraude',
@@ -278,7 +278,7 @@ function HeroAutomationStage({
               icon: ShoppingBag,
             },
             {
-              short: '4. Pase + WA',
+              short: '4. Passe + WA',
               eyebrow: 'Fluxo automático · Passo 04',
               title: 'Passe mágico + CRM salvo',
               subtitle: 'Histórico gravado e WhatsApp em 1 toque pronto',
@@ -294,7 +294,7 @@ function HeroAutomationStage({
               icon: Clock,
             },
             {
-              short: '2. Pago IA',
+              short: '2. Pago + IA',
               eyebrow: 'Flujo automático · Paso 02',
               title: 'La IA valida el pago en 1.4s',
               subtitle: 'Monto exacto · Destinatario · Antifraude',
@@ -524,8 +524,19 @@ export function LandingShowcaseScreen({
   const [selectedNiche, setSelectedNiche] = useState<BusinessNiche>('barberia');
   const [selectedCycle, setSelectedCycle] = useState<BillingCycleId>('annual');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const p = window.location.pathname.toLowerCase();
+    const q = new URLSearchParams(window.location.search).get('legal');
+    if (p.includes('privac') || q === 'privacy') return 'privacy';
+    if (p.includes('termin') || p.includes('termos') || q === 'terms') return 'terms';
+    return null;
+  });
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const utmLoggedRef = useRef<string | null>(null);
+  const landingRootRef = useRef<HTMLDivElement | null>(null);
+
+  useShowcaseChoreography(landingRootRef, [language]);
 
   // Smooth scroll progress rail (compositor scaleX only)
   const { scrollYProgress } = useScroll();
@@ -634,8 +645,8 @@ export function LandingShowcaseScreen({
             {
               num: '02.',
               span: 'lg:col-span-5',
-              title: 'Sinais verificados por IA e pasarela automática',
-              body: 'O horário fica retido por 10 minutos enquanto o cliente paga por Mercado Pago, Pix ou transferência. A IA lê o comprovante, bloqueia prints repetidos e só libera a cita quando o pagamento é real.',
+              title: 'Sinais verificados por IA e pagamento automático',
+              body: 'O horário fica retido por 10 minutos enquanto o cliente paga por Mercado Pago, Pix ou transferência. A IA lê o comprovante, bloqueia prints repetidos e só libera o horário quando o pagamento é real.',
               proof: 'Elimina reservas fantasmas e comprovantes falsos',
             },
             {
@@ -819,8 +830,8 @@ export function LandingShowcaseScreen({
     () =>
       isPt
         ? [
-            { num: '01', old: 'Caderno ou chat', now: 'Agenda 24/7 + Pase' },
-            { num: '02', old: 'Prints soltos', now: 'Escáner IA + Pix' },
+            { num: '01', old: 'Caderno ou chat', now: 'Agenda 24/7 + Passe' },
+            { num: '02', old: 'Prints soltos', now: 'Leitor IA + Pix' },
             { num: '03', old: 'Contatos espalhados', now: 'CRM + WhatsApp 1-clique' },
             { num: '04', old: 'Loja externa', now: 'Catálogo Auto-Estúdio' },
             { num: '05', old: 'Planilhas manuais', now: 'Finanças + PIN equipe' },
@@ -836,15 +847,18 @@ export function LandingShowcaseScreen({
   );
 
   return (
-    <div className="min-h-dvh bg-[#06070C] text-[#F5F5F7] selection:bg-[#E5B96F]/30 selection:text-white">
-      {/* Strict 3-Zone Top Bar Contract + Scroll Progress Light Rail */}
-      <header className="sticky top-0 z-30 bg-[#06070C]/80 backdrop-blur-xl border-b border-white/10">
+    <div
+      ref={landingRootRef}
+      className="min-h-dvh bg-[#0B0C0E] text-[#F4F4F5] selection:bg-[#C9A25B]/25 selection:text-white"
+    >
+      {/* Strict 3-Zone Top Bar Contract — Solid Architectural Header */}
+      <header className="sticky top-0 z-30 bg-[#0B0C0E]/95 border-b border-white/[0.08]">
         <div className="mx-auto max-w-6xl h-16 px-4 sm:px-6 flex items-center justify-between gap-8">
           {/* Zone 1: Single Wordmark */}
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })}
-            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-lg font-semibold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
             Turno
           </button>
@@ -852,7 +866,7 @@ export function LandingShowcaseScreen({
           {/* Zone 2: 4 Clean Single-Line Nav Links */}
           <nav
             aria-label={isPt ? 'Navegação principal' : 'Navegación principal'}
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300"
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#8E94A0]"
           >
             {[
               { id: 'que-resuelve', label: isPt ? 'O que resolve' : 'Qué resuelve' },
@@ -864,7 +878,7 @@ export function LandingShowcaseScreen({
                 key={item.id}
                 type="button"
                 onClick={() => scrollToSection(item.id)}
-                className="relative py-1 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-px after:bg-[#E5B96F] after:scale-x-0 hover:after:scale-x-100 after:transition-transform after:duration-200 after:origin-left"
+                className="relative py-1 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {item.label}
               </button>
@@ -873,26 +887,16 @@ export function LandingShowcaseScreen({
 
           {/* Zone 3: Single Primary Action */}
           <div className="shrink-0">
-            <motion.button
+            <button
               type="button"
-              whileHover={prefersReducedMotion ? undefined : { y: -1 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+              data-wow-magnetic
               onClick={canEnterWizardDirectly ? handlePrimaryConversion : () => scrollToSection('planes')}
-              className="landing-cta-futuristic h-10 px-4 rounded-lg bg-[#E5B96F] hover:bg-[#f0ca86] text-[#090A0F] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="wow-cta landing-cta-futuristic h-9 px-4 rounded-lg bg-[#C9A25B] hover:bg-[#D6B26E] text-[#0B0C0E] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isPt ? 'Testar 7 dias grátis' : 'Probar 7 días gratis'}
-            </motion.button>
+            </button>
           </div>
         </div>
-
-        {/* Precision Scroll Progress Light Rail */}
-        {!prefersReducedMotion && (
-          <motion.div
-            aria-hidden="true"
-            style={{ scaleX: scrollScaleX }}
-            className="h-[2px] w-full origin-left bg-gradient-to-r from-[#E5B96F]/40 via-[#E5B96F] to-[#FFF3D4]"
-          />
-        )}
       </header>
 
       <main className="pb-28">
@@ -979,10 +983,10 @@ export function LandingShowcaseScreen({
                   transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-slate-300"
                 >
-                  <p className="text-[#E5B96F] font-medium">
+                  <p className="text-xs font-medium tracking-wide uppercase text-[#C9A25B]">
                     {isPt
-                      ? 'Agendamento automático + IA · Barbearias, Salões, Spas e Clínicas'
-                      : 'Agendamiento automático + IA · Barberías, Salones, Spas y Clínicas'}
+                      ? 'Agendamento 24/7 · Barbearias, Salões, Spas e Clínicas'
+                      : 'Agendamiento 24/7 · Barberías, Salones, Spas y Clínicas'}
                   </p>
                   <div className="inline-flex items-center gap-2 text-xs text-slate-400">
                     <Globe className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1039,7 +1043,7 @@ export function LandingShowcaseScreen({
                   className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl"
                 >
                   {isPt
-                    ? 'Agenda 24/7, escáner de comprovantes com IA, diretório de clientes com WhatsApp em 1 toque, catálogo de produtos Auto-Estúdio e finanças da equipe — tudo em um único link.'
+                    ? 'Agenda 24/7, leitor de comprovantes com IA, lista de clientes com WhatsApp em 1 toque, catálogo de produtos Auto-Estúdio e finanças da equipe — tudo em um único link.'
                     : 'Agenda 24/7, escáner de comprobantes con IA, directorio de clientes con WhatsApp en 1 toque, catálogo de productos Auto-Estudio y finanzas de equipo — todo en un solo enlace.'}
                 </motion.p>
 
@@ -1211,10 +1215,46 @@ export function LandingShowcaseScreen({
               language={language}
               selectedNiche={selectedNiche}
               onSelectNiche={setSelectedNiche}
-              onOpenFullBookingDemo={() => navigate({ screen: 'booking', slug: business.slug })}
+              onOpenFullBookingDemo={() => navigate({ screen: 'booking', slug: 'negocio-demo' })}
             />
           </div>
         </section>
+
+        {/* ==================== 1B. MAGIC UI INFINITE 8-NICHE MARQUEE ==================== */}
+        <div className="border-b border-white/[0.08] bg-[#080A11]/90 py-3.5">
+          <Marquee durationSec={32}>
+            {NICHE_LIST.map((nicheId) => {
+              const cfg = getNicheConfig(nicheId);
+              return (
+                <button
+                  key={nicheId}
+                  type="button"
+                  onClick={() => {
+                    setSelectedNiche(nicheId);
+                    scrollToSection('demo-en-vivo');
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-slate-200 hover:text-[#E5B96F] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full bg-[#E5B96F]"
+                    aria-hidden="true"
+                  />
+                  <span>{cfg.label[language]}</span>
+                </button>
+              );
+            })}
+          </Marquee>
+        </div>
+
+        {/* ==================== 3A. LIVE 6-TEMPLATE × 8-NICHE LANDING SHOWCASE ==================== */}
+        <LandingTemplatesShowcase
+          language={language}
+          selectedNiche={selectedNiche}
+          onSelectNiche={setSelectedNiche}
+          onStartTrial={
+            canEnterWizardDirectly ? handlePrimaryConversion : () => scrollToSection('planes')
+          }
+        />
 
         {/* ==================== 3B. INTERACTIVE ROI SAVINGS CALCULATOR ==================== */}
         <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-24">
@@ -1239,7 +1279,7 @@ export function LandingShowcaseScreen({
             >
               <p className="text-xs sm:text-sm font-medium text-[#E5B96F]">
                 {isPt
-                  ? 'Prova grátis de 7 dias + Membresia simples'
+                  ? 'Teste grátis de 7 dias + Assinatura simples'
                   : 'Prueba gratis de 7 días + Membresía sin letras chicas'}
               </p>
               <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-white [text-wrap:balance]">
@@ -1252,7 +1292,7 @@ export function LandingShowcaseScreen({
             {/* Interactive 4-Duration Selector */}
             <div
               role="radiogroup"
-              aria-label={isPt ? 'Duração da membresia' : 'Duración de membresía'}
+              aria-label={isPt ? 'Duração da assinatura' : 'Duración de membresía'}
               className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-[#0D1019] border border-white/10 gap-1"
             >
               {BILLING_PLANS.map((plan) => {
@@ -1291,10 +1331,10 @@ export function LandingShowcaseScreen({
             </div>
           </div>
 
-          {/* Primary All-Inclusive Membership Surface with Rotating Light Beam */}
-          <div className="landing-beam-shell shadow-[0_30px_90px_-28px_rgba(0,0,0,0.85)]">
-            <div className="landing-beam-rotor" aria-hidden="true" />
-            <SpotlightCard className="relative rounded-[1.18rem] bg-[#0C0F18] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Primary All-Inclusive Membership Surface with Magic UI Border Beam */}
+          <div className="relative rounded-[1.25rem] p-[1.5px] shadow-[0_30px_90px_-28px_rgba(0,0,0,0.85)]">
+            <BorderBeam colorFrom="#E5B96F" colorTo="#34D399" />
+            <SpotlightCard className="relative z-10 rounded-[1.18rem] bg-[#0C0F18] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
               {/* Left: Animated Price Breakdown & CTA */}
               <div className="relative z-10 lg:col-span-6 space-y-6">
                 <div className="space-y-1.5">
@@ -1575,46 +1615,88 @@ export function LandingShowcaseScreen({
           </div>
         </section>
 
-        {/* ==================== 6. QUIET FOOTER ==================== */}
-        <footer className="border-t border-white/10">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-400">
-            <div className="flex items-center gap-3">
-              <span className="font-display text-sm font-semibold text-white">Turno</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {isPt
-                  ? 'Reservas automáticas para negócios locais'
-                  : 'Reservas automáticas para negocios locales'}
-              </span>
+        {/* ==================== 6. QUIET FOOTER (Meta / Google Ads + LGPD Ready) ==================== */}
+        <footer className="border-t border-white/[0.08]">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col gap-5 text-xs text-[#8E94A0]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="font-display text-sm font-semibold text-white">Turno</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {isPt
+                    ? 'Reservas automáticas para negócios locais'
+                    : 'Reservas automáticas para negocios locales'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5">
+                <button
+                  type="button"
+                  onClick={() => navigate({ screen: 'booking', slug: business.slug })}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  {isPt ? 'Ver demo de cliente' : 'Ver demo de cliente'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ screen: 'admin', slug: business.slug })}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  {isPt ? 'Painel de negócio' : 'Panel de negocio'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ screen: 'sistema' })}
+                  className="inline-flex items-center gap-1 hover:text-[#C9A25B] transition-colors cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>/sistema</span>
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-5">
-              <button
-                type="button"
-                onClick={() => navigate({ screen: 'booking', slug: business.slug })}
-                className="hover:text-white transition-colors cursor-pointer"
-              >
-                Ver demo de cliente
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate({ screen: 'admin', slug: business.slug })}
-                className="hover:text-white transition-colors cursor-pointer"
-              >
-                {isPt ? 'Painel de negócio' : 'Panel de negocio'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate({ screen: 'sistema' })}
-                className="inline-flex items-center gap-1 hover:text-[#E5B96F] transition-colors cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>/sistema</span>
-              </button>
+            <div className="pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-[#8E94A0]">
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc('privacy')}
+                  className="hover:text-white underline-offset-4 hover:underline transition-colors cursor-pointer"
+                >
+                  {isPt ? 'Política de Privacidade (LGPD)' : 'Política de Privacidad (LGPD)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc('terms')}
+                  className="hover:text-white underline-offset-4 hover:underline transition-colors cursor-pointer"
+                >
+                  {isPt ? 'Termos de Uso' : 'Términos de Uso'}
+                </button>
+                {cleanDigits(salesWhatsapp) && (
+                  <a
+                    href={salesWhatsAppHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#C9A25B] hover:underline"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isPt ? 'Suporte via WhatsApp' : 'Soporte por WhatsApp'}</span>
+                  </a>
+                )}
+              </div>
+              <span className="font-mono text-[11px] text-[#6B7280]">
+                © {new Date().getFullYear()} Turno · agenda.sorocuba.com.br
+              </span>
             </div>
           </div>
         </footer>
       </main>
+
+      <LegalModal
+        doc={legalDoc}
+        language={language}
+        supportWhatsappHref={cleanDigits(salesWhatsapp) ? salesWhatsAppHref : undefined}
+        onClose={() => setLegalDoc(null)}
+      />
     </div>
   );
 }

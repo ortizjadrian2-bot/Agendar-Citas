@@ -169,13 +169,13 @@ export function AnimatedEarningsCounter({
       </div>
 
       {/* Big Hero Currency Display with Spring Impulse & Floating +Delta */}
-      <div className="relative mt-2.5 flex items-baseline justify-end sm:justify-between gap-3">
+      <div className="relative mt-2.5 flex items-baseline justify-start sm:justify-between gap-3">
         <motion.div
           key={`amt-${pulseKey}`}
           initial={pulseKey > 0 ? { scale: 1.09, y: -2 } : false}
           animate={{ scale: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-          className="niche-display text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums leading-none"
+          className="niche-display text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums leading-none [font-feature-settings:'zero'_0]"
         >
           <AnimatedMoneyFigure value={activeAmount} language={language} />
         </motion.div>

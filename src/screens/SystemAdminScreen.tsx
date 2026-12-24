@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { toast } from 'sonner';
 import {
+  Activity,
   AlertTriangle,
   Ban,
   Check,
@@ -9,6 +12,7 @@ import {
   Clock,
   Cloud,
   CloudOff,
+  Command as CommandIcon,
   Copy,
   CreditCard,
   Download,
@@ -20,8 +24,13 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Menu,
   MessageCircle,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
+  Radar,
   RefreshCw,
   ScrollText,
   Search,
@@ -31,12 +40,18 @@ import {
   Trash2,
   Unlock,
   UploadCloud,
+  X,
   XCircle,
 } from 'lucide-react';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { PlatformBillingConsole } from '../components/PlatformBillingConsole';
 import { SystemChatTab } from '../components/SystemChatTab';
+import { SystemCommandPalette } from '../components/SystemCommandPalette';
+import { SystemProspectsTab } from '../components/SystemProspectsTab';
+import { downloadRecordsAsCsv } from '../utils/csvExport';
 import { getTrialDaysRemaining } from '../config/pricing';
 import { useApp } from '../context/AppContext';
+import { useViewTransition } from '../hooks/useTurnoMotion';
 import { subscribeSuperAdminSupportThreads } from '../services/chatService';
 import type {
   AppLanguage,
@@ -57,7 +72,7 @@ function getHoldRemainingSeconds(hold: PaymentHold, nowMs: number): number {
   return Math.max(0, Math.ceil((new Date(hold.expiresAt).getTime() - nowMs) / 1000));
 }
 
-type SystemTab = 'businesses' | 'messages' | 'billing' | 'invites' | 'payments' | 'logs';
+type SystemTab = 'businesses' | 'prospects' | 'messages' | 'billing' | 'invites' | 'payments' | 'logs';
 type BusinessFilter = 'all' | 'active' | 'suspended' | 'pending';
 type InviteFilter = 'all' | 'available' | 'used' | 'inactive';
 
@@ -134,6 +149,7 @@ export function SystemAdminScreen() {
     resetBusinessOwnerPin,
     resetProfessionalPin,
     toggleBusinessSuspension,
+    deleteBusinessPermanently,
     forceReleaseAppointment,
     forceReleasePaymentHold,
     approvePendingPayment,
@@ -159,17 +175,63 @@ export function SystemAdminScreen() {
 
   // --- Console state ---
   const [activeTab, setActiveTab] = useState<SystemTab>('businesses');
+  const systemMainRef = useRef<HTMLElement | null>(null);
+  useViewTransition(systemMainRef, activeTab, { scrollTop: false, staggerChildren: true });
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [unreadSupportChats, setUnreadSupportChats] = useState(0);
+  const [prospectsCount, setProspectsCount] = useState(0);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [vpsHealth, setVpsHealth] = useState<{
+    ok?: boolean;
+    journalMode?: string;
+    totalModels?: number;
+  } | null>(null);
 
   useEffect(() => {
-    return subscribeSuperAdminSupportThreads((threads) => {
-      const total = threads.reduce((sum, t) => sum + (t.unreadByAdmin ?? 0), 0);
-      setUnreadSupportChats(total);
-    });
-  }, []);
+    if (!systemToken) return;
+    fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { ok?: boolean; storage?: { journalMode?: string }; ai?: { totalModels?: number } } | null) => {
+        if (d) {
+          setVpsHealth({
+            ok: d.ok,
+            journalMode: d.storage?.journalMode,
+            totalModels: d.ai?.totalModels,
+          });
+        }
+      })
+      .catch(() => undefined);
+  }, [systemToken]);
+
+  const handleExportBusinessesCsv = () => {
+    downloadRecordsAsCsv(
+      `turno-negocios-${new Date().toISOString().slice(0, 10)}.csv`,
+      businesses.map((b) => ({
+        Nombre: b.name,
+        Slug: `/b/${b.slug}`,
+        Categoria: b.category,
+        Estado: b.status ?? 'active',
+        Suscripcion: b.subscriptionStatus ?? 'trial',
+        Idioma: b.language ?? 'es',
+        WhatsApp: b.whatsapp,
+        CitasActivas: businessMetrics.get(b.id)?.activeCount ?? 0,
+      }))
+    );
+    showToast('Listado de negocios exportado a CSV.');
+  };
+
+  useEffect(() => {
+    if (!systemToken) return;
+    return subscribeSuperAdminSupportThreads(
+      (threads) => {
+        const total = threads.reduce((sum, t) => sum + (t.unreadByAdmin ?? 0), 0);
+        setUnreadSupportChats(total);
+      },
+      { systemToken }
+    );
+  }, [systemToken]);
 
   // Module 1: Businesses
   const [bizSearch, setBizSearch] = useState('');
@@ -178,6 +240,8 @@ export function SystemAdminScreen() {
   const [customOwnerPinByBiz, setCustomOwnerPinByBiz] = useState<Record<string, string>>({});
   const [suspendReasonByBiz, setSuspendReasonByBiz] = useState<Record<string, string>>({});
   const [confirmSuspendBizId, setConfirmSuspendBizId] = useState<string | null>(null);
+  const [confirmDeleteBizId, setConfirmDeleteBizId] = useState<string | null>(null);
+  const [deletingBizId, setDeletingBizId] = useState<string | null>(null);
   const [lastResetPinInfo, setLastResetPinInfo] = useState<{ bizId: string; label: string; pin: string } | null>(null);
 
   // Module 2: Invites
@@ -197,8 +261,11 @@ export function SystemAdminScreen() {
   const [logBizFilter, setLogBizFilter] = useState<string>('all');
   const [logCategoryFilter, setLogCategoryFilter] = useState<SystemLogCategory | 'all'>('all');
   const [logSearch, setLogSearch] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const showToast = (msg: string) => {
+    toast.success(msg);
     setFeedbackMsg(msg);
     window.setTimeout(() => {
       setFeedbackMsg((curr) => (curr === msg ? null : curr));
@@ -377,10 +444,10 @@ export function SystemAdminScreen() {
       }
       if (!q) return true;
       return (
-        biz.name.toLowerCase().includes(q) ||
-        biz.slug.toLowerCase().includes(q) ||
-        biz.whatsapp.toLowerCase().includes(q) ||
-        biz.category.toLowerCase().includes(q)
+        (biz.name || '').toLowerCase().includes(q) ||
+        (biz.slug || '').toLowerCase().includes(q) ||
+        (biz.whatsapp || '').toLowerCase().includes(q) ||
+        (biz.category || '').toLowerCase().includes(q)
       );
     });
   }, [businesses, bizSearch, bizFilter, businessMetrics]);
@@ -402,9 +469,9 @@ export function SystemAdminScreen() {
       if (logCategoryFilter !== 'all' && entry.category !== logCategoryFilter) return false;
       if (!q) return true;
       return (
-        entry.summary.toLowerCase().includes(q) ||
-        entry.action.toLowerCase().includes(q) ||
-        entry.actor.toLowerCase().includes(q) ||
+        (entry.summary || '').toLowerCase().includes(q) ||
+        (entry.action || '').toLowerCase().includes(q) ||
+        (entry.actor || '').toLowerCase().includes(q) ||
         (entry.businessName || '').toLowerCase().includes(q)
       );
     });
@@ -480,7 +547,7 @@ export function SystemAdminScreen() {
   if (!systemToken) {
     return (
       <div className="min-h-dvh bg-[#0B0D14] text-slate-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-xl bg-[#11141D] border border-white/10 p-6 space-y-5">
+        <div className="w-full max-w-md rounded-2xl bg-[#11141D] border border-white/10 p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-[#E5B96F]/15 border border-[#E5B96F]/30 flex items-center justify-center text-[#E5B96F]">
@@ -575,7 +642,7 @@ export function SystemAdminScreen() {
             >
               Volver a la portada
             </button>
-            <span className="font-mono text-[11px] text-slate-500">Sesión en memoria</span>
+            <span className="font-mono text-[11px] text-slate-500">Sesión de esta pestaña</span>
           </div>
         </div>
       </div>
@@ -587,14 +654,24 @@ export function SystemAdminScreen() {
     (p) => p.status === 'pending_review'
   ).length;
 
-  const navItems: Array<{ id: SystemTab; label: string; count: number; alert?: boolean; icon: typeof Store }> = [
-    { id: 'businesses', label: 'Negocios', count: businesses.length, icon: Store },
+  const navItems: Array<{
+    id: SystemTab;
+    label: string;
+    count: number;
+    alert?: boolean;
+    icon: typeof Store;
+    group: 'ventas' | 'operacion' | 'sistema';
+  }> = [
+    { id: 'businesses', label: 'Negocios', count: businesses.length, icon: Store, group: 'ventas' },
+    { id: 'prospects', label: 'Prospección', count: prospectsCount, icon: Radar, group: 'ventas' },
+    { id: 'invites', label: 'Invitaciones', count: availableInvitesCount, icon: Link2, group: 'ventas' },
     {
       id: 'messages',
       label: 'Mensajes',
       count: unreadSupportChats,
       alert: unreadSupportChats > 0,
       icon: MessageCircle,
+      group: 'operacion',
     },
     {
       id: 'billing',
@@ -602,111 +679,180 @@ export function SystemAdminScreen() {
       count: pendingSubPaymentsCount,
       alert: pendingSubPaymentsCount > 0,
       icon: CreditCard,
+      group: 'operacion',
     },
-    { id: 'invites', label: 'Invitaciones', count: availableInvitesCount, icon: Link2 },
     {
       id: 'payments',
       label: 'Pagos y Bloqueos',
       count: pendingOpsCount,
       alert: pendingOpsCount > 0,
       icon: ShieldAlert,
+      group: 'operacion',
     },
-    { id: 'logs', label: 'Bitácora', count: systemLogs.length, icon: ScrollText },
+    { id: 'logs', label: 'Bitácora', count: systemLogs.length, icon: ScrollText, group: 'sistema' },
   ];
+
+  const navGroups: Array<{ id: 'ventas' | 'operacion' | 'sistema'; label: string; items: typeof navItems }> = [
+    { id: 'ventas', label: 'Ventas', items: [] },
+    { id: 'operacion', label: 'Operación', items: [] },
+    { id: 'sistema', label: 'Sistema', items: [] },
+  ];
+  for (const item of navItems) {
+    navGroups.find((g) => g.id === item.group)?.items.push(item);
+  }
 
   const activeNavMeta = navItems.find((n) => n.id === activeTab)!;
 
+  // One nav renderer for the mobile drawer and the desktop sidebar, so both stay identical
+  const renderNav = (onNavigate?: () => void) =>
+    navGroups.map((group) => (
+      <div key={group.id} className="space-y-1">
+        <p className="px-3 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          {group.label}
+        </p>
+        {group.items.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(item.id);
+                onNavigate?.();
+              }}
+              className={`w-full h-10 px-3 rounded-lg flex items-center justify-between text-sm transition-colors cursor-pointer ${
+                active
+                  ? 'bg-white/10 text-white font-semibold'
+                  : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200 font-medium'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 truncate">
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#E5B96F]' : ''}`} />
+                <span className="truncate">{item.label}</span>
+              </span>
+              <span
+                className={`text-xs font-mono tabular-nums px-1.5 py-0.5 rounded ${
+                  item.alert
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : active
+                      ? 'bg-white/10 text-slate-200'
+                      : 'text-slate-500'
+                }`}
+              >
+                {item.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    ));
+
   return (
-    <div className="min-h-dvh bg-[#0B0D14] text-slate-100 flex flex-col lg:flex-row">
-      {/* Desktop Left Sidebar (240px) */}
-      <aside className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col bg-[#0E1118] border-r border-white/10">
-        <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-md bg-[#E5B96F] text-[#090A0F] flex items-center justify-center font-bold text-xs shrink-0">
-              TS
+    <div className="min-h-dvh bg-[#0B0C0E] text-[#F4F4F5] flex flex-col lg:flex-row">
+      {/* Mobile Slide-Over Left Drawer */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <button
+            type="button"
+            aria-label="Cerrar menú"
+            onClick={() => setMobileDrawerOpen(false)}
+            className="fixed inset-0 bg-black/70"
+          />
+          <aside className="relative z-10 w-72 max-w-[82vw] h-full bg-[#121418] border-r border-white/[0.08] flex flex-col">
+            <div className="h-16 px-4 border-b border-white/[0.08] flex items-center justify-between">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-[3px] bg-[#C9A25B] shrink-0" aria-hidden="true" />
+                <div className="flex items-baseline gap-1.5 min-w-0">
+                  <p className="font-display text-sm font-semibold text-white truncate">Turno</p>
+                  <p className="text-[11px] text-[#8E94A0] font-mono truncate">/sistema</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar menú"
+                onClick={() => setMobileDrawerOpen(false)}
+                className="h-8 w-8 rounded-lg border border-white/[0.08] text-[#8E94A0] hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-white truncate">Turno Sistema</p>
-              <p className="text-[11px] text-slate-400 font-mono truncate">/sistema</p>
+
+            <nav className="p-2.5 space-y-1 flex-1 overflow-y-auto" aria-label="Módulos del sistema">
+              {renderNav(() => setMobileDrawerOpen(false))}
+            
+            </nav>
+
+            <div className="p-3 border-t border-white/10 space-y-2.5">
+              <div className="flex items-start gap-2 text-xs">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-emerald-400 font-medium">Servidor VPS activo</p>
+                  <p className="text-[11px] text-slate-400 truncate">Datos locales 100% propios</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  handleDownloadBackup();
+                }}
+                className="w-full h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/15 text-xs font-medium text-slate-200 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[#E5B96F]" />
+                <span>Descargar respaldo JSON</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  handleLockConsole();
+                }}
+                className="w-full h-9 px-3 rounded-lg border border-white/10 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-300 text-xs font-medium text-slate-400 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Bloquear /sistema</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Collapsible Left Sidebar — Stitch Architectural Rail */}
+      {sidebarOpen && (
+        <aside className="hidden lg:flex lg:w-[228px] lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto bg-[#121418] border-r border-white/[0.08]">
+        <div className="h-16 px-5 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#C9A25B] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <p className="font-display text-sm font-semibold text-white truncate">Turno</p>
+              <p className="text-[11px] text-[#8E94A0] font-mono truncate">/sistema</p>
             </div>
           </div>
         </div>
 
         <nav className="p-2.5 space-y-1 flex-1" aria-label="Módulos del sistema">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full h-10 px-3 rounded-lg flex items-center justify-between text-sm transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200 font-medium'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 truncate">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    item.alert ? 'text-amber-400 font-semibold' : 'text-slate-500'
-                  }`}
-                >
-                  {item.count}
-                </span>
-              </button>
-            );
-          })}
+          {renderNav()}
+        
         </nav>
 
-        {/* Cloud Sync Block in Sidebar Footer */}
+        {/* VPS Storage & Backup Block in Sidebar Footer */}
         <div className="p-3 border-t border-white/10 space-y-2.5">
-          {cloudSyncActive ? (
-            <>
-              <div className="flex items-start gap-2 text-xs">
-                <Cloud className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-emerald-400 font-medium">Firebase sincronizado</p>
-                  <p className="text-[11px] text-slate-400 truncate">{firebaseUser?.email}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handlePushCloud}
-                  disabled={cloudSyncBusy}
-                  className="flex-1 h-8 px-2 rounded-md bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <UploadCloud className="w-3.5 h-3.5" />
-                  Subir locales
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void disconnectSuperAdminCloud()}
-                  disabled={cloudSyncBusy}
-                  title="Desconectar Firebase"
-                  className="h-8 px-2 rounded-md bg-white/[0.04] hover:bg-white/10 border border-white/10 text-xs text-slate-400 hover:text-white cursor-pointer"
-                >
-                  <CloudOff className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void connectSuperAdminCloud()}
-              disabled={cloudSyncBusy}
-              className="w-full h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/15 text-xs font-medium text-slate-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Cloud className="w-4 h-4 text-[#E5B96F]" />
-              {cloudSyncBusy ? 'Conectando...' : 'Conectar nube Firebase'}
-            </button>
-          )}
-          {cloudError && <p className="text-[11px] text-red-400 leading-snug">{cloudError}</p>}
+          <div className="flex items-start gap-2 text-xs">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-emerald-400 font-medium">Servidor VPS activo</p>
+              <p className="text-[11px] text-slate-400 truncate">Datos locales 100% propios</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleDownloadBackup()}
+            className="w-full h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/15 text-xs font-medium text-slate-200 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[#E5B96F]" />
+            Descargar respaldo JSON
+          </button>
 
           <button
             type="button"
@@ -718,78 +864,81 @@ export function SystemAdminScreen() {
           </button>
         </div>
       </aside>
+      )}
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar (3-zone clean header) */}
-        <header className="h-14 px-4 lg:px-6 border-b border-white/10 bg-[#0E1118]/90 backdrop-blur-sm flex items-center justify-between gap-3 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="lg:hidden w-7 h-7 rounded-md bg-[#E5B96F] text-[#090A0F] flex items-center justify-center font-bold text-xs shrink-0">
-              TS
-            </span>
-            <h1 className="text-sm sm:text-base font-semibold text-white truncate">
+        {/* Top Operational Header — Stitch Style with Cmd+K bar */}
+        <header className="h-16 px-4 lg:px-8 border-b border-white/[0.08] bg-[#0B0C0E]/95 flex items-center justify-between gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label="Abrir menú lateral"
+              className="lg:hidden h-8 w-8 rounded-lg border border-white/[0.08] bg-[#121418] text-slate-200 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label={sidebarOpen ? 'Ocultar panel lateral' : 'Mostrar panel lateral'}
+              title={sidebarOpen ? 'Ocultar panel lateral' : 'Mostrar panel lateral'}
+              className="hidden lg:flex h-8 w-8 rounded-lg border border-white/[0.08] bg-[#121418] text-[#8E94A0] hover:text-white items-center justify-center shrink-0 cursor-pointer"
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
+            </button>
+            <h1 className="font-display text-sm sm:text-base font-semibold text-white truncate">
               {activeNavMeta.label}
             </h1>
-            <span className="text-xs font-mono tabular-nums text-slate-400">
-              {activeNavMeta.count}
-            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Mobile Cloud Sync toggle */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => (cloudSyncActive ? void handlePushCloud() : void connectSuperAdminCloud())}
-              disabled={cloudSyncBusy}
-              className="lg:hidden h-8 px-2.5 rounded-lg border border-white/15 bg-white/[0.04] text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setCmdOpen(true)}
+              className="turno-pressable h-9 px-3 rounded-lg bg-[#121418] hover:bg-[#181B21] border border-white/[0.08] text-xs text-[#8E94A0] hover:text-white inline-flex items-center gap-2 cursor-pointer"
+              title="Control rápido (Ctrl+K)"
             >
-              <Cloud className={`w-3.5 h-3.5 ${cloudSyncActive ? 'text-emerald-400' : 'text-[#E5B96F]'}`} />
-              <span>{cloudSyncActive ? 'Sync' : 'Nube'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('invites')}
-              className="h-8 px-3 rounded-lg bg-[#E5B96F] hover:bg-[#efc884] text-[#090A0F] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Nueva invitación
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLockConsole}
-              title="Bloquear /sistema"
-              className="lg:hidden h-8 w-8 rounded-lg border border-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
+              <Search className="w-3.5 h-3.5 text-[#8E94A0]" aria-hidden="true" />
+              <span className="hidden sm:inline">Buscar negocio o acción...</span>
+              <kbd className="hidden md:inline-flex px-1.5 py-0.5 rounded bg-[#0B0C0E] border border-white/[0.08] text-[10px] font-mono text-[#8E94A0]">
+                ⌘K
+              </kbd>
             </button>
           </div>
         </header>
 
-        {/* Mobile Module Switcher */}
-        <div className="lg:hidden border-b border-white/10 bg-[#0E1118] px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`h-8 px-3 rounded-md text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                  active ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
-                <span className={`font-mono tabular-nums ${item.alert ? 'text-amber-400' : 'text-slate-500'}`}>
-                  {item.count}
+        {vpsHealth?.ok && (
+          <div className="px-4 lg:px-8 pt-3 max-w-6xl w-full mx-auto">
+            <div className="rounded-xl bg-white/[0.025] border border-white/[0.08] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1.5 text-emerald-300 font-medium">
+                  <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                  VPS Online
                 </span>
+                <span>·</span>
+                <span>SQLite {(vpsHealth.journalMode ?? 'wal').toUpperCase()} + Litestream</span>
+                <span>·</span>
+                <span>{vpsHealth.totalModels ?? 15} modelos IA + Tesseract OCR</span>
+                <span>·</span>
+                <span>Auto-Estudio rembg</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportBusinessesCsv}
+                className="inline-flex items-center gap-1 text-slate-300 hover:text-[#E5B96F] font-medium cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>CSV</span>
               </button>
-            );
-          })}
-        </div>
+            </div>
+          </div>
+        )}
 
         {/* Inline Action Feedback Banner */}
         {feedbackMsg && (
@@ -811,7 +960,10 @@ export function SystemAdminScreen() {
         )}
 
         {/* Main Tab Content */}
-        <main className="flex-1 p-4 lg:p-6 max-w-6xl w-full space-y-5">
+        <main
+          ref={systemMainRef}
+          className="flex-1 min-w-0 overflow-x-hidden p-4 lg:p-8 w-full max-w-6xl mx-auto space-y-5"
+        >
           {/* ==================== MODULE 1: BUSINESSES & 1-CLICK RESCUE ==================== */}
           {activeTab === 'businesses' && (
             <section className="space-y-4">
@@ -828,7 +980,7 @@ export function SystemAdminScreen() {
                       className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#11141D] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#E5B96F]"
                     />
                   </div>
-                  <div className="flex items-center rounded-lg bg-[#11141D] border border-white/10 p-0.5 text-xs">
+                  <div className="flex items-center rounded-lg bg-[#11141D] border border-white/10 p-0.5 text-xs overflow-x-auto no-scrollbar">
                     {(
                       [
                         ['all', 'Todos'],
@@ -857,24 +1009,16 @@ export function SystemAdminScreen() {
                   <button
                     type="button"
                     onClick={() => navigate({ screen: 'crear', skipIntro: true })}
-                    className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Alta directa
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadBackup()}
-                    className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Respaldo global
                   </button>
                 </div>
               </div>
 
               {/* Businesses List */}
-              <div className="rounded-xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
+              <div className="rounded-2xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
                 {filteredBusinesses.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-400">
                     No hay negocios que coincidan con este filtro.
@@ -898,7 +1042,7 @@ export function SystemAdminScreen() {
                               <span className="text-sm font-semibold text-white truncate">
                                 {biz.name}
                               </span>
-                              <span className="font-mono text-xs text-slate-400">/{biz.slug}</span>
+                              <span className="font-mono text-xs text-slate-400">/b/{biz.slug}</span>
                               <span
                                 className={`inline-flex items-center gap-1.5 text-xs font-medium ${
                                   isSuspended ? 'text-red-400' : 'text-emerald-400'
@@ -918,7 +1062,8 @@ export function SystemAdminScreen() {
                               <span className="font-mono uppercase">{biz.language ?? 'es'}</span>
                               <span>·</span>
                               <span className="font-mono tabular-nums">
-                                {metrics?.activeCount ?? 0} citas activas
+                                {metrics?.activeCount ?? 0}{' '}
+                                {(metrics?.activeCount ?? 0) === 1 ? 'cita activa' : 'citas activas'}
                               </span>
                               <span>·</span>
                               <span
@@ -961,46 +1106,77 @@ export function SystemAdminScreen() {
                             </p>
                           </div>
 
-                          {/* 1-Click Row Actions */}
-                          <div className="flex items-center gap-2 flex-wrap shrink-0">
+                          {/* 1-Click Row Actions: Primary CTA + Clean Radix ⋯ Menu */}
+                          <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
                               onClick={() => enterSupportMode(biz.id)}
-                              className="h-8 px-3 rounded-lg bg-[#E5B96F] hover:bg-[#efc884] text-[#090A0F] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                              className="h-8 px-3 rounded-lg bg-[#E5B96F] hover:bg-[#efc884] text-[#090A0F] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             >
                               <Unlock className="w-3.5 h-3.5" />
                               Entrar sin PIN
                             </button>
 
-                            <a
-                              href={buildWhatsAppHref(
-                                biz.whatsapp,
-                                `Hola ${biz.name}, te escribo desde soporte de Turno.`
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs text-slate-200 flex items-center gap-1.5"
-                            >
-                              <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                              WhatsApp
-                            </a>
-
-                            <button
-                              type="button"
-                              onClick={() => setExpandedBizId(isExpanded ? null : biz.id)}
-                              className={`h-8 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1 cursor-pointer ${
-                                isExpanded
-                                  ? 'bg-white/10 border-white/20 text-white'
-                                  : 'bg-transparent border-white/10 text-slate-300 hover:bg-white/[0.04]'
-                              }`}
-                            >
-                              Rescate
-                              {isExpanded ? (
-                                <ChevronUp className="w-3.5 h-3.5" />
-                              ) : (
-                                <ChevronDown className="w-3.5 h-3.5" />
-                              )}
-                            </button>
+                            <DropdownMenu.Root>
+                              <DropdownMenu.Trigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={`Acciones de ${biz.name}`}
+                                  className="h-8 w-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </button>
+                              </DropdownMenu.Trigger>
+                              <DropdownMenu.Portal>
+                                <DropdownMenu.Content
+                                  align="end"
+                                  sideOffset={6}
+                                  className="z-50 min-w-[200px] rounded-xl border border-white/15 bg-[#151924] p-1.5 text-xs text-slate-200 shadow-2xl"
+                                >
+                                  <DropdownMenu.Item
+                                    onSelect={() => window.open(publicBookingUrl, '_blank', 'noopener,noreferrer')}
+                                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-white/10 cursor-pointer outline-none"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5 text-[#E5B96F]" />
+                                    <span>Abrir /b/{biz.slug}</span>
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Item
+                                    onSelect={() => {
+                                      void copyToClipboard(publicBookingUrl);
+                                      showToast(`Enlace /b/${biz.slug} copiado.`);
+                                    }}
+                                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-white/10 cursor-pointer outline-none"
+                                  >
+                                    <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Copiar enlace público</span>
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Item
+                                    onSelect={() =>
+                                      window.open(
+                                        buildWhatsAppHref(
+                                          biz.whatsapp,
+                                          `Hola ${biz.name}, te escribo desde soporte de Turno.`
+                                        ),
+                                        '_blank',
+                                        'noopener,noreferrer'
+                                      )
+                                    }
+                                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-white/10 cursor-pointer outline-none"
+                                  >
+                                    <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+                                    <span>Escribir por WhatsApp</span>
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Separator className="my-1 h-px bg-white/10" />
+                                  <DropdownMenu.Item
+                                    onSelect={() => setExpandedBizId(isExpanded ? null : biz.id)}
+                                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-white/10 cursor-pointer outline-none"
+                                  >
+                                    <KeyRound className="w-3.5 h-3.5 text-amber-300" />
+                                    <span>{isExpanded ? 'Ocultar rescate / PIN' : 'Rescate, PIN y suspensión'}</span>
+                                  </DropdownMenu.Item>
+                                </DropdownMenu.Content>
+                              </DropdownMenu.Portal>
+                            </DropdownMenu.Root>
                           </div>
                         </div>
 
@@ -1089,13 +1265,13 @@ export function SystemAdminScreen() {
                               </div>
 
                               {/* Professionals PIN Rescue */}
-                              {biz.professionals.length > 0 && (
+                              {(biz.professionals ?? []).length > 0 && (
                                 <div className="space-y-2 pt-3 border-t border-white/10">
                                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                    PIN de Profesionales ({biz.professionals.length})
+                                    PIN de Profesionales ({(biz.professionals ?? []).length})
                                   </h3>
                                   <div className="divide-y divide-white/10 rounded-lg border border-white/10 bg-[#11141D]">
-                                    {biz.professionals.map((pro) => (
+                                    {(biz.professionals ?? []).map((pro) => (
                                       <div
                                         key={pro.id}
                                         className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
@@ -1243,6 +1419,72 @@ export function SystemAdminScreen() {
                                     )}
                                   </div>
                                 )}
+
+                                {/* Permanent Delete Business (Root Wipe) */}
+                                <div className="pt-2.5 border-t border-white/10">
+                                  {confirmDeleteBizId === biz.id ? (
+                                    <div className="rounded-lg bg-red-950/50 border border-red-500/40 p-3 space-y-2.5">
+                                      <p className="text-xs text-red-200 leading-relaxed">
+                                        <strong>¿Eliminar "{biz.name}" de raíz?</strong> Se borrarán
+                                        permanentemente el negocio, su enlace{' '}
+                                        <span className="font-mono">/b/{biz.slug}</span>, todas sus
+                                        citas, bloqueos y notificaciones del servidor y la nube. Esta
+                                        acción no se puede deshacer.
+                                      </p>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={deletingBizId === biz.id}
+                                          onClick={() => {
+                                            setDeletingBizId(biz.id);
+                                            void deleteBusinessPermanently(biz.id).then((res) => {
+                                              setDeletingBizId(null);
+                                              if (res.ok) {
+                                                setConfirmDeleteBizId(null);
+                                                setExpandedBizId((curr) =>
+                                                  curr === biz.id ? null : curr
+                                                );
+                                                showToast(
+                                                  `"${biz.name}" eliminado de raíz permanentemente.`
+                                                );
+                                              } else {
+                                                showToast(
+                                                  res.error || 'No se pudo eliminar el negocio.'
+                                                );
+                                              }
+                                            });
+                                          }}
+                                          className="h-8 px-3 rounded-md bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                          {deletingBizId === biz.id
+                                            ? 'Eliminando...'
+                                            : 'Sí, eliminar de raíz'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={deletingBizId === biz.id}
+                                          onClick={() => setConfirmDeleteBizId(null)}
+                                          className="h-8 px-2.5 rounded-md border border-white/10 text-xs text-slate-300 hover:text-white cursor-pointer"
+                                        >
+                                          Cancelar
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setConfirmSuspendBizId(null);
+                                        setConfirmDeleteBizId(biz.id);
+                                      }}
+                                      className="h-8 px-3 rounded-md border border-rose-500/25 bg-rose-500/5 hover:bg-rose-500/15 text-rose-300 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      Eliminar negocio de raíz
+                                    </button>
+                                  )}
+                                </div>
                               </div>
 
                               {/* Stuck Appointments / Holds for this Business */}
@@ -1352,7 +1594,6 @@ export function SystemAdminScreen() {
             </section>
           )}
 
-          {/* ==================== MODULE 1B: PLATFORM BILLING & PLANS ==================== */}
           {/* ==================== MODULE 1B: REAL-TIME SUPPORT CHAT ==================== */}
           {activeTab === 'messages' && (
             <SystemChatTab onUnreadCountChange={setUnreadSupportChats} />
@@ -1365,7 +1606,7 @@ export function SystemAdminScreen() {
           {activeTab === 'invites' && (
             <section className="space-y-5">
               {/* Promotion & Sales WhatsApp Configuration Strip */}
-              <div className="rounded-xl bg-[#11141D] border border-white/10 p-4 space-y-4">
+              <div className="rounded-2xl bg-[#11141D] border border-white/10 p-4 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-semibold text-white">
@@ -1491,7 +1732,7 @@ export function SystemAdminScreen() {
               {/* Inline Generator Form */}
               <form
                 onSubmit={handleGenerateInvite}
-                className="rounded-xl bg-[#11141D] border border-white/10 p-4 space-y-4"
+                className="rounded-2xl bg-[#11141D] border border-white/10 p-4 space-y-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-white">
@@ -1568,7 +1809,8 @@ export function SystemAdminScreen() {
                 </div>
 
                 {/* Immediate Delivery Strip for newly generated invite */}
-                {newlyCreatedInvite && (
+                {newlyCreatedInvite &&
+                  invites.some((i) => i.token === newlyCreatedInvite.token && i.status === 'available') && (
                   <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="min-w-0 space-y-0.5">
                       <p className="text-xs font-semibold text-emerald-300">
@@ -1613,7 +1855,7 @@ export function SystemAdminScreen() {
               {/* Invite List & Filters */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center rounded-lg bg-[#11141D] border border-white/10 p-0.5 text-xs">
+                  <div className="flex items-center rounded-lg bg-[#11141D] border border-white/10 p-0.5 text-xs overflow-x-auto no-scrollbar">
                     {(
                       [
                         ['all', 'Todas'],
@@ -1641,7 +1883,7 @@ export function SystemAdminScreen() {
                   </span>
                 </div>
 
-                <div className="rounded-xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
+                <div className="rounded-2xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
                   {filteredInvites.length === 0 ? (
                     <div className="p-8 text-center text-sm text-slate-400">
                       Aún no hay invitaciones en esta vista. Genera una arriba para entregar el formulario /crear.
@@ -1793,7 +2035,7 @@ export function SystemAdminScreen() {
 
           {/* ==================== MODULE 3: GLOBAL PAYMENTS & HOLDS ==================== */}
           {activeTab === 'payments' && (
-            <section className="space-y-6">
+            <section className="space-y-5">
               {/* Sub-section A: Pending AI / Manual Payment Reviews across ALL businesses */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -1802,7 +2044,7 @@ export function SystemAdminScreen() {
                   </h2>
                 </div>
 
-                <div className="rounded-xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
+                <div className="rounded-2xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
                   {pendingPaymentAppointments.length === 0 ? (
                     <div className="p-8 text-center text-sm text-slate-400">
                       No hay comprobantes pendientes de aprobación en ningún negocio.
@@ -1934,7 +2176,7 @@ export function SystemAdminScreen() {
                   Espacios retenidos en checkout ahora ({activeHolds.length})
                 </h2>
 
-                <div className="rounded-xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
+                <div className="rounded-2xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
                   {activeHolds.length === 0 ? (
                     <div className="p-8 text-center text-sm text-slate-400">
                       No hay horarios retenidos esperando pago en este momento.
@@ -2069,7 +2311,7 @@ export function SystemAdminScreen() {
               </div>
 
               {/* Log Stream */}
-              <div className="rounded-xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
+              <div className="rounded-2xl bg-[#11141D] border border-white/10 divide-y divide-white/10 overflow-hidden">
                 {filteredLogs.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-400">
                     No hay eventos registrados con estos filtros.
@@ -2123,8 +2365,29 @@ export function SystemAdminScreen() {
               </div>
             </section>
           )}
+
+          {/* ==================== MODULE: PROSPECTION RADAR & DEMOS ==================== */}
+          {activeTab === 'prospects' && (
+            <SystemProspectsTab
+              systemToken={systemToken}
+              defaultSalesWhatsapp={salesWhatsapp}
+              onToast={showToast}
+              onProspectsCountChange={setProspectsCount}
+            />
+          )}
         </main>
       </div>
+
+      <SystemCommandPalette
+        open={cmdOpen}
+        onOpenChange={setCmdOpen}
+        businesses={businesses}
+        onSelectTab={setActiveTab}
+        onEnterSupportMode={enterSupportMode}
+        onDownloadBackup={handleDownloadBackup}
+        onExportBusinessesCsv={handleExportBusinessesCsv}
+        onExportLogsCsv={handleExportLogsCsv}
+      />
     </div>
   );
 }

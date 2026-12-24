@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Calculator, ShieldCheck, TrendingUp } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { formatPlanMoney } from '../config/pricing';
+import { NumberTicker } from './MagicUiPrimitives';
 import type { AppLanguage } from '../types';
 
 interface LandingRoiCalculatorProps {
@@ -143,7 +144,11 @@ export function LandingRoiCalculator({
               </p>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="font-mono text-3xl sm:text-4xl font-bold text-rose-300 tabular-nums tracking-tight">
-                  {formatPlanMoney(monthlyLost, language)}
+                  <NumberTicker
+                    value={Math.round(monthlyLost)}
+                    prefix={isPt ? 'R$ ' : '$'}
+                    locale={isPt ? 'pt-BR' : 'es-MX'}
+                  />
                 </span>
                 <span className="text-xs text-slate-400">
                   / {isPt ? 'mês' : 'mes'}
@@ -176,7 +181,7 @@ export function LandingRoiCalculator({
                   {isPt ? 'Ganho líquido anual estimado' : 'Dinero recuperado en 1 año'}
                 </span>
                 <span className="font-mono text-xl font-bold text-[#E5B96F] tabular-nums">
-                  +{formatPlanMoney(yearlyRecovered, language)}
+                  +{formatPlanMoney(isPt ? netMonthlyGain * 12 : yearlyRecovered, language)}
                 </span>
               </div>
             </div>
@@ -191,7 +196,7 @@ export function LandingRoiCalculator({
                       {appointmentsToPayForItself}{' '}
                       {appointmentsToPayForItself === 1 ? 'falta' : 'faltas'}
                     </strong>{' '}
-                    por mês, o Turno já se paga sozinho e sobram{' '}
+                    por mês, o Turno já se paga sozinho. Com a recuperação estimada, sobram{' '}
                     <strong className="text-white">
                       {formatPlanMoney(netMonthlyGain, language)}/mês
                     </strong>{' '}
@@ -204,7 +209,7 @@ export function LandingRoiCalculator({
                       {appointmentsToPayForItself}{' '}
                       {appointmentsToPayForItself === 1 ? 'falta' : 'faltas'}
                     </strong>{' '}
-                    al mes, Turno se paga solo y te deja{' '}
+                    al mes, Turno se paga solo. Con la recuperación estimada te quedan{' '}
                     <strong className="text-white">
                       +{formatPlanMoney(netMonthlyGain, language)}/mes
                     </strong>{' '}

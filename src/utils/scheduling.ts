@@ -129,15 +129,11 @@ export function addMinutesToTime(time: string, durationMin: number): string {
   return minutesToTime(timeToMinutes(time) + durationMin);
 }
 
-/** Formats "09:00" -> "9am", "10:30" -> "10:30am", "13:00" -> "1pm", "14:30" -> "2:30pm" */
+/** Formats "09:00" -> "09:00" (24h clean format for Brazil & LatAm) */
 export function formatCompact12h(time24: string): string {
   const [hRaw, mRaw] = time24.split(':').map(Number);
-  const suffix = hRaw >= 12 ? 'pm' : 'am';
-  const h12 = hRaw % 12 === 0 ? 12 : hRaw % 12;
-  if (mRaw === 0) {
-    return `${h12}${suffix}`;
-  }
-  return `${h12}:${String(mRaw).padStart(2, '0')}${suffix}`;
+  if (!Number.isFinite(hRaw) || !Number.isFinite(mRaw)) return time24;
+  return `${String(hRaw).padStart(2, '0')}:${String(mRaw).padStart(2, '0')}`;
 }
 
 export function formatTimeRange(startTime: string, endTime: string): string {
@@ -439,8 +435,35 @@ export function getTimeSlotsForDay(
 
   const slots: TimeSlotOption[] = [];
   const step = 30;
+  const candidateStartSet = new Set<number>();
 
   for (let start = openMin; start + durationMin <= closeMin; start += step) {
+    candidateStartSet.add(start);
+  }
+  // Also consider exact end times of existing bookings, holds, breaks, and manual blocks
+  // so continuous gaps like 10:15 -> 12:00 (1h 45min) are never missed.
+  for (const appt of activeBookings) {
+    const endM = timeToMinutes(appt.endTime);
+    if (endM >= openMin && endM + durationMin <= closeMin) candidateStartSet.add(endM);
+  }
+  for (const hold of activeHolds) {
+    const endM = timeToMinutes(hold.endTime);
+    if (endM >= openMin && endM + durationMin <= closeMin) candidateStartSet.add(endM);
+  }
+  for (const brk of activeBreaks) {
+    if (brk.endMin >= openMin && brk.endMin + durationMin <= closeMin) {
+      candidateStartSet.add(brk.endMin);
+    }
+  }
+  for (const blk of manualBlocks) {
+    if (blk.endMin >= openMin && blk.endMin + durationMin <= closeMin) {
+      candidateStartSet.add(blk.endMin);
+    }
+  }
+
+  const candidateStarts = Array.from(candidateStartSet).sort((a, b) => a - b);
+
+  for (const start of candidateStarts) {
     const end = start + durationMin;
     const startStr = minutesToTime(start);
     const endStr = minutesToTime(end);
@@ -585,10 +608,14 @@ export function calculatePaymentDue(
   }
 }
 
-export function formatHumanDate(dateISO: string, lang: AppLanguage = 'es'): string {
+export function formatHumanDate(
+  dateISO: string,
+  lang: AppLanguage = 'es',
+  timeZone?: string
+): string {
   const loc = DATE_STRINGS[lang];
-  const todayISO = getLocalDateISO(0);
-  const tomorrowISO = getLocalDateISO(1);
+  const todayISO = getLocalDateISO(0, timeZone);
+  const tomorrowISO = getLocalDateISO(1, timeZone);
   const date = parseLocalDateISO(dateISO);
   const weekday = loc.fullWeekdays[date.getDay()];
   const day = date.getDate();
@@ -610,6 +637,35 @@ export function formatShortDate(dateISO: string, lang: AppLanguage = 'es'): stri
   if (dateISO === tomorrowISO) return loc.tomorrow;
   const date = parseLocalDateISO(dateISO);
   return `${loc.shortWeekdays[date.getDay()]} ${date.getDate()} ${loc.shortMonths[date.getMonth()]}`;
+}
+
+const BRAZIL_TIMEZONE_PREFIXES = [
+  'America/Sao_Paulo',
+  'America/Fortaleza',
+  'America/Recife',
+  'America/Bahia',
+  'America/Manaus',
+  'America/Belem',
+  'America/Cuiaba',
+  'America/Campo_Grande',
+  'America/Porto_Velho',
+  'America/Boa_Vista',
+  'America/Rio_Branco',
+  'America/Maceio',
+  'America/Araguaina',
+  'America/Santarem',
+  'America/Noronha',
+  'Brazil/',
+];
+
+export function isBrazilBusiness(business: Pick<BusinessConfig, 'language' | 'timezone' | 'whatsapp' | 'payment'>): boolean {
+  if (business.language === 'pt-BR') return true;
+  if (business.payment?.acceptedMethods?.includes('pix')) return true;
+  if (business.whatsapp?.replace(/\s+/g, '').startsWith('+55')) return true;
+  if (business.timezone && BRAZIL_TIMEZONE_PREFIXES.some((p) => business.timezone.startsWith(p))) {
+    return true;
+  }
+  return false;
 }
 
 export function getCurrencySymbol(lang: AppLanguage = 'es'): string {

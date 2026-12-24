@@ -1,0 +1,235 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atelier Vernis â€” SalÃ³n de UÃ±as BotÃ¡nico en Madrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-vernis-bg text-vernis-ink font-sans-clean antialiased selection:bg-vernis-accent selection:text-vernis-surface">
+  <div class="min-h-screen flex flex-col">
+    <!-- Airy Porcelain Header -->
+    <header class="border-b border-vernis-border bg-vernis-bg/95 sticky top-0 z-30">
+      <div class="max-w-template mx-auto px-14 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-6">
+          <a href="#" class="font-vernis-display text-3xl font-medium tracking-tight text-vernis-ink">
+            Atelier Vernis
+          </a>
+          <span class="font-mono text-xs uppercase tracking-widest text-vernis-muted">ChamberÃ­ Â· Madrid</span>
+        </div>
+
+        <nav class="flex items-center gap-10">
+          <a href="#tratamientos" class="text-sm text-vernis-muted hover:text-vernis-ink transition-colors">Tratamientos</a>
+          <a href="#estudio" class="text-sm text-vernis-muted hover:text-vernis-ink transition-colors">El Estudio</a>
+          <a href="#reserva" class="text-sm text-vernis-muted hover:text-vernis-ink transition-colors">Horarios</a>
+          <a href="#reserva" class="bg-vernis-accent text-vernis-surface px-7 py-2.5 rounded-full text-sm font-medium hover:opacity-90 transition-opacity">
+            Reservar SesiÃ³n
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Gallery-Airy Split Hero -->
+      <section class="border-b border-vernis-border">
+        <div class="max-w-template mx-auto px-14 py-16 grid grid-cols-12 gap-14 items-center">
+          <!-- Left Editorial Copy (6 cols) -->
+          <div class="col-span-6 flex flex-col gap-8">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-px bg-vernis-accent"></span>
+              <span class="font-mono text-xs uppercase tracking-widest text-vernis-accent">Cuidado BotÃ¡nico &amp; Color Mineral</span>
+            </div>
+
+            <h1 class="font-vernis-display text-7xl leading-none font-normal text-vernis-ink text-balance">
+              Manicura de autor en <em class="italic text-vernis-accent font-normal">porcelana viva</em>.
+            </h1>
+
+            <p class="text-base leading-relaxed text-vernis-muted max-w-prose text-pretty">
+              Un estudio luminoso concebido como galerÃ­a tranquila. Trabajamos sin tornos agresivos ni olores quÃ­micos, con esmaltes veganos transpirables, rituales japoneses de queratina y pedicura terapÃ©utica en sillones de lino.
+            </p>
+
+            <div class="flex items-center gap-6 pt-2">
+              <a href="#reserva" class="bg-vernis-accent text-vernis-surface px-8 py-3.5 rounded-full text-sm font-medium hover:opacity-90 transition-opacity inline-flex items-center gap-2.5">
+                <span>Reservar Cita</span>
+                <span class="material-symbols-outlined text-base">arrow_forward</span>
+              </a>
+              <a href="#tratamientos" class="border border-vernis-border bg-vernis-surface text-vernis-ink px-7 py-3.5 rounded-full text-sm font-medium hover:border-vernis-accent transition-colors">
+                Ver Carta
+              </a>
+            </div>
+
+            <div class="pt-6 border-t border-vernis-border grid grid-cols-3 gap-6">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs text-vernis-muted uppercase">FÃ³rmulas</span>
+                <span class="text-sm font-medium text-vernis-ink">100% 10-Free</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs text-vernis-muted uppercase">EsterilizaciÃ³n</span>
+                <span class="text-sm font-medium text-vernis-ink">Autoclave ClÃ­nico</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs text-vernis-muted uppercase">PrÃ³xima Cita</span>
+                <span class="font-mono text-sm font-medium text-vernis-accent tabular-nums">HOY Â· 16:45</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Photography (6 cols) -->
+          <div class="col-span-6">
+            <div class="rounded-vernis overflow-hidden border border-vernis-border bg-vernis-surface p-3">
+              <img src="../../images/vernis_hero.jpg" alt="Manos cuidadas con manicura natural en tonos porcelana y berry sobre lino" class="w-full h-[560px] object-cover rounded-xl">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Refined Bento Service Highlights -->
+      <section id="tratamientos" class="border-b border-vernis-border">
+        <div class="max-w-template mx-auto px-14 py-20 flex flex-col gap-10">
+          <div class="flex items-end justify-between">
+            <div class="flex flex-col gap-2">
+              <span class="font-mono text-xs uppercase tracking-widest text-vernis-accent">Carta de Tratamientos</span>
+              <h2 class="font-vernis-display text-5xl font-normal text-vernis-ink">Rituales esenciales del estudio</h2>
+            </div>
+            <span class="font-mono text-xs text-vernis-muted">Precios con IVA Â· Selecciona para reservar</span>
+          </div>
+
+          <!-- Asymmetric Bento Grid (12 cols: 7 + 5) -->
+          <div id="vernis-services" class="grid grid-cols-12 gap-6 items-stretch">
+            <!-- Featured Large Bento Card (7 cols) -->
+            <button type="button" data-service="Manicura Japonesa & Brillo Mineral" data-price="48 â‚¬" data-duration="50 MIN" class="vernis-service-card col-span-7 text-left bg-vernis-surface border border-vernis-accent rounded-vernis p-8 flex flex-col justify-between gap-8 transition-colors">
+              <div class="grid grid-cols-12 gap-8 items-center">
+                <div class="col-span-7 flex flex-col gap-3">
+                  <span class="font-mono text-xs uppercase tracking-widest text-vernis-accent">Tratamiento Estrella</span>
+                  <h3 class="font-vernis-display text-3xl text-vernis-ink">Manicura Japonesa &amp; Brillo Mineral</h3>
+                  <p class="text-sm leading-relaxed text-vernis-muted">
+                    NutriciÃ³n profunda de la lÃ¡mina con cera de abeja y polvo mineral sellado a mano para un acabado nacarado sin esmalte sintÃ©tico.
+                  </p>
+                </div>
+                <div class="col-span-5">
+                  <img src="../../images/vernis_detail.jpg" alt="Frascos artesanales de cuidado mineral sobre travertino" class="w-full h-44 object-cover rounded-xl border border-vernis-border">
+                </div>
+              </div>
+              <div class="pt-5 border-t border-vernis-border flex items-center justify-between">
+                <span class="font-mono text-xs uppercase tracking-widest text-vernis-muted tabular-nums">DURACIÃ“N Â· 50 MIN</span>
+                <span class="font-mono text-xl font-medium text-vernis-accent tabular-nums">48 â‚¬</span>
+              </div>
+            </button>
+
+            <!-- Right Stacked Bento Cards (5 cols) -->
+            <div class="col-span-5 flex flex-col gap-6">
+              <button type="button" data-service="Gel Esculpido Soft Architecture" data-price="68 â‚¬" data-duration="75 MIN" class="vernis-service-card flex-1 text-left bg-vernis-surface border border-vernis-border hover:border-vernis-accent rounded-vernis p-7 flex flex-col justify-between gap-4 transition-colors">
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-4">
+                    <h3 class="font-vernis-display text-2xl text-vernis-ink">Gel Esculpido Soft Architecture</h3>
+                    <span class="font-mono text-base font-medium text-vernis-ink tabular-nums shrink-0">68 â‚¬</span>
+                  </div>
+                  <p class="text-sm text-vernis-muted">NivelaciÃ³n orgÃ¡nica ultrafina con base de calcio y acabado en tono porcelana o berry profundo.</p>
+                </div>
+                <span class="font-mono text-xs text-vernis-muted tabular-nums">75 MIN Â· RETIRADA SUAVE INCLUIDA</span>
+              </button>
+
+              <button type="button" data-service="Pedicura Spa BotÃ¡nica" data-price="58 â‚¬" data-duration="60 MIN" class="vernis-service-card flex-1 text-left bg-vernis-surface border border-vernis-border hover:border-vernis-accent rounded-vernis p-7 flex flex-col justify-between gap-4 transition-colors">
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-4">
+                    <h3 class="font-vernis-display text-2xl text-vernis-ink">Pedicura Spa BotÃ¡nica</h3>
+                    <span class="font-mono text-base font-medium text-vernis-ink tabular-nums shrink-0">58 â‚¬</span>
+                  </div>
+                  <p class="text-sm text-vernis-muted">BaÃ±o tibio con sales de rosa damascena, exfoliaciÃ³n con piedra pÃ³mez volcÃ¡nica y masaje podal.</p>
+                </div>
+                <span class="font-mono text-xs text-vernis-muted tabular-nums">60 MIN Â· SILLÃ“N PRIVADO</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Effortless Booking Bar -->
+      <section id="reserva" class="bg-vernis-surface-tint">
+        <div class="max-w-template mx-auto px-14 py-12 flex items-center justify-between gap-10">
+          <div class="flex flex-col gap-1.5">
+            <span class="font-mono text-xs uppercase tracking-widest text-vernis-accent">Reserva InstantÃ¡nea Â· Hoy</span>
+            <h2 class="font-vernis-display text-3xl text-vernis-ink">
+              <span id="vernis-selected-service">Manicura Japonesa &amp; Brillo Mineral</span>
+              <span class="font-mono text-lg text-vernis-accent ml-3 tabular-nums" id="vernis-selected-meta">48 â‚¬ Â· 50 MIN</span>
+            </h2>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button type="button" data-time="16:45" class="vernis-slot font-mono text-sm px-5 py-2.5 rounded-full border border-vernis-accent bg-vernis-accent text-vernis-surface tabular-nums">16:45</button>
+            <button type="button" data-time="17:30" class="vernis-slot font-mono text-sm px-5 py-2.5 rounded-full border border-vernis-border bg-vernis-surface text-vernis-ink hover:border-vernis-accent tabular-nums">17:30</button>
+            <button type="button" data-time="18:45" class="vernis-slot font-mono text-sm px-5 py-2.5 rounded-full border border-vernis-border bg-vernis-surface text-vernis-ink hover:border-vernis-accent tabular-nums">18:45</button>
+            <button type="button" data-time="19:30" class="vernis-slot font-mono text-sm px-5 py-2.5 rounded-full border border-vernis-border bg-vernis-surface text-vernis-ink hover:border-vernis-accent tabular-nums">19:30</button>
+          </div>
+
+          <div class="flex items-center gap-4 shrink-0">
+            <span id="vernis-confirm-text" class="font-mono text-xs text-vernis-accent hidden">Cita confirmada Â· <span id="vernis-confirm-hour">16:45</span></span>
+            <button id="vernis-book-btn" type="button" class="bg-vernis-accent text-vernis-surface px-8 py-3.5 rounded-full text-sm font-medium hover:opacity-90 transition-opacity">
+              Confirmar SesiÃ³n
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer id="estudio" class="border-t border-vernis-border bg-vernis-bg">
+      <div class="max-w-template mx-auto px-14 py-8 flex items-center justify-between font-mono text-xs text-vernis-muted">
+        <span>ATELIER VERNIS Â· MADRID</span>
+        <span>C/ ZURBANO 32, CHAMBERÃ Â· MARâ€“SÃB 10:00â€“20:30</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let chosenHour = '16:45';
+      const titleEl = document.getElementById('vernis-selected-service');
+      const metaEl = document.getElementById('vernis-selected-meta');
+      const confirmText = document.getElementById('vernis-confirm-text');
+      const confirmHour = document.getElementById('vernis-confirm-hour');
+
+      document.querySelectorAll('.vernis-service-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.vernis-service-card').forEach((c) => {
+            c.classList.remove('border-vernis-accent');
+            c.classList.add('border-vernis-border');
+          });
+          card.classList.add('border-vernis-accent');
+          card.classList.remove('border-vernis-border');
+          titleEl.textContent = card.dataset.service;
+          metaEl.textContent = `${card.dataset.price} Â· ${card.dataset.duration}`;
+          confirmText.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.vernis-slot').forEach((slot) => {
+        slot.addEventListener('click', () => {
+          document.querySelectorAll('.vernis-slot').forEach((s) => {
+            s.classList.remove('border-vernis-accent', 'bg-vernis-accent', 'text-vernis-surface');
+            s.classList.add('border-vernis-border', 'bg-vernis-surface', 'text-vernis-ink');
+          });
+          slot.classList.add('border-vernis-accent', 'bg-vernis-accent', 'text-vernis-surface');
+          slot.classList.remove('border-vernis-border', 'bg-vernis-surface', 'text-vernis-ink');
+          chosenHour = slot.dataset.time;
+          confirmText.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('vernis-book-btn').addEventListener('click', () => {
+        confirmHour.textContent = chosenHour;
+        confirmText.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
+

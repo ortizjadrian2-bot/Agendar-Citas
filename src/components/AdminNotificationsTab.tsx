@@ -19,6 +19,12 @@ import {
   playAlertSound,
   requestBrowserNotificationPermission,
 } from '../utils/notificationSound';
+import {
+  isWebPushSupported,
+  subscribeDeviceToBusinessPush,
+  triggerServerTestPush,
+  unsubscribeDeviceFromBusinessPush,
+} from '../utils/webPushClient';
 
 interface AdminNotificationsTabProps {
   onSaved: (message: string) => void;
@@ -27,10 +33,22 @@ interface AdminNotificationsTabProps {
 const TONE_OPTIONS: AlertToneId[] = ['chime', 'bell', 'pulse'];
 
 export function AdminNotificationsTab({ onSaved }: AdminNotificationsTabProps) {
-  const { t, notificationSettings, updateNotificationSettings, sendTestNotification } = useApp();
+  const {
+    t,
+    language,
+    business,
+    systemToken,
+    notificationSettings,
+    updateNotificationSettings,
+    sendTestNotification,
+  } = useApp();
+  const pushAuth = { businessPin: business.pin, systemToken };
   const [browserPerm, setBrowserPerm] = useState<BrowserNotificationPermissionState>(() =>
     getBrowserNotificationPermission()
   );
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatusMsg, setPushStatusMsg] = useState<string | null>(null);
+  const isPt = language === 'pt-BR';
 
   const n = t.admin.notifications;
 
@@ -40,15 +58,59 @@ export function AdminNotificationsTab({ onSaved }: AdminNotificationsTabProps) {
   };
 
   const handleToggleBrowserPush = async () => {
+    setPushStatusMsg(null);
     if (notificationSettings.browserPushEnabled) {
       updatePatch({ browserPushEnabled: false });
+      await unsubscribeDeviceFromBusinessPush(business.id, pushAuth);
       return;
     }
 
-    const perm = await requestBrowserNotificationPermission();
-    setBrowserPerm(perm);
-    if (perm === 'granted') {
-      updatePatch({ browserPushEnabled: true });
+    setPushBusy(true);
+    try {
+      if (isWebPushSupported()) {
+        const res = await subscribeDeviceToBusinessPush(business.id, pushAuth);
+        setBrowserPerm(getBrowserNotificationPermission());
+        if (res.ok) {
+          updatePatch({ browserPushEnabled: true });
+          setPushStatusMsg(
+            isPt
+              ? `Push em segundo plano ativo (${res.totalDevices ?? 1} dispositivo).`
+              : `Push en segundo plano activo (${res.totalDevices ?? 1} dispositivo).`
+          );
+          return;
+        }
+        if (res.error) setPushStatusMsg(res.error);
+      }
+
+      const perm = await requestBrowserNotificationPermission();
+      setBrowserPerm(perm);
+      if (perm === 'granted') {
+        updatePatch({ browserPushEnabled: true });
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleSendRealPushTest = async () => {
+    setPushBusy(true);
+    try {
+      const res = await triggerServerTestPush(business.id, business.name, isPt, pushAuth);
+      if (res.ok && (res.sent ?? 0) > 0) {
+        onSaved(
+          isPt
+            ? `Push real enviado para ${res.sent} dispositivo(s)!`
+            : `¡Push real enviado a ${res.sent} dispositivo(s)!`
+        );
+      } else {
+        setPushStatusMsg(
+          isPt
+            ? 'Ative o switch acima primeiro para registrar este dispositivo.'
+            : 'Activa el switch de arriba primero para registrar este dispositivo.'
+        );
+      }
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -169,7 +231,20 @@ export function AdminNotificationsTab({ onSaved }: AdminNotificationsTabProps) {
                     <div className="text-[11px] text-zinc-500 mt-1">{n.browserPushUnsupported}</div>
                   )}
                   {browserPerm === 'granted' && notificationSettings.browserPushEnabled && (
-                    <div className="text-[11px] text-emerald-300 mt-1">{n.browserPushGranted}</div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-emerald-300">{n.browserPushGranted}</span>
+                      <button
+                        type="button"
+                        disabled={pushBusy}
+                        onClick={() => void handleSendRealPushTest()}
+                        className="text-[11px] font-semibold text-[var(--niche-accent)] hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        {isPt ? 'Enviar Push de teste' : 'Probar Push real'}
+                      </button>
+                    </div>
+                  )}
+                  {pushStatusMsg && (
+                    <div className="text-[11px] text-amber-300 mt-1">{pushStatusMsg}</div>
                   )}
                 </div>
               </div>

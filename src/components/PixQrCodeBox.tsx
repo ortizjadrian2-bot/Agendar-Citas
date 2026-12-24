@@ -11,10 +11,13 @@ import {
   Zap,
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import type { AppLanguage } from '../types';
 import { buildPixBrCode, detectPixKeyTypeLabel } from '../utils/pixBrCode';
 import { copyToClipboard, formatCurrency } from '../utils/scheduling';
 
 export interface PixQrCodeBoxProps {
+  /** Active UI language for bilingual ES / PT-BR clients */
+  language?: AppLanguage;
   /** Business Pix Key (Chave Pix) configured in bankDetails.accountIdentifier */
   pixKey: string;
   /** Account holder or business name */
@@ -51,6 +54,7 @@ interface MpDynamicState {
 }
 
 export function PixQrCodeBox({
+  language = 'pt-BR',
   pixKey,
   merchantName,
   amount,
@@ -63,6 +67,7 @@ export function PixQrCodeBox({
   onDynamicModeChange,
   themeMode = 'dark',
 }: PixQrCodeBoxProps) {
+  const isPt = language === 'pt-BR';
   const isLight = themeMode === 'light';
   const allowDynamicMp = verificationMode === 'hybrid' || verificationMode === 'gateway_auto';
 
@@ -259,14 +264,22 @@ export function PixQrCodeBox({
             )}
             <span>
               {mpState.liveMode
-                ? 'Pix Dinâmico · Confirmação automática'
-                : 'Pix QR Code (Banco Central) + Verificação IA'}
+                ? isPt
+                  ? 'Pix Dinâmico · Confirmação automática'
+                  : 'Pix Dinámico · Confirmación automática'
+                : isPt
+                  ? 'Pix QR Code (Banco Central) + Verificação IA'
+                  : 'Código QR Pix (Banco Central) + Verificación IA'}
             </span>
           </div>
           <p className="text-[11px] text-[var(--niche-text-muted)] leading-relaxed">
             {mpState.liveMode
-              ? 'Pague pelo app do seu banco. A agenda confirma sozinha em segundos, sem enviar print.'
-              : 'Escaneie o QR Code ou copie o código Pix com o valor exato. Depois envie o comprovante abaixo.'}
+              ? isPt
+                ? 'Pague pelo app do seu banco. A agenda confirma sozinha em segundos, sem enviar print.'
+                : 'Paga desde la app de tu banco. La cita se confirma sola en segundos, sin subir comprobante.'
+              : isPt
+                ? 'Escaneie o QR Code ou copie o código Pix com o valor exato. Depois envie o comprovante abaixo.'
+                : 'Escanea el código QR o copia el código Pix con el monto exacto. Luego sube el comprobante abajo.'}
           </p>
         </div>
         <span className="font-mono text-xs font-semibold text-[var(--niche-text)] tabular-nums shrink-0">
@@ -278,7 +291,9 @@ export function PixQrCodeBox({
       {mpState.loading && (
         <div className="py-6 flex flex-col items-center justify-center gap-2 text-center">
           <Loader2 className="h-5 w-5 animate-spin text-[var(--niche-accent)]" />
-          <span className="text-xs text-[var(--niche-text-secondary)]">Gerando QR Code Pix...</span>
+          <span className="text-xs text-[var(--niche-text-secondary)]">
+            {isPt ? 'Gerando QR Code Pix...' : 'Generando código QR Pix...'}
+          </span>
         </div>
       )}
 
@@ -296,10 +311,12 @@ export function PixQrCodeBox({
           />
           <div>
             <p className={`font-semibold ${isLight ? 'text-emerald-900' : 'text-emerald-100'}`}>
-              Pix aprovado pelo Mercado Pago!
+              {isPt ? 'Pix aprovado pelo Mercado Pago!' : '¡Pix aprobado por Mercado Pago!'}
             </p>
             <p className={`text-[11px] ${isLight ? 'text-emerald-700' : 'text-emerald-200/80'}`}>
-              Confirmando e bloqueando seu horário automaticamente...
+              {isPt
+                ? 'Confirmando e bloqueando seu horário automaticamente...'
+                : 'Confirmando y bloqueando tu horario automáticamente...'}
             </p>
           </div>
         </div>
@@ -320,11 +337,13 @@ export function PixQrCodeBox({
 
               <div className="flex-1 min-w-0 w-full space-y-2.5 text-xs">
                 <div className="space-y-1">
-                  <p className="text-[11px] text-[var(--niche-text-muted)]">Favorecido</p>
+                  <p className="text-[11px] text-[var(--niche-text-muted)]">
+                    {isPt ? 'Favorecido' : 'Beneficiario'}
+                  </p>
                   <p className="font-semibold text-[var(--niche-text)] truncate">{merchantName}</p>
                   {!mpState.liveMode && pixKey.trim() && (
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="font-mono text-[11px] text-[var(--niche-text-secondary)] truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-0.5">
+                      <span className="font-mono text-[11px] text-[var(--niche-text-secondary)] break-all leading-snug">
                         {pixKeyTypeLabel ? `${pixKeyTypeLabel}: ` : ''}
                         {pixKey.trim()}
                       </span>
@@ -333,7 +352,13 @@ export function PixQrCodeBox({
                         onClick={handleCopyRawKey}
                         className="text-[11px] font-medium text-[var(--niche-accent)] hover:underline shrink-0 cursor-pointer"
                       >
-                        {copiedKey ? 'Copiada!' : 'Copiar chave'}
+                        {copiedKey
+                          ? isPt
+                            ? 'Copiada!'
+                            : '¡Copiada!'
+                          : isPt
+                            ? 'Copiar chave'
+                            : 'Copiar clave'}
                       </button>
                     </div>
                   )}
@@ -348,12 +373,18 @@ export function PixQrCodeBox({
                   {copiedPayload ? (
                     <>
                       <Check className="h-4 w-4 shrink-0" />
-                      <span>Código Pix Copia e Cola copiado!</span>
+                      <span>
+                        {isPt
+                          ? 'Código Pix Copia e Cola copiado!'
+                          : '¡Código Pix Copia y Pega copiado!'}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Copy className="h-4 w-4 shrink-0" />
-                      <span>Copiar Pix Copia e Cola</span>
+                      <span>
+                        {isPt ? 'Copiar Pix Copia e Cola' : 'Copiar código Pix (Copia y Pega)'}
+                      </span>
                     </>
                   )}
                 </button>
@@ -367,7 +398,11 @@ export function PixQrCodeBox({
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                      <span>Aguardando pagamento automático...</span>
+                      <span>
+                        {isPt
+                          ? 'Aguardando pagamento automático...'
+                          : 'Esperando pago automático...'}
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -376,13 +411,17 @@ export function PixQrCodeBox({
                       className="inline-flex items-center gap-1 text-[var(--niche-text-secondary)] hover:text-[var(--niche-text)] underline underline-offset-2 shrink-0 cursor-pointer"
                     >
                       <RefreshCw className={`h-3 w-3 ${checkingNow ? 'animate-spin' : ''}`} />
-                      <span>Já paguei</span>
+                      <span>{isPt ? 'Já paguei' : 'Ya pagué'}</span>
                     </button>
                   </div>
                 ) : (
                   <p className="text-[11px] text-[var(--niche-text-muted)] inline-flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0" />
-                    <span>Valor já incluso · Envie o comprovante logo abaixo</span>
+                    <span>
+                      {isPt
+                        ? 'Valor já incluso · Envie o comprovante logo abaixo'
+                        : 'Monto incluido · Sube el comprobante justo abajo'}
+                    </span>
                   </p>
                 )}
               </div>
@@ -395,13 +434,18 @@ export function PixQrCodeBox({
                   : 'bg-amber-500/10 border-amber-400/25 text-amber-200'
               }`}
             >
-              O estabelecimento ainda não cadastrou uma Chave Pix válida. Você pode pagar usando os dados bancários abaixo ou escolher Cartão.
+              {isPt
+                ? 'O estabelecimento ainda não cadastrou uma Chave Pix válida. Você pode pagar usando os dados bancários abaixo ou escolher Cartão.'
+                : 'El negocio aún no registró una Clave Pix válida. Puedes pagar con los datos bancarios de abajo o elegir Tarjeta.'}
             </div>
           )}
 
           {mpState.error && !mpState.liveMode && (
             <p className={`text-[11px] ${isLight ? 'text-amber-700' : 'text-amber-300/90'}`}>
-              {mpState.error} — usando Chave Pix + verificação IA como alternativa imediata.
+              {mpState.error} —{' '}
+              {isPt
+                ? 'usando Chave Pix + verificação IA como alternativa imediata.'
+                : 'usando Clave Pix + verificación IA como alternativa inmediata.'}
             </p>
           )}
         </div>

@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { PaymentVerificationError } from './paymentVerifierService';
+import { getServerState, scheduleStatePersist } from './stateStore';
 
 const MERCADOPAGO_API_BASE = 'https://api.mercadopago.com';
 const MP_REQUEST_TIMEOUT_MS = 18_000;
@@ -15,8 +16,10 @@ interface CachedMpPaymentRecord {
   updatedAtMs: number;
 }
 
-// Authoritative server-side cache updated by Mercado Pago webhooks and direct API polling
-const mpPaymentCache = new Map<string, CachedMpPaymentRecord>();
+// Authoritative server-side cache updated by Mercado Pago webhooks and direct API polling (persisted)
+const mpPaymentCache = new Map<string, CachedMpPaymentRecord>(
+  Object.entries(getServerState().mpPayments) as unknown as [string, CachedMpPaymentRecord][]
+);
 const MAX_CACHED_PAYMENTS = 2000;
 
 function getConfiguredEnv(name: string): string | null {
@@ -50,11 +53,17 @@ function getWebhookNotificationUrl(): string | undefined {
 }
 
 function cacheMpRecord(record: CachedMpPaymentRecord): void {
+  const persisted = getServerState();
   if (mpPaymentCache.size >= MAX_CACHED_PAYMENTS) {
     const oldest = mpPaymentCache.keys().next().value;
-    if (oldest) mpPaymentCache.delete(oldest);
+    if (oldest) {
+      mpPaymentCache.delete(oldest);
+      delete persisted.mpPayments[oldest];
+    }
   }
   mpPaymentCache.set(record.paymentId, record);
+  persisted.mpPayments[record.paymentId] = record as unknown as Record<string, unknown>;
+  scheduleStatePersist();
 }
 
 export interface CreateMpPixInput {

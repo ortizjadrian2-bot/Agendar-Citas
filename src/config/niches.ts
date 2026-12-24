@@ -85,16 +85,16 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     },
     fontLabel: 'Oswald · Latón Cepillado',
     fontClassName: 'font-["Oswald",sans-serif]',
-    accentHex: '#E2B565',
-    accentFgHex: '#0B0A09',
-    bgHex: '#0B0A09',
-    surfaceHex: '#151311',
-    textHex: '#F7F3EB',
-    mutedHex: '#A69D8E',
-    borderHex: 'rgba(226, 181, 101, 0.22)',
+    accentHex: '#C9A25B',
+    accentFgHex: '#0B0C0E',
+    bgHex: '#0C0B0A',
+    surfaceHex: '#141311',
+    textHex: '#F5F2EC',
+    mutedHex: '#938C80',
+    borderHex: 'rgba(201, 162, 91, 0.24)',
     radiusStyle: 'sharp',
-    coverImage: '/src/assets/images/studio_hero_backdrop_1796450378454.jpg',
-    detailImage: '/src/assets/images/studio_detail_texture_1796450379326.jpg',
+    coverImage: '/src/assets/images/studio_hero_backdrop_1796450378454.webp',
+    detailImage: '/src/assets/images/studio_detail_texture_1796450379326.webp',
     sampleName: {
       es: 'Atelier Brava',
       'pt-BR': 'Barbearia Brava',
@@ -197,8 +197,8 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     mutedHex: '#7A5B6B',
     borderHex: 'rgba(194, 53, 110, 0.16)',
     radiusStyle: 'pill',
-    coverImage: '/src/assets/images/niche_nails_hero_1797108224905.jpg',
-    detailImage: '/src/assets/images/niche_nails_hero_1797108224905.jpg',
+    coverImage: '/src/assets/images/niche_nails_hero_1797108224905.webp',
+    detailImage: '/src/assets/images/niche_nails_hero_1797108224905.webp',
     sampleName: {
       es: 'Pétalo Nail Bar',
       'pt-BR': 'Pétala Nail Studio',
@@ -301,8 +301,8 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     mutedHex: '#76685B',
     borderHex: 'rgba(154, 104, 56, 0.19)',
     radiusStyle: 'editorial',
-    coverImage: '/src/assets/images/niche_lashes_hero_1797108224052.jpg',
-    detailImage: '/src/assets/images/niche_lashes_hero_1797108224052.jpg',
+    coverImage: '/src/assets/images/niche_lashes_hero_1797108224052.webp',
+    detailImage: '/src/assets/images/niche_lashes_hero_1797108224052.webp',
     sampleName: {
       es: 'Atelier Mirada & Piel',
       'pt-BR': 'Atelier Olhar & Pele',
@@ -405,8 +405,8 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     mutedHex: '#745B66',
     borderHex: 'rgba(138, 43, 84, 0.16)',
     radiusStyle: 'editorial',
-    coverImage: '/src/assets/images/niche_salon_hero_1796453719416.jpg',
-    detailImage: '/src/assets/images/niche_salon_hero_1796453719416.jpg',
+    coverImage: '/src/assets/images/niche_salon_hero_1796453719416.webp',
+    detailImage: '/src/assets/images/niche_salon_hero_1796453719416.webp',
     sampleName: {
       es: 'Maison Nara Studio',
       'pt-BR': 'Maison Nara Beleza',
@@ -509,8 +509,8 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     mutedHex: '#596E61',
     borderHex: 'rgba(42, 104, 76, 0.16)',
     radiusStyle: 'pill',
-    coverImage: '/src/assets/images/niche_spa_hero_1796453720708.jpg',
-    detailImage: '/src/assets/images/niche_spa_hero_1796453720708.jpg',
+    coverImage: '/src/assets/images/niche_spa_hero_1796453720708.webp',
+    detailImage: '/src/assets/images/niche_spa_hero_1796453720708.webp',
     sampleName: {
       es: 'Calma Botánica Spa',
       'pt-BR': 'Calma Botânica Spa',
@@ -600,21 +600,21 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
       'pt-BR': 'Consultório & Saúde Especializada',
     },
     styleSummary: {
-      es: 'Blanco clínico y cobalto · Precisión médica',
-      'pt-BR': 'Branco clínico e cobalto · Precisão médica',
+      es: 'Blanco clínico y cobalto pizarra · Precisión suiza',
+      'pt-BR': 'Branco clínico e cobalto ardósia · Precisão suíça',
     },
-    fontLabel: 'Manrope · Azul Clínico',
+    fontLabel: 'Manrope · Azul Cobalto',
     fontClassName: 'font-["Manrope",sans-serif]',
-    accentHex: '#0F62FE',
+    accentHex: '#1A4D73',
     accentFgHex: '#FFFFFF',
-    bgHex: '#F4F8FC',
+    bgHex: '#F6F8FA',
     surfaceHex: '#FFFFFF',
-    textHex: '#0F1B2D',
-    mutedHex: '#52657E',
-    borderHex: 'rgba(15, 98, 254, 0.16)',
+    textHex: '#0F172A',
+    mutedHex: '#64748B',
+    borderHex: 'rgba(26, 77, 115, 0.16)',
     radiusStyle: 'soft',
-    coverImage: '/src/assets/images/niche_clinic_hero_1796453721328.jpg',
-    detailImage: '/src/assets/images/niche_clinic_hero_1796453721328.jpg',
+    coverImage: '/src/assets/images/niche_clinic_hero_1796453721328.webp',
+    detailImage: '/src/assets/images/niche_clinic_hero_1796453721328.webp',
     sampleName: {
       es: 'Clínica Vitalis',
       'pt-BR': 'Clínica Vitalis',
@@ -704,21 +704,21 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
       'pt-BR': 'Estúdio Fitness & Personal',
     },
     styleSummary: {
-      es: 'Asfalto y voltio lima · Energía cinética',
-      'pt-BR': 'Asfalto e volt lima · Energia cinética',
+      es: 'Asfalto mate y terracota · Precisión atlética',
+      'pt-BR': 'Asfalto fosco e terracota · Precisão atlética',
     },
-    fontLabel: 'Barlow · Voltio Lima',
+    fontLabel: 'Barlow · Terracota',
     fontClassName: 'font-["Barlow_Condensed",sans-serif]',
-    accentHex: '#C8F135',
-    accentFgHex: '#0A0D05',
-    bgHex: '#0B0D0F',
-    surfaceHex: '#14171B',
-    textHex: '#F5F7FA',
-    mutedHex: '#96A0AD',
-    borderHex: 'rgba(200, 241, 53, 0.22)',
+    accentHex: '#D95D39',
+    accentFgHex: '#FFFFFF',
+    bgHex: '#0D0E10',
+    surfaceHex: '#15171A',
+    textHex: '#F4F5F6',
+    mutedHex: '#8C939E',
+    borderHex: 'rgba(217, 93, 57, 0.24)',
     radiusStyle: 'sharp',
-    coverImage: '/src/assets/images/niche_fitness_hero_1796453722414.jpg',
-    detailImage: '/src/assets/images/niche_fitness_hero_1796453722414.jpg',
+    coverImage: '/src/assets/images/niche_fitness_hero_1796453722414.webp',
+    detailImage: '/src/assets/images/niche_fitness_hero_1796453722414.webp',
     sampleName: {
       es: 'Kinetix Movement Lab',
       'pt-BR': 'Kinetix Studio Personal',
@@ -821,8 +821,8 @@ export const NICHE_CONFIGS: Record<BusinessNiche, NicheConfig> = {
     mutedHex: '#9C9690',
     borderHex: 'rgba(232, 93, 74, 0.25)',
     radiusStyle: 'brutalist',
-    coverImage: '/src/assets/images/niche_tattoo_hero_1796453722891.jpg',
-    detailImage: '/src/assets/images/niche_tattoo_hero_1796453722891.jpg',
+    coverImage: '/src/assets/images/niche_tattoo_hero_1796453722891.webp',
+    detailImage: '/src/assets/images/niche_tattoo_hero_1796453722891.webp',
     sampleName: {
       es: 'Tinta Negra Atelier',
       'pt-BR': 'Tinta Negra Tattoo',
@@ -916,4 +916,81 @@ export function getPresetServicesForNiche(
     durationMin: item.durationMin,
     price: item.price[lang],
   }));
+}
+
+function normalizeMatchText(value?: string): string {
+  return (value ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Translates a business category when it matches one of the built-in niche labels/categories.
+ * Leaves custom owner-authored categories untouched.
+ */
+export function resolveLocalizedNicheCategory(
+  niche: BusinessNiche | undefined,
+  rawCategory: string | undefined,
+  lang: AppLanguage
+): string {
+  const clean = rawCategory?.trim() ?? '';
+  const fallbackCfg = getNicheConfig(niche);
+  if (!clean) return fallbackCfg.category[lang];
+
+  const norm = normalizeMatchText(clean);
+  if (
+    norm === 'barbearia & cuidados masculinos' ||
+    norm === 'barberia & cuidados masculinos'
+  ) {
+    return lang === 'pt-BR'
+      ? 'Barbearia & Cuidados Masculinos'
+      : 'Barbería & Cuidado Masculino';
+  }
+
+  for (const id of NICHE_LIST) {
+    const cfg = NICHE_CONFIGS[id];
+    const candidates = [
+      cfg.category.es,
+      cfg.category['pt-BR'],
+      cfg.label.es,
+      cfg.label['pt-BR'],
+    ];
+    if (candidates.some((c) => normalizeMatchText(c) === norm)) {
+      return cfg.category[lang];
+    }
+  }
+  return clean;
+}
+
+/**
+ * Translates a service name/description synchronously when it matches one of the niche's preset services.
+ */
+export function resolveLocalizedPresetService(
+  niche: BusinessNiche | undefined,
+  service: Pick<ServiceItem, 'name' | 'description'>,
+  lang: AppLanguage
+): { name: string; description?: string; matched: boolean } {
+  const cfg = getNicheConfig(niche);
+  const normName = normalizeMatchText(service.name);
+  const preset = cfg.presetServices.find(
+    (p) =>
+      normalizeMatchText(p.name.es) === normName ||
+      normalizeMatchText(p.name['pt-BR']) === normName
+  );
+  if (!preset) {
+    return { name: service.name, description: service.description, matched: false };
+  }
+  const normDesc = normalizeMatchText(service.description);
+  const descMatches =
+    !normDesc ||
+    normalizeMatchText(preset.description.es) === normDesc ||
+    normalizeMatchText(preset.description['pt-BR']) === normDesc;
+  return {
+    name: preset.name[lang],
+    description: descMatches ? preset.description[lang] : service.description,
+    matched: true,
+  };
 }

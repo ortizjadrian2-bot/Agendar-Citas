@@ -1,0 +1,199 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turno â€” Plantillas Web Boutique (BarberÃ­a &amp; SalÃ³n)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .font-oswald { font-family: 'Oswald', sans-serif; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen antialiased">
+
+  <!-- Editorial Showcase Header -->
+  <header class="h-14 px-8 border-b border-outline bg-surface flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="w-2 h-2 rounded-xs bg-primary" aria-hidden="true"></span>
+      <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Turno Â· Plantillas Web Boutique</span>
+      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant hidden md:inline">Sitios pÃºblicos independientes generados automÃ¡ticamente</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary">Dark Heritage vs Light Porcelain</span>
+    </div>
+  </header>
+
+  <!-- Split Editorial Showcase -->
+  <main class="grid grid-cols-1 lg:grid-cols-2 min-h-screen">
+    <!-- LEFT FRAME: Dark Heritage â€” BarberÃ­a "Atelier Brava" -->
+    <section aria-label="Plantilla Dark Heritage: Atelier Brava" class="bg-heritage-bg text-heritage-ink border-b lg:border-b-0 lg:border-r border-outline p-8 flex flex-col gap-8">
+      <!-- Mini Browser Chrome -->
+      <div class="flex items-center justify-between pb-4 border-b border-heritage-outline">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-heritage-muted">atelierbrava.com.br</span>
+        <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-heritage bg-heritage-surface border border-heritage-outline font-label text-label-sm text-primary">Dark Heritage</span>
+      </div>
+
+      <!-- Architectural Studio Photography Header -->
+      <div class="relative rounded-heritage overflow-hidden border border-heritage-outline">
+        <img
+          src="../../images/atelier_brava_studio.jpg"
+          alt="Interior arquitectÃ³nico de la barberÃ­a Atelier Brava"
+          class="w-full h-56 object-cover"
+        >
+        <div class="absolute inset-0 bg-gradient-to-t from-heritage-bg via-heritage-bg/40 to-transparent flex flex-col justify-end p-6">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">SÃ£o Paulo Â· Pinheiros</span>
+          <h2 data-design-text-token="heritage-display" class="font-oswald text-heritage-display text-heritage-ink uppercase">Atelier Brava</h2>
+        </div>
+      </div>
+
+      <!-- Service List with Duration & Price in Monospace -->
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-heritage-muted uppercase">Servicios</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary">SeÃ±al Pix 30%</span>
+        </div>
+
+        <div class="bg-heritage-surface border border-heritage-outline rounded-heritage divide-y divide-heritage-outline">
+          <div class="p-4 flex items-center justify-between gap-4 border-l-2 border-l-primary">
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="title-md" class="font-body text-title-md text-heritage-ink">Corte &amp; Perfilado de Barba</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-heritage-muted">DiagnÃ³stico, navaja y toalla caliente</span>
+            </div>
+            <div class="text-right shrink-0">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums block">R$ 85,00</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-heritage-muted tabular-nums">45 min</span>
+            </div>
+          </div>
+
+          <div class="p-4 flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="title-md" class="font-body text-title-md text-heritage-ink">Corte ClÃ¡sico a Tijera</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-heritage-muted">Acabado mate y lavado</span>
+            </div>
+            <div class="text-right shrink-0">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-heritage-ink tabular-nums block">R$ 65,00</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-heritage-muted tabular-nums">35 min</span>
+            </div>
+          </div>
+
+          <div class="p-4 flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="title-md" class="font-body text-title-md text-heritage-ink">Barba Tradicional</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-heritage-muted">Ritual completo con aceites esenciales</span>
+            </div>
+            <div class="text-right shrink-0">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-heritage-ink tabular-nums block">R$ 55,00</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-heritage-muted tabular-nums">30 min</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instant Time-Slot Picker -->
+      <div class="flex flex-col gap-3 mt-auto">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-heritage-muted uppercase">Hoy Â· Mateo Silva</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-heritage-muted">24 Dic</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" class="min-h-[44px] rounded-heritage bg-heritage-surface border border-heritage-outline text-heritage-muted font-mono text-mono-sm tabular-nums">09:30</button>
+          <button type="button" class="min-h-[44px] rounded-heritage bg-primary text-on-primary font-mono text-mono-sm tabular-nums">10:15</button>
+          <button type="button" class="min-h-[44px] rounded-heritage bg-heritage-surface border border-heritage-outline text-heritage-ink font-mono text-mono-sm tabular-nums">11:00</button>
+          <button type="button" class="min-h-[44px] rounded-heritage bg-heritage-surface border border-heritage-outline text-heritage-ink font-mono text-mono-sm tabular-nums">14:00</button>
+        </div>
+        <button type="button" class="w-full min-h-[48px] mt-2 rounded-heritage bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Reservar turno Â· SeÃ±al R$ 25,50</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- RIGHT FRAME: Light Porcelain â€” SalÃ³n "Maison LumiÃ¨re" -->
+    <section aria-label="Plantilla Light Porcelain: Maison LumiÃ¨re" class="bg-porcelain-bg text-porcelain-ink p-8 flex flex-col gap-8">
+      <!-- Mini Browser Chrome -->
+      <div class="flex items-center justify-between pb-4 border-b border-porcelain-outline">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-porcelain-muted">maisonlumiere.com.br</span>
+        <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-berry-tint border border-porcelain-outline font-label text-label-sm text-berry">Light Porcelain</span>
+      </div>
+
+      <!-- Editorial Serif Header + Studio Image -->
+      <div class="flex flex-col gap-5">
+        <div class="flex items-end justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-berry uppercase">Jardins Â· Cuidado &amp; Color</span>
+            <h2 data-design-text-token="porcelain-display" class="font-display text-porcelain-display text-porcelain-ink">Maison LumiÃ¨re</h2>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-porcelain-muted max-w-[220px] text-right">Estudio de coloraciÃ³n botÃ¡nica y manicura minimalista.</span>
+        </div>
+
+        <div class="rounded-lg overflow-hidden border border-porcelain-outline">
+          <img
+            src="../../images/maison_lumiere_studio.jpg"
+            alt="SalÃ³n luminoso Maison LumiÃ¨re con paredes de yeso claro"
+            class="w-full h-44 object-cover"
+          >
+        </div>
+      </div>
+
+      <!-- Calm 3-Step Booking Summary Card -->
+      <article class="bg-porcelain-surface border border-porcelain-outline rounded-lg p-6 flex flex-col gap-6 mt-auto">
+        <div class="flex items-center justify-between pb-4 border-b border-porcelain-outline">
+          <h3 data-design-text-token="headline-sm" class="font-display text-headline-md text-porcelain-ink">Resumen de tu reserva</h3>
+          <span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-full bg-berry-tint text-berry font-label text-label-sm">3 pasos</span>
+        </div>
+
+        <div class="flex flex-col gap-4 divide-y divide-porcelain-outline">
+          <!-- Step 1 -->
+          <div class="flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded-full bg-berry-tint text-berry font-mono text-mono-sm flex items-center justify-center">1</span>
+              <div class="flex flex-col">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-porcelain-muted">Servicio elegido</span>
+                <span data-design-text-token="title-md" class="font-body text-title-md text-porcelain-ink">Manicura Gel &amp; DiseÃ±o Minimal</span>
+              </div>
+            </div>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-porcelain-ink tabular-nums">60 min Â· R$ 150</span>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="pt-4 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded-full bg-berry-tint text-berry font-mono text-mono-sm flex items-center justify-center">2</span>
+              <div class="flex flex-col">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-porcelain-muted">Especialista y horario</span>
+                <span data-design-text-token="title-md" class="font-body text-title-md text-porcelain-ink">Clara Moreau Â· Viernes 25 Dic</span>
+              </div>
+            </div>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-berry tabular-nums">14:30</span>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="pt-4 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded-full bg-berry-tint text-berry font-mono text-mono-sm flex items-center justify-center">3</span>
+              <div class="flex flex-col">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-porcelain-muted">SeÃ±al de confirmaciÃ³n</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-porcelain-muted">Descontado del total en recepciÃ³n</span>
+              </div>
+            </div>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-porcelain-ink tabular-nums">R$ 45,00</span>
+          </div>
+        </div>
+
+        <button type="button" class="w-full min-h-[48px] rounded-lg bg-berry text-on-berry font-label text-label-lg transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Confirmar reserva con Pix</span>
+        </button>
+      </article>
+    </section>
+  </main>
+
+</body>
+</html>
+

@@ -1,21 +1,9 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
-import { auth, db, isSuperAdminUser } from '../lib/firebase';
 import type { ChatChannel, ChatMessage, ChatSenderRole, ChatThread } from '../types';
 
 const THREADS_STORAGE_KEY = 'turno_chat_threads_v1';
 const MESSAGES_STORAGE_KEY = 'turno_chat_messages_v1';
 const CHAT_EVENT_NAME = 'turno:chat-updated';
+const POLL_INTERVAL_MS = 4500;
 
 function sanitizeIdFragment(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
@@ -82,12 +70,29 @@ function mergeMessagesById(a: ChatMessage[], b: ChatMessage[]): ChatMessage[] {
   return Array.from(map.values()).sort((x, y) => x.createdAt.localeCompare(y.createdAt));
 }
 
-function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined) out[k] = v;
+export interface ChatAuthContext {
+  systemToken?: string | null;
+  businessId?: string;
+  businessPin?: string;
+  appointmentToken?: string;
+}
+
+function buildChatAuthHeaders(auth?: ChatAuthContext): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (!auth) return headers;
+  if (auth.systemToken) {
+    headers.Authorization = `Bearer ${auth.systemToken}`;
   }
-  return out;
+  if (auth.businessPin) {
+    headers['X-Business-Pin'] = auth.businessPin;
+  }
+  if (auth.businessId) {
+    headers['X-Business-Id'] = auth.businessId;
+  }
+  if (auth.appointmentToken) {
+    headers['X-Appointment-Token'] = auth.appointmentToken;
+  }
+  return headers;
 }
 
 export interface SendChatMessageInput {
@@ -103,11 +108,12 @@ export interface SendChatMessageInput {
   senderRole: ChatSenderRole;
   senderName: string;
   text: string;
+  auth?: ChatAuthContext;
 }
 
 /**
- * Sends a chat message with instant optimistic local state + cross-tab sync
- * and atomic Firestore persistence (thread header + immutable message doc).
+ * Sends a chat message with instant optimistic local state + persistence
+ * directly on the Turno VPS backend (/api/chat/messages).
  */
 export async function sendChatMessage(input: SendChatMessageInput): Promise<ChatMessage | null> {
   const cleanText = input.text.trim().slice(0, 1000);
@@ -130,7 +136,6 @@ export async function sendChatMessage(input: SendChatMessageInput): Promise<Chat
     createdAt: now,
   };
 
-  // 1. Optimistic local update (instant feedback + cross-tab reactivity)
   const localThreads = readLocalThreads();
   const existingLocal = localThreads[input.threadId];
 
@@ -178,60 +183,27 @@ export async function sendChatMessage(input: SendChatMessageInput): Promise<Chat
   writeLocalMessagesMap(localMessagesMap);
   emitChatUpdated();
 
-  // 2. Persist atomically to Firestore for true multi-device real-time delivery
   try {
-    const threadRef = doc(db, 'chatThreads', input.threadId);
-    const msgRef = doc(db, 'chatThreads', input.threadId, 'messages', msgId);
-    const snap = await getDoc(threadRef);
-    const batch = writeBatch(db);
-
-    if (snap.exists()) {
-      const cloudData = snap.data() as Partial<ChatThread>;
-      const cloudUnreadOwner =
-        input.senderRole === 'owner'
-          ? 0
-          : Math.min(9999, Number(cloudData.unreadByOwner ?? 0) + 1);
-      const cloudUnreadClient =
-        input.channel === 'owner_client'
-          ? input.senderRole === 'client'
-            ? 0
-            : Math.min(9999, Number(cloudData.unreadByClient ?? 0) + 1)
-          : 0;
-      const cloudUnreadAdmin =
-        input.channel === 'owner_admin'
-          ? input.senderRole === 'super_admin'
-            ? 0
-            : Math.min(9999, Number(cloudData.unreadByAdmin ?? 0) + 1)
-          : 0;
-
-      batch.update(threadRef, {
-        lastMessageText: cleanText.slice(0, 400),
-        lastMessageAt: now,
-        lastSenderRole: input.senderRole,
-        unreadByOwner: cloudUnreadOwner,
-        unreadByClient: cloudUnreadClient,
-        unreadByAdmin: cloudUnreadAdmin,
-        updatedAt: now,
-      });
-    } else {
-      batch.set(threadRef, stripUndefined({ ...updatedThread }));
-    }
-
-    batch.set(msgRef, stripUndefined({ ...message }));
-    await batch.commit();
+    const { auth, ...payload } = input;
+    await fetch('/api/chat/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...buildChatAuthHeaders(auth),
+      },
+      body: JSON.stringify({ ...payload, id: msgId, text: cleanText }),
+    });
   } catch {
-    // Local cache already updated; Firestore may be offline or business not yet synced to cloud
+    // Offline fallback stays in localStorage
   }
 
   return message;
 }
 
-/**
- * Marks a chat thread as read for a given participant role (skips no-op writes).
- */
 export async function markChatThreadRead(
   threadId: string,
-  role: ChatSenderRole
+  role: ChatSenderRole,
+  auth?: ChatAuthContext
 ): Promise<void> {
   const unreadKey: keyof Pick<ChatThread, 'unreadByOwner' | 'unreadByClient' | 'unreadByAdmin'> =
     role === 'owner'
@@ -243,10 +215,8 @@ export async function markChatThreadRead(
   const now = new Date().toISOString();
   const localThreads = readLocalThreads();
   const existing = localThreads[threadId];
-  let hadLocalUnread = false;
 
   if (existing && (existing[unreadKey] ?? 0) > 0) {
-    hadLocalUnread = true;
     localThreads[threadId] = {
       ...existing,
       [unreadKey]: 0,
@@ -257,299 +227,226 @@ export async function markChatThreadRead(
   }
 
   try {
-    const threadRef = doc(db, 'chatThreads', threadId);
-    const snap = await getDoc(threadRef);
-    if (!snap.exists()) return;
-    const data = snap.data() as Partial<ChatThread>;
-    if ((Number(data[unreadKey]) || 0) === 0 && !hadLocalUnread) return;
-    await updateDoc(threadRef, {
-      [unreadKey]: 0,
-      updatedAt: now,
+    await fetch(`/api/chat/threads/${encodeURIComponent(threadId)}/read`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...buildChatAuthHeaders(auth),
+      },
+      body: JSON.stringify({ role }),
     });
   } catch {
-    // Ignore when offline or thread does not exist in cloud yet
+    // Ignore transient network failures
   }
 }
 
-/**
- * Subscribes in real time to messages of a specific thread (Firestore onSnapshot + local sync).
- */
 export function subscribeChatMessages(
   threadId: string,
-  onMessages: (messages: ChatMessage[]) => void
+  onUpdate: (messages: ChatMessage[]) => void,
+  auth?: ChatAuthContext
 ): () => void {
-  if (!threadId) {
-    onMessages([]);
-    return () => {};
-  }
+  let closed = false;
 
-  let cloudMsgs: ChatMessage[] = [];
-
-  const emitMerged = () => {
-    const localMsgs = readLocalMessagesMap()[threadId] ?? [];
-    onMessages(mergeMessagesById(localMsgs, cloudMsgs));
+  const emitLocal = () => {
+    if (closed) return;
+    const localMap = readLocalMessagesMap();
+    onUpdate(localMap[threadId] ?? []);
   };
 
-  emitMerged();
-
-  const onLocalChange = () => emitMerged();
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === MESSAGES_STORAGE_KEY || e.key === null) emitMerged();
-  };
-  window.addEventListener(CHAT_EVENT_NAME, onLocalChange);
-  window.addEventListener('storage', onStorage);
-
-  let unsubFirestore: (() => void) | null = null;
-  try {
-    const q = query(
-      collection(db, 'chatThreads', threadId, 'messages'),
-      orderBy('createdAt', 'asc'),
-      limit(100)
-    );
-    unsubFirestore = onSnapshot(
-      q,
-      (snap) => {
-        cloudMsgs = snap.docs.map((d) => d.data() as ChatMessage);
-        if (cloudMsgs.length > 0) {
-          const map = readLocalMessagesMap();
-          map[threadId] = mergeMessagesById(map[threadId] ?? [], cloudMsgs).slice(-120);
-          writeLocalMessagesMap(map);
-        }
-        emitMerged();
-      },
-      () => {
-        // Parent thread may not exist in Firestore yet until first message is sent
+  const fetchServer = async () => {
+    if (closed) return;
+    try {
+      const res = await fetch(`/api/chat/threads/${encodeURIComponent(threadId)}`, {
+        headers: buildChatAuthHeaders(auth),
+      });
+      if (!res.ok || closed) return;
+      const data = (await res.json()) as { thread?: ChatThread | null; messages?: ChatMessage[] };
+      if (Array.isArray(data.messages)) {
+        const localMap = readLocalMessagesMap();
+        const merged = mergeMessagesById(localMap[threadId] ?? [], data.messages).slice(-120);
+        localMap[threadId] = merged;
+        writeLocalMessagesMap(localMap);
+        onUpdate(merged);
       }
-    );
-  } catch {
-    // Ignore if Firestore unavailable
-  }
+      if (data.thread) {
+        const tMap = readLocalThreads();
+        tMap[threadId] = data.thread;
+        writeLocalThreads(tMap);
+      }
+    } catch {
+      // Keep local view on network hiccup
+    }
+  };
+
+  emitLocal();
+  void fetchServer();
+
+  const onEvent = () => emitLocal();
+  window.addEventListener(CHAT_EVENT_NAME, onEvent);
+  const timer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void fetchServer();
+    }
+  }, POLL_INTERVAL_MS);
 
   return () => {
-    window.removeEventListener(CHAT_EVENT_NAME, onLocalChange);
-    window.removeEventListener('storage', onStorage);
-    if (unsubFirestore) unsubFirestore();
+    closed = true;
+    window.removeEventListener(CHAT_EVENT_NAME, onEvent);
+    window.clearInterval(timer);
   };
 }
 
-/**
- * Subscribes in real time to a single chat thread header (for unread badge & last preview).
- */
 export function subscribeChatThread(
   threadId: string,
-  onThread: (thread: ChatThread | null) => void
+  onUpdate: (thread: ChatThread | null) => void,
+  auth?: ChatAuthContext
 ): () => void {
-  if (!threadId) {
-    onThread(null);
-    return () => {};
-  }
+  let closed = false;
 
-  let cloudThread: ChatThread | null = null;
+  const emitLocal = () => {
+    if (closed) return;
+    onUpdate(readLocalThreads()[threadId] ?? null);
+  };
 
-  const emitBest = () => {
-    const localThread = readLocalThreads()[threadId] ?? null;
-    if (cloudThread && localThread) {
-      onThread(
-        cloudThread.updatedAt >= localThread.updatedAt ? cloudThread : localThread
-      );
-    } else {
-      onThread(cloudThread ?? localThread);
+  const fetchServer = async () => {
+    if (closed) return;
+    try {
+      const res = await fetch(`/api/chat/threads/${encodeURIComponent(threadId)}`, {
+        headers: buildChatAuthHeaders(auth),
+      });
+      if (!res.ok || closed) return;
+      const data = (await res.json()) as { thread?: ChatThread | null };
+      if (data.thread) {
+        const tMap = readLocalThreads();
+        tMap[threadId] = data.thread;
+        writeLocalThreads(tMap);
+        onUpdate(data.thread);
+      }
+    } catch {
+      // Keep local
     }
   };
 
-  emitBest();
+  emitLocal();
+  void fetchServer();
 
-  const onLocalChange = () => emitBest();
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === THREADS_STORAGE_KEY || e.key === null) emitBest();
-  };
-  window.addEventListener(CHAT_EVENT_NAME, onLocalChange);
-  window.addEventListener('storage', onStorage);
-
-  let unsubFirestore: (() => void) | null = null;
-  try {
-    unsubFirestore = onSnapshot(
-      doc(db, 'chatThreads', threadId),
-      (snap) => {
-        if (snap.exists()) {
-          cloudThread = snap.data() as ChatThread;
-          const map = readLocalThreads();
-          const cur = map[threadId];
-          if (!cur || cloudThread.updatedAt >= cur.updatedAt) {
-            map[threadId] = cloudThread;
-            writeLocalThreads(map);
-          }
-        }
-        emitBest();
-      },
-      () => {
-        // Ignore transient permission/offline issues
-      }
-    );
-  } catch {
-    // Ignore
-  }
+  const onEvent = () => emitLocal();
+  window.addEventListener(CHAT_EVENT_NAME, onEvent);
+  const timer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void fetchServer();
+    }
+  }, POLL_INTERVAL_MS);
 
   return () => {
-    window.removeEventListener(CHAT_EVENT_NAME, onLocalChange);
-    window.removeEventListener('storage', onStorage);
-    if (unsubFirestore) unsubFirestore();
+    closed = true;
+    window.removeEventListener(CHAT_EVENT_NAME, onEvent);
+    window.clearInterval(timer);
   };
 }
 
-/**
- * Subscribes to a bounded list of known thread IDs for a business owner (support thread + recent client threads).
- */
 export function subscribeBusinessChatThreads(
   businessId: string,
-  clientAppointmentTokens: string[],
-  onThreads: (threads: ChatThread[]) => void
+  _trackedTokens: string[],
+  onUpdate: (threads: ChatThread[]) => void,
+  auth?: ChatAuthContext
 ): () => void {
-  const supportId = buildSupportThreadId(businessId);
-  const trackedIds = Array.from(
-    new Set([
-      supportId,
-      ...clientAppointmentTokens.slice(0, 15).map((tok) => buildClientThreadId(tok)),
-    ])
-  );
+  let closed = false;
 
-  const cloudMap = new Map<string, ChatThread>();
-
-  const emitAll = () => {
-    const localMap = readLocalThreads();
-    const merged = new Map<string, ChatThread>();
-    for (const thread of Object.values(localMap)) {
-      if (thread.businessId === businessId) {
-        merged.set(thread.id, thread);
-      }
-    }
-    for (const [id, thread] of cloudMap.entries()) {
-      const existing = merged.get(id);
-      if (!existing || thread.updatedAt >= existing.updatedAt) {
-        merged.set(id, thread);
-      }
-    }
-    const list = Array.from(merged.values()).sort((a, b) =>
-      b.lastMessageAt.localeCompare(a.lastMessageAt)
-    );
-    onThreads(list);
+  const emitLocal = () => {
+    if (closed) return;
+    const list = Object.values(readLocalThreads())
+      .filter((t) => t.businessId === businessId)
+      .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+    onUpdate(list);
   };
 
-  emitAll();
-
-  const onLocalChange = () => emitAll();
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === THREADS_STORAGE_KEY || e.key === null) emitAll();
-  };
-  window.addEventListener(CHAT_EVENT_NAME, onLocalChange);
-  window.addEventListener('storage', onStorage);
-
-  const unsubs: Array<() => void> = [];
-  for (const tid of trackedIds) {
+  const fetchServer = async () => {
+    if (closed) return;
+    if (!auth?.businessPin && !auth?.systemToken) return;
     try {
-      const unsub = onSnapshot(
-        doc(db, 'chatThreads', tid),
-        (snap) => {
-          if (snap.exists()) {
-            const data = snap.data() as ChatThread;
-            cloudMap.set(tid, data);
-            const map = readLocalThreads();
-            const cur = map[tid];
-            if (!cur || data.updatedAt >= cur.updatedAt) {
-              map[tid] = data;
-              writeLocalThreads(map);
-            }
-            emitAll();
-          }
-        },
-        () => {
-          // Ignore non-existent docs
-        }
-      );
-      unsubs.push(unsub);
+      const res = await fetch(`/api/chat/threads?businessId=${encodeURIComponent(businessId)}`, {
+        headers: buildChatAuthHeaders(auth),
+      });
+      if (!res.ok || closed) return;
+      const data = (await res.json()) as { threads?: ChatThread[] };
+      if (Array.isArray(data.threads)) {
+        const tMap = readLocalThreads();
+        for (const t of data.threads) tMap[t.id] = t;
+        writeLocalThreads(tMap);
+        onUpdate(data.threads);
+      }
     } catch {
-      // Ignore
+      // Keep local
     }
-  }
+  };
+
+  emitLocal();
+  void fetchServer();
+
+  const onEvent = () => emitLocal();
+  window.addEventListener(CHAT_EVENT_NAME, onEvent);
+  const timer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void fetchServer();
+    }
+  }, POLL_INTERVAL_MS);
 
   return () => {
-    window.removeEventListener(CHAT_EVENT_NAME, onLocalChange);
-    window.removeEventListener('storage', onStorage);
-    for (const u of unsubs) u();
+    closed = true;
+    window.removeEventListener(CHAT_EVENT_NAME, onEvent);
+    window.clearInterval(timer);
   };
 }
 
-/**
- * Subscribes Super Admin (/sistema) to ALL owner <-> platform support threads in real time.
- */
 export function subscribeSuperAdminSupportThreads(
-  onThreads: (threads: ChatThread[]) => void
+  onUpdate: (threads: ChatThread[]) => void,
+  auth?: ChatAuthContext
 ): () => void {
-  let cloudThreads: ChatThread[] = [];
+  let closed = false;
 
-  const emitMerged = () => {
-    const localMap = readLocalThreads();
-    const merged = new Map<string, ChatThread>();
-    for (const thread of Object.values(localMap)) {
-      if (thread.channel === 'owner_admin') {
-        merged.set(thread.id, thread);
-      }
-    }
-    for (const thread of cloudThreads) {
-      const existing = merged.get(thread.id);
-      if (!existing || thread.updatedAt >= existing.updatedAt) {
-        merged.set(thread.id, thread);
-      }
-    }
-    const sorted = Array.from(merged.values()).sort((a, b) =>
-      b.lastMessageAt.localeCompare(a.lastMessageAt)
-    );
-    onThreads(sorted);
+  const emitLocal = () => {
+    if (closed) return;
+    const list = Object.values(readLocalThreads())
+      .filter((t) => t.channel === 'owner_admin')
+      .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+    onUpdate(list);
   };
 
-  emitMerged();
-
-  const onLocalChange = () => emitMerged();
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === THREADS_STORAGE_KEY || e.key === null) emitMerged();
-  };
-  window.addEventListener(CHAT_EVENT_NAME, onLocalChange);
-  window.addEventListener('storage', onStorage);
-
-  let unsubFirestore: (() => void) | null = null;
-  if (isSuperAdminUser(auth.currentUser)) {
+  const fetchServer = async () => {
+    if (closed) return;
+    if (!auth?.systemToken) return;
     try {
-      const q = query(
-        collection(db, 'chatThreads'),
-        where('channel', '==', 'owner_admin'),
-        limit(100)
-      );
-      unsubFirestore = onSnapshot(
-        q,
-        (snap) => {
-          cloudThreads = snap.docs.map((d) => d.data() as ChatThread);
-          const map = readLocalThreads();
-          for (const t of cloudThreads) {
-            const cur = map[t.id];
-            if (!cur || t.updatedAt >= cur.updatedAt) {
-              map[t.id] = t;
-            }
-          }
-          writeLocalThreads(map);
-          emitMerged();
-        },
-        () => {
-          // Ignore when auth not yet verified
-        }
-      );
+      const res = await fetch('/api/chat/threads?channel=owner_admin', {
+        headers: buildChatAuthHeaders(auth),
+      });
+      if (!res.ok || closed) return;
+      const data = (await res.json()) as { threads?: ChatThread[] };
+      if (Array.isArray(data.threads)) {
+        const tMap = readLocalThreads();
+        for (const t of data.threads) tMap[t.id] = t;
+        writeLocalThreads(tMap);
+        onUpdate(data.threads);
+      }
     } catch {
-      // Ignore
+      // Keep local
     }
-  }
+  };
+
+  emitLocal();
+  void fetchServer();
+
+  const onEvent = () => emitLocal();
+  window.addEventListener(CHAT_EVENT_NAME, onEvent);
+  const timer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void fetchServer();
+    }
+  }, POLL_INTERVAL_MS);
 
   return () => {
-    window.removeEventListener(CHAT_EVENT_NAME, onLocalChange);
-    window.removeEventListener('storage', onStorage);
-    if (unsubFirestore) unsubFirestore();
+    closed = true;
+    window.removeEventListener(CHAT_EVENT_NAME, onEvent);
+    window.clearInterval(timer);
   };
 }

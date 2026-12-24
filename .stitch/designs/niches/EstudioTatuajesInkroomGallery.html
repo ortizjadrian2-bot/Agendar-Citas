@@ -1,0 +1,279 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inkroom Gallery â€” Estudio de Tatuajes &amp; Arte en Piel</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-inkroom-bg text-inkroom-ink font-sans-clean antialiased selection:bg-inkroom-accent selection:text-inkroom-ink">
+  <div class="min-h-screen flex flex-col">
+    <!-- Brutalist 2px Hairline Header -->
+    <header class="border-b-2 border-inkroom-border bg-inkroom-bg sticky top-0 z-30">
+      <div class="max-w-template mx-auto px-12 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-6">
+          <a href="#" class="font-inkroom-display text-2xl font-bold tracking-tight uppercase text-inkroom-ink">
+            INKROOM GALLERY
+          </a>
+          <span class="h-5 w-0.5 bg-inkroom-border"></span>
+          <span class="font-mono text-xs uppercase tracking-widest text-inkroom-muted">MalasaÃ±a Â· Madrid</span>
+        </div>
+
+        <nav class="flex items-center gap-10">
+          <a href="#artistas" class="font-mono text-xs uppercase tracking-widest text-inkroom-muted hover:text-inkroom-ink transition-colors">Residentes</a>
+          <a href="#sesiones" class="font-mono text-xs uppercase tracking-widest text-inkroom-muted hover:text-inkroom-ink transition-colors">Sesiones</a>
+          <a href="#reserva" class="bg-inkroom-accent-btn text-inkroom-ink px-6 py-2.5 font-mono text-xs uppercase tracking-widest font-medium hover:opacity-90 transition-opacity">
+            Solicitar Pieza
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Fine-Art Tattoo Gallery Hero -->
+      <section class="border-b-2 border-inkroom-border">
+        <div class="max-w-template mx-auto grid grid-cols-12">
+          <!-- Left Brutalist Typographic Block (7 cols) -->
+          <div class="col-span-7 p-12 border-r-2 border-inkroom-border flex flex-col justify-between gap-12">
+            <div class="flex flex-col gap-6">
+              <div class="flex items-center justify-between border-b border-inkroom-border pb-3">
+                <span class="font-mono text-xs uppercase tracking-widest text-inkroom-accent-text">ESTUDIO PRIVADO Â· POR CITA</span>
+                <span class="font-mono text-xs text-inkroom-muted tabular-nums">AGENDA Q1 ABIERTA</span>
+              </div>
+
+              <h1 class="font-inkroom-display text-7xl leading-none font-bold tracking-tight text-inkroom-ink text-balance">
+                Tinta de galerÃ­a.<br>
+                <span class="text-inkroom-accent-text">Piezas Ãºnicas</span> sin catÃ¡logo.
+              </h1>
+
+              <p class="text-base leading-relaxed text-inkroom-muted max-w-prose text-pretty">
+                Estudio-galerÃ­a especializado en micro-realismo, fine-line arquitectÃ³nico y blackwork contemporÃ¡neo. Cada diseÃ±o se dibuja a medida sobre anatomÃ­a real y se tatÃºa en cabina cerrada.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-3 border-t-2 border-inkroom-border pt-6 gap-6">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-inkroom-muted">Pigmentos</span>
+                <span class="font-mono text-sm text-inkroom-ink">REACH EU Cert.</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-inkroom-muted">Formato</span>
+                <span class="font-mono text-sm text-inkroom-ink">100% Custom</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-inkroom-muted">DepÃ³sito</span>
+                <span class="font-mono text-sm text-inkroom-accent-text tabular-nums">DESDE 60 â‚¬</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Dramatic Monochrome Studio Photo (5 cols) -->
+          <div class="col-span-5 p-8 bg-inkroom-surface flex items-center">
+            <div class="w-full border-2 border-inkroom-border overflow-hidden">
+              <img src="../../images/inkroom_hero.jpg" alt="Interior monocromo de Inkroom Gallery con sillÃ³n de tatuaje e ilustraciones enmarcadas" class="w-full h-[500px] object-cover grayscale contrast-125">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resident Artist Portfolio Strip -->
+      <section id="artistas" class="border-b-2 border-inkroom-border bg-inkroom-surface">
+        <div class="max-w-template mx-auto px-12 py-12 flex flex-col gap-6">
+          <div class="flex items-baseline justify-between border-b border-inkroom-border pb-3">
+            <h2 class="font-inkroom-display text-3xl font-semibold uppercase text-inkroom-ink">Artistas Residentes</h2>
+            <span class="font-mono text-xs uppercase tracking-widest text-inkroom-muted">Selecciona artista</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-6">
+            <button type="button" data-artist="Nora Salgado" class="inkroom-artist text-left border-2 border-inkroom-accent bg-inkroom-bg p-5 flex items-center gap-6 transition-colors">
+              <img src="../../images/inkroom_artist_1.jpg" alt="Nora Salgado, Fine-Line & BotÃ¡nica" class="w-24 h-24 object-cover grayscale border border-inkroom-border shrink-0">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase tracking-widest text-inkroom-accent-text">Fine-Line &amp; BotÃ¡nica</span>
+                <h3 class="font-inkroom-display text-2xl text-inkroom-ink">Nora Salgado</h3>
+                <span class="font-mono text-xs text-inkroom-muted">Aguja 03RL Â· PrÃ³xima fecha: 08 ENE</span>
+              </div>
+            </button>
+
+            <button type="button" data-artist="HÃ©ctorVega" data-artist-label="HÃ©ctor Vega" class="inkroom-artist text-left border-2 border-inkroom-border hover:border-inkroom-accent bg-inkroom-bg p-5 flex items-center gap-6 transition-colors">
+              <img src="../../images/inkroom_artist_2.jpg" alt="HÃ©ctor Vega, Blackwork & GeometrÃ­a" class="w-24 h-24 object-cover grayscale border border-inkroom-border shrink-0">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase tracking-widest text-inkroom-muted">Blackwork &amp; Grabado</span>
+                <h3 class="font-inkroom-display text-2xl text-inkroom-ink">HÃ©ctor Vega</h3>
+                <span class="font-mono text-xs text-inkroom-muted">Tinta sÃ³lida Â· PrÃ³xima fecha: 12 ENE</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Custom Session & Consultation Menu + Sharp Reservation CTA -->
+      <section id="sesiones" class="border-b-2 border-inkroom-border">
+        <div class="max-w-template mx-auto grid grid-cols-12">
+          <!-- Session Menu (7 cols) -->
+          <div class="col-span-7 p-12 border-r-2 border-inkroom-border flex flex-col gap-6">
+            <div class="flex items-baseline justify-between border-b-2 border-inkroom-border pb-4">
+              <h2 class="font-inkroom-display text-3xl font-semibold uppercase text-inkroom-ink">Sesiones &amp; Consultas</h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-inkroom-muted">SeÃ±al de reserva</span>
+            </div>
+
+            <div class="flex flex-col divide-y divide-inkroom-border border-b-2 border-inkroom-border">
+              <button type="button" data-session="Consulta de DiseÃ±o a Medida" data-deposit="40 â‚¬ SEÃ‘AL" data-duration="30 MIN" class="inkroom-session text-left py-6 px-4 -mx-4 bg-inkroom-surface-elevated border-l-4 border-inkroom-accent flex items-center justify-between gap-8 transition-colors">
+                <div class="flex flex-col gap-1">
+                  <span class="font-inkroom-display text-xl text-inkroom-ink">Consulta de DiseÃ±o a Medida</span>
+                  <span class="text-xs text-inkroom-muted">ReuniÃ³n en estudio para definir escala, zona anatÃ³mica y boceto preliminar (descontable).</span>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-base text-inkroom-accent-text tabular-nums">40 â‚¬ SEÃ‘AL</span>
+                  <span class="font-mono text-xs text-inkroom-muted tabular-nums">30 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-session="SesiÃ³n Pieza PequeÃ±a / Fine-Line" data-deposit="60 â‚¬ SEÃ‘AL" data-duration="90 MIN" class="inkroom-session text-left py-6 px-4 -mx-4 hover:bg-inkroom-surface border-l-4 border-transparent flex items-center justify-between gap-8 transition-colors">
+                <div class="flex flex-col gap-1">
+                  <span class="font-inkroom-display text-xl text-inkroom-ink">SesiÃ³n Pieza PequeÃ±a / Fine-Line</span>
+                  <span class="text-xs text-inkroom-muted">Tatuaje de hasta 8 cm con diseÃ±o exclusivo enviado 24 horas antes de la cita.</span>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-base text-inkroom-ink tabular-nums">60 â‚¬ SEÃ‘AL</span>
+                  <span class="font-mono text-xs text-inkroom-muted tabular-nums">90 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-session="SesiÃ³n DÃ­a Completo (Full Day)" data-deposit="150 â‚¬ SEÃ‘AL" data-duration="6 HORAS" class="inkroom-session text-left py-6 px-4 -mx-4 hover:bg-inkroom-surface border-l-4 border-transparent flex items-center justify-between gap-8 transition-colors">
+                <div class="flex flex-col gap-1">
+                  <span class="font-inkroom-display text-xl text-inkroom-ink">SesiÃ³n DÃ­a Completo (Full Day)</span>
+                  <span class="text-xs text-inkroom-muted">Jornada exclusiva de estudio para proyectos de gran formato o composiciones complejas.</span>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-base text-inkroom-ink tabular-nums">150 â‚¬ SEÃ‘AL</span>
+                  <span class="font-mono text-xs text-inkroom-muted tabular-nums">6 HORAS</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sharp Reservation CTA Panel (5 cols) -->
+          <aside id="reserva" class="col-span-5 p-12 bg-inkroom-surface flex flex-col justify-between gap-6">
+            <div class="flex flex-col gap-5">
+              <div class="flex flex-col gap-1 border-b-2 border-inkroom-border pb-4">
+                <span class="font-mono text-xs uppercase tracking-widest text-inkroom-accent-text">Bloqueo de Agenda</span>
+                <h3 class="font-inkroom-display text-3xl font-semibold text-inkroom-ink">Reservar Turno</h3>
+              </div>
+
+              <div class="border-2 border-inkroom-border bg-inkroom-bg p-5 flex flex-col gap-3 text-sm">
+                <div class="flex justify-between">
+                  <span class="font-mono text-xs uppercase text-inkroom-muted">Artista</span>
+                  <span id="inkroom-sum-artist" class="font-medium text-inkroom-ink">Nora Salgado</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="font-mono text-xs uppercase text-inkroom-muted">Formato</span>
+                  <span id="inkroom-sum-session" class="font-medium text-inkroom-ink text-right">Consulta de DiseÃ±o a Medida</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="font-mono text-xs uppercase text-inkroom-muted">DepÃ³sito</span>
+                  <span id="inkroom-sum-deposit" class="font-mono text-inkroom-accent-text tabular-nums">40 â‚¬ SEÃ‘AL Â· 30 MIN</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2.5">
+                <span class="font-mono text-xs uppercase tracking-widest text-inkroom-muted">Ventana disponible</span>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" data-time="08 ENE Â· 12:00" class="inkroom-slot font-mono text-xs py-3 border-2 border-inkroom-accent bg-inkroom-accent-btn text-inkroom-ink tabular-nums">08 ENE Â· 12:00</button>
+                  <button type="button" data-time="09 ENE Â· 16:30" class="inkroom-slot font-mono text-xs py-3 border-2 border-inkroom-border bg-inkroom-bg text-inkroom-ink hover:border-inkroom-accent tabular-nums">09 ENE Â· 16:30</button>
+                  <button type="button" data-time="10 ENE Â· 11:00" class="inkroom-slot font-mono text-xs py-3 border-2 border-inkroom-border bg-inkroom-bg text-inkroom-ink hover:border-inkroom-accent tabular-nums">10 ENE Â· 11:00</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <button id="inkroom-confirm-btn" type="button" class="w-full bg-inkroom-accent-btn text-inkroom-ink py-4 font-mono text-xs uppercase tracking-widest font-medium hover:opacity-90 transition-opacity">
+                Bloquear Fecha y Enviar Idea
+              </button>
+              <p id="inkroom-confirm-msg" class="font-mono text-xs text-inkroom-accent-text text-center hidden">
+                Turno pre-reservado para <span id="inkroom-confirm-time">08 ENE Â· 12:00</span> con <span id="inkroom-confirm-artist">Nora Salgado</span>.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-inkroom-bg">
+      <div class="max-w-template mx-auto px-12 py-8 flex items-center justify-between font-mono text-xs text-inkroom-muted">
+        <span>INKROOM GALLERY Â· MADRID</span>
+        <span>C/ VELARDE 19, MALASAÃ‘A Â· +34 910 294 115</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let chosenArtist = 'Nora Salgado';
+      let chosenSlot = '08 ENE Â· 12:00';
+      const sumArtist = document.getElementById('inkroom-sum-artist');
+      const sumSession = document.getElementById('inkroom-sum-session');
+      const sumDeposit = document.getElementById('inkroom-sum-deposit');
+      const confirmMsg = document.getElementById('inkroom-confirm-msg');
+      const confirmTime = document.getElementById('inkroom-confirm-time');
+      const confirmArtist = document.getElementById('inkroom-confirm-artist');
+
+      document.querySelectorAll('.inkroom-artist').forEach((card) => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.inkroom-artist').forEach((c) => {
+            c.classList.remove('border-inkroom-accent');
+            c.classList.add('border-inkroom-border');
+          });
+          card.classList.add('border-inkroom-accent');
+          card.classList.remove('border-inkroom-border');
+          chosenArtist = card.dataset.artistLabel || card.dataset.artist;
+          sumArtist.textContent = chosenArtist;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.inkroom-session').forEach((row) => {
+        row.addEventListener('click', () => {
+          document.querySelectorAll('.inkroom-session').forEach((r) => {
+            r.classList.remove('bg-inkroom-surface-elevated', 'border-inkroom-accent');
+            r.classList.add('border-transparent');
+          });
+          row.classList.add('bg-inkroom-surface-elevated', 'border-inkroom-accent');
+          row.classList.remove('border-transparent');
+          sumSession.textContent = row.dataset.session;
+          sumDeposit.textContent = `${row.dataset.deposit} Â· ${row.dataset.duration}`;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.inkroom-slot').forEach((slot) => {
+        slot.addEventListener('click', () => {
+          document.querySelectorAll('.inkroom-slot').forEach((s) => {
+            s.classList.remove('border-inkroom-accent', 'bg-inkroom-accent-btn');
+            s.classList.add('border-inkroom-border', 'bg-inkroom-bg');
+          });
+          slot.classList.add('border-inkroom-accent', 'bg-inkroom-accent');
+          slot.classList.remove('border-inkroom-border', 'bg-inkroom-bg');
+          chosenSlot = slot.dataset.time;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('inkroom-confirm-btn').addEventListener('click', () => {
+        confirmTime.textContent = chosenSlot;
+        confirmArtist.textContent = chosenArtist;
+        confirmMsg.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
+

@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  BASE_MONTHLY_PRICE,
   BILLING_PLANS,
   calculatePlanPricing,
   formatPlanMoney,
@@ -150,8 +151,8 @@ export function PlatformBillingConsole({ showToast }: PlatformBillingConsoleProp
     return subscriptionPayments;
   }, [subscriptionPayments, paymentFilter]);
 
-  const parsedUsd = Math.max(1, Number(monthlyPriceUsd) || 29);
-  const parsedBrl = Math.max(1, Number(monthlyPriceBrl) || 49.9);
+  const parsedUsd = Math.max(1, Number(monthlyPriceUsd) || BASE_MONTHLY_PRICE.es.amount);
+  const parsedBrl = Math.max(1, Number(monthlyPriceBrl) || BASE_MONTHLY_PRICE['pt-BR'].amount);
 
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();

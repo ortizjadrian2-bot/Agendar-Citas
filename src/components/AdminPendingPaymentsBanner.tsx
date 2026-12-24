@@ -53,7 +53,11 @@ export function AdminPendingPaymentsBanner({ onSaved }: AdminPendingPaymentsBann
           <h2 className="niche-display text-sm sm:text-base font-semibold text-amber-100">
             {pv.queueTitle(pendingPayments.length)}
           </h2>
-          <p className="text-xs text-amber-200/80 mt-0.5 leading-relaxed">{pv.queueSubtitle}</p>
+          <p className="text-xs text-amber-200/80 mt-0.5 leading-relaxed">
+            {pendingPayments.some((a) => a.receiptVerification || a.receiptImage)
+              ? pv.queueSubtitle
+              : pv.queueSubtitleUnpaid}
+          </p>
         </div>
       </div>
 

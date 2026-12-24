@@ -1,15 +1,26 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { getNicheConfig } from '../config/niches';
 import { BASE_MONTHLY_PRICE, computeSubscriptionPaidUntil } from '../config/pricing';
-import { getTranslations } from '../i18n/translations';
+import { getTranslations, PAYMENT_METHOD_LABELS } from '../i18n/translations';
 import {
   appendSystemLogToCloud,
   auth,
+  type CloudAuthUser as User,
+  deleteBusinessFromCloud,
   deletePaymentHoldFromCloud,
   deletePayoutFromCloud,
+  fetchAppointmentByTokenFromCloud,
   fetchInviteByTokenFromCloud,
   fetchPlatformBillingConfigFromCloud,
+  fetchPublicBusinessBySlugFromCloud,
   isSuperAdminUser,
   redeemInviteAndCreateBusinessInCloud,
   saveAppointmentToCloud,
@@ -37,8 +48,10 @@ import {
   BlockedSlot,
   BookingConflictReason,
   BookingOrigin,
+  BusinessAutomationConfig,
   BusinessConfig,
   BusinessInvite,
+  BusinessLandingConfig,
   BusinessNiche,
   DaySchedule,
   NotificationSettings,
@@ -67,6 +80,7 @@ import { triggerOwnerAlert } from '../utils/notificationSound';
 import {
   addMinutesToTime,
   DEFAULT_PAYMENT_HOLD_MINUTES,
+  formatCurrency,
   formatShortDate,
   formatTimeRange,
   generateMagicToken,
@@ -75,8 +89,8 @@ import {
   validateBookingSlot,
 } from '../utils/scheduling';
 
-export const DEFAULT_COVER_IMAGE = '/src/assets/images/studio_hero_backdrop_1796450378454.jpg';
-export const DEFAULT_DETAIL_IMAGE = '/src/assets/images/studio_detail_texture_1796450379326.jpg';
+export const DEFAULT_COVER_IMAGE = '/src/assets/images/studio_hero_backdrop_1796450378454.webp';
+export const DEFAULT_DETAIL_IMAGE = '/src/assets/images/studio_detail_texture_1796450379326.webp';
 
 const STORAGE_KEYS = {
   businesses: 'turno_businesses_v2',
@@ -89,7 +103,29 @@ const STORAGE_KEYS = {
   selfServiceSignup: 'turno_self_service_signup_v1',
   platformBilling: 'turno_platform_billing_v1',
   subscriptionPayments: 'turno_subscription_payments_v1',
+  syncQueue: 'turno_sync_queue_v1',
+  notifications: 'turno_notifications_v2',
+  seenAppointments: 'turno_seen_appointments_v1',
 } as const;
+
+interface SeenAppointmentSnapshot {
+  status: AppointmentStatus;
+  dateISO: string;
+  time: string;
+}
+
+type SeenAppointmentsByBusiness = Record<string, Record<string, SeenAppointmentSnapshot>>;
+
+interface PendingSyncTask {
+  id: string;
+  kind: 'create_appointment' | 'patch_appointment' | 'create_hold';
+  url: string;
+  method: 'POST' | 'PATCH';
+  body: Record<string, unknown>;
+  appointmentToken?: string;
+  holdId?: string;
+  createdAt: string;
+}
 
 const DEFAULT_PLATFORM_BILLING: PlatformBillingConfig = {
   monthlyPriceUsd: BASE_MONTHLY_PRICE.es.amount,
@@ -165,16 +201,16 @@ export const DEFAULT_HOURS: DaySchedule[] = [
 
 export const DEFAULT_PAYMENT: PaymentConfig = {
   policy: 'percent_deposit',
-  fixedAmount: 20,
+  fixedAmount: 40,
   percentAmount: 30,
   acceptedMethods: ['pix', 'card', 'transfer'],
   verificationMode: 'hybrid',
   aiAutoApprove: true,
   bankDetails: {
-    bankName: 'Zelle / Pix / Transferencia',
-    accountHolder: 'Atelier Brava LLC',
-    accountIdentifier: 'pagos@atelierbrava.com',
-    instructions: 'Incluye tu nombre en el concepto.',
+    bankName: 'Pix / Nubank',
+    accountHolder: 'Atelier Brava LTDA',
+    accountIdentifier: 'pix@atelierbrava.com.br',
+    instructions: 'Coloque seu nome na descrição do Pix.',
   },
 };
 
@@ -193,13 +229,13 @@ const INITIAL_BUSINESS: BusinessConfig = {
   slug: 'negocio-demo',
   niche: 'barberia',
   name: 'Atelier Brava',
-  category: 'Barbería & Cuidado Personal',
-  address: 'Av. Álvaro Obregón 142, Roma Norte',
-  whatsappCountryCode: '+1',
-  whatsappNumber: '(305) 555-0148',
-  whatsapp: '+1 305 555 0148',
-  timezone: 'America/New_York',
-  language: 'es',
+  category: 'Barbearia & Cuidados Masculinos',
+  address: 'Av. Paulista 1420, Bela Vista · São Paulo',
+  whatsappCountryCode: '+55',
+  whatsappNumber: '(11) 99876-5432',
+  whatsapp: '+55 11 99876-5432',
+  timezone: 'America/Sao_Paulo',
+  language: 'pt-BR',
   status: 'active',
   createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 14).toISOString(),
   updatedAt: new Date().toISOString(),
@@ -223,7 +259,7 @@ const INITIAL_BUSINESS: BusinessConfig = {
     },
   ],
   hasBreak: true,
-  breaks: [{ id: 'brk-default', label: 'Almuerzo', start: '14:00', end: '15:00' }],
+  breaks: [{ id: 'brk-default', label: 'Almoço', start: '14:00', end: '15:00' }],
   blockedSlots: [],
   payment: DEFAULT_PAYMENT,
   notifications: DEFAULT_NOTIFICATION_SETTINGS,
@@ -233,40 +269,40 @@ const INITIAL_BUSINESS: BusinessConfig = {
   services: [
     {
       id: 'srv-1',
-      name: 'Corte de Autor',
-      description: 'Diagnóstico capilar, corte a tijera y máquina, lavado relajante y peinado.',
+      name: 'Corte Autoral',
+      description: 'Diagnóstico capilar, corte na tesoura e máquina, lavagem relaxante e finalização.',
       durationMin: 60,
-      price: 45,
+      price: 85,
     },
     {
       id: 'srv-2',
-      name: 'Barba & Toalla Caliente',
-      description: 'Perfilado a navaja, aromaterapia con toallas calientes y bálsamo hidratante.',
+      name: 'Barba & Toalha Quente',
+      description: 'Acabamento na navalha, aromaterapia com toalha quente e bálsamo hidratante.',
       durationMin: 30,
-      price: 30,
+      price: 55,
     },
     {
       id: 'srv-3',
       name: 'Ritual Corte + Barba',
-      description: 'Servicio integral de corte personalizado, diseño de barba y exfoliación suave.',
+      description: 'Combo completo de corte personalizado, desenho de barba e esfoliação suave.',
       durationMin: 90,
-      price: 70,
+      price: 130,
     },
     {
       id: 'srv-4',
-      name: 'Limpieza Facial Express',
-      description: 'Vapor ozono, mascarilla purificante de carbón y masaje craneal.',
+      name: 'Limpeza Facial Express',
+      description: 'Vapor de ozônio, máscara purificante de carvão e massagem relaxante.',
       durationMin: 30,
-      price: 40,
+      price: 75,
     },
   ],
   hasProducts: true,
   products: [
     {
       id: 'prd-1',
-      name: 'Pomada Mate Fijación Fuerte',
-      description: 'Acabado natural sin brillo, textura ligera fácil de lavar. 100 g.',
-      price: 18,
+      name: 'Pomada Matte Fixação Forte',
+      description: 'Acabamento natural sem brilho, textura leve fácil de lavar. 100 g.',
+      price: 49,
       stock: 9,
       active: true,
       soldCount: 6,
@@ -275,9 +311,9 @@ const INITIAL_BUSINESS: BusinessConfig = {
     },
     {
       id: 'prd-2',
-      name: 'Aceite de Barba Cedro & Argán',
-      description: 'Nutre e hidrata la barba con aroma amaderado suave. 50 ml.',
-      price: 22,
+      name: 'Óleo para Barba Cedro & Argan',
+      description: 'Nutre e hidrata a barba com aroma amadeirado suave. 50 ml.',
+      price: 59,
       stock: 5,
       active: true,
       soldCount: 4,
@@ -286,9 +322,9 @@ const INITIAL_BUSINESS: BusinessConfig = {
     },
     {
       id: 'prd-3',
-      name: 'Shampoo Purificante Carbón',
-      description: 'Limpieza profunda refrescante para uso diario. 250 ml.',
-      price: 20,
+      name: 'Shampoo Purificante Carvão',
+      description: 'Limpeza profunda refrescante para uso diário. 250 ml.',
+      price: 55,
       stock: 2,
       active: true,
       soldCount: 8,
@@ -314,7 +350,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-1',
       serviceIds: ['srv-1'],
-      serviceName: 'Corte de Autor',
+      serviceName: 'Corte Autoral',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
       price: 45,
@@ -322,7 +358,7 @@ function createInitialAppointments(): Appointment[] {
       time: '09:00',
       endTime: '10:00',
       clientName: 'Andrés Morales',
-      clientWhatsapp: '+1 305 555 0112',
+      clientWhatsapp: '+55 11 99555 0112',
       professionalName: 'Mateo Ríos',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -338,7 +374,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-2',
       serviceIds: ['srv-2'],
-      serviceName: 'Barba & Toalla Caliente',
+      serviceName: 'Barba & Toalha Quente',
       serviceNames: ['Barba & Toalla Caliente'],
       durationMin: 30,
       price: 30,
@@ -346,7 +382,7 @@ function createInitialAppointments(): Appointment[] {
       time: '09:30',
       endTime: '10:00',
       clientName: 'Carlos Vega',
-      clientWhatsapp: '+1 305 555 0184',
+      clientWhatsapp: '+55 11 99555 0184',
       professionalName: 'Camila Duarte',
       bookedBy: { role: 'professional', actorName: 'Camila Duarte' },
       paymentStatus: 'deposit_paid',
@@ -362,7 +398,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-1',
       serviceIds: ['srv-1', 'srv-2'],
-      serviceName: 'Corte de Autor + Barba & Toalla Caliente',
+      serviceName: 'Corte Autoral + Barba & Toalha Quente',
       serviceNames: ['Corte de Autor', 'Barba & Toalla Caliente'],
       durationMin: 90,
       price: 75,
@@ -370,7 +406,7 @@ function createInitialAppointments(): Appointment[] {
       time: '11:30',
       endTime: '13:00',
       clientName: 'Mateo Valdivia',
-      clientWhatsapp: '+1 305 555 0131',
+      clientWhatsapp: '+55 11 99555 0131',
       professionalName: 'Mateo Ríos',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -386,7 +422,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-1',
       serviceIds: ['srv-1'],
-      serviceName: 'Corte de Autor',
+      serviceName: 'Corte Autoral',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
       price: 45,
@@ -394,7 +430,7 @@ function createInitialAppointments(): Appointment[] {
       time: '10:30',
       endTime: '11:30',
       clientName: 'Sebastián Paredes',
-      clientWhatsapp: '+1 305 555 0144',
+      clientWhatsapp: '+55 11 99555 0144',
       professionalName: 'Mateo Ríos',
       bookedBy: { role: 'professional', actorName: 'Mateo Ríos' },
       paymentStatus: 'deposit_paid',
@@ -410,7 +446,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-2',
       serviceIds: ['srv-2'],
-      serviceName: 'Barba & Toalla Caliente',
+      serviceName: 'Barba & Toalha Quente',
       serviceNames: ['Barba & Toalla Caliente'],
       durationMin: 30,
       price: 30,
@@ -418,7 +454,7 @@ function createInitialAppointments(): Appointment[] {
       time: '13:00',
       endTime: '13:30',
       clientName: 'Diego Alcántara',
-      clientWhatsapp: '+1 305 555 0162',
+      clientWhatsapp: '+55 11 99555 0162',
       professionalName: 'Camila Duarte',
       bookedBy: { role: 'owner' },
       paymentStatus: 'deposit_paid',
@@ -436,7 +472,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-1',
       serviceIds: ['srv-1'],
-      serviceName: 'Corte de Autor',
+      serviceName: 'Corte Autoral',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
       price: 45,
@@ -444,7 +480,7 @@ function createInitialAppointments(): Appointment[] {
       time: '16:30',
       endTime: '17:30',
       clientName: 'Emiliano Cruz',
-      clientWhatsapp: '+1 305 555 0177',
+      clientWhatsapp: '+55 11 99555 0177',
       professionalName: 'Camila Duarte',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -460,7 +496,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-4',
       serviceIds: ['srv-4'],
-      serviceName: 'Limpieza Facial Express',
+      serviceName: 'Limpeza Facial Express',
       serviceNames: ['Limpieza Facial Express'],
       durationMin: 30,
       price: 40,
@@ -468,7 +504,7 @@ function createInitialAppointments(): Appointment[] {
       time: '18:00',
       endTime: '18:30',
       clientName: 'Lucas Mendoza',
-      clientWhatsapp: '+1 305 555 0195',
+      clientWhatsapp: '+55 11 99555 0195',
       professionalName: 'Mateo Ríos',
       bookedBy: { role: 'client' },
       paymentStatus: 'none',
@@ -490,7 +526,7 @@ function createInitialAppointments(): Appointment[] {
       time: '15:00',
       endTime: '16:30',
       clientName: 'Nicolás Herrera',
-      clientWhatsapp: '+1 305 555 0153',
+      clientWhatsapp: '+55 11 99555 0153',
       professionalName: 'Camila Duarte',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -514,7 +550,7 @@ function createInitialAppointments(): Appointment[] {
       time: '11:00',
       endTime: '12:30',
       clientName: 'Javier Ortega',
-      clientWhatsapp: '+1 305 555 0121',
+      clientWhatsapp: '+55 11 99555 0121',
       professionalName: 'Mateo Ríos',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -530,7 +566,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-1',
       serviceIds: ['srv-1'],
-      serviceName: 'Corte de Autor',
+      serviceName: 'Corte Autoral',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
       price: 45,
@@ -538,7 +574,7 @@ function createInitialAppointments(): Appointment[] {
       time: '16:00',
       endTime: '17:00',
       clientName: 'Rodrigo Castillo',
-      clientWhatsapp: '+1 305 555 0166',
+      clientWhatsapp: '+55 11 99555 0166',
       professionalName: 'Camila Duarte',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -562,7 +598,7 @@ function createInitialAppointments(): Appointment[] {
       time: '10:00',
       endTime: '11:30',
       clientName: 'Fernando Salas',
-      clientWhatsapp: '+1 305 555 0171',
+      clientWhatsapp: '+55 11 99555 0171',
       professionalName: 'Mateo Ríos',
       bookedBy: { role: 'owner' },
       paymentStatus: 'deposit_paid',
@@ -578,7 +614,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-4',
       serviceIds: ['srv-4'],
-      serviceName: 'Limpieza Facial Express',
+      serviceName: 'Limpeza Facial Express',
       serviceNames: ['Limpieza Facial Express'],
       durationMin: 30,
       price: 40,
@@ -586,7 +622,7 @@ function createInitialAppointments(): Appointment[] {
       time: '12:30',
       endTime: '13:00',
       clientName: 'Gabriel Núñez',
-      clientWhatsapp: '+1 305 555 0188',
+      clientWhatsapp: '+55 11 99555 0188',
       professionalName: 'Camila Duarte',
       bookedBy: { role: 'professional', actorName: 'Camila Duarte' },
       paymentStatus: 'deposit_paid',
@@ -610,7 +646,7 @@ function createInitialAppointments(): Appointment[] {
       time: '15:00',
       endTime: '16:30',
       clientName: 'Alejandro Silva',
-      clientWhatsapp: '+1 305 555 0199',
+      clientWhatsapp: '+55 11 99555 0199',
       professionalName: 'Mateo Ríos',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -626,7 +662,7 @@ function createInitialAppointments(): Appointment[] {
       businessSlug: 'negocio-demo',
       serviceId: 'srv-1',
       serviceIds: ['srv-1'],
-      serviceName: 'Corte de Autor',
+      serviceName: 'Corte Autoral',
       serviceNames: ['Corte de Autor'],
       durationMin: 60,
       price: 45,
@@ -634,7 +670,7 @@ function createInitialAppointments(): Appointment[] {
       time: '17:00',
       endTime: '18:00',
       clientName: 'Esteban Ríos',
-      clientWhatsapp: '+1 305 555 0140',
+      clientWhatsapp: '+55 11 99555 0140',
       professionalName: 'Camila Duarte',
       bookedBy: { role: 'client' },
       paymentStatus: 'deposit_paid',
@@ -703,9 +739,14 @@ function parseLocationToRoute(pathname: string, search: string): AppRoute {
   if (clean.startsWith('/b/')) {
     const slug = decodeURIComponent(clean.slice(3)) || 'negocio-demo';
     const rescheduleToken = params.get('reagendar') || undefined;
-    return { screen: 'booking', slug, rescheduleToken };
+    const startInBooking = params.get('agendar') === '1' || undefined;
+    return { screen: 'booking', slug, rescheduleToken, startInBooking };
   }
   if (clean.startsWith('/cita/')) {
+    const token = decodeURIComponent(clean.slice(6)) || 'token-demo';
+    return { screen: 'magic', token };
+  }
+  if (clean.startsWith('/pase/')) {
     const token = decodeURIComponent(clean.slice(6)) || 'token-demo';
     return { screen: 'magic', token };
   }
@@ -746,6 +787,7 @@ interface AppointmentMutationInput {
   time: string;
   clientName: string;
   clientWhatsapp: string;
+  clientEmail?: string;
   professionalName?: string;
   paymentStatus?: AppointmentPaymentStatus;
   paidAmount?: number;
@@ -766,6 +808,7 @@ interface CreatePaymentHoldInput {
   time: string;
   clientName: string;
   clientWhatsapp: string;
+  clientEmail?: string;
   professionalName?: string;
   dueNow: number;
   holdMinutes?: number;
@@ -791,6 +834,8 @@ interface BusinessProfileUpdate {
   niche?: BusinessNiche;
   coverImage?: string;
   detailImage?: string;
+  landingPage?: BusinessLandingConfig;
+  automations?: BusinessAutomationConfig;
 }
 
 export interface CreateInviteInput {
@@ -821,6 +866,7 @@ interface AppContextValue {
   setLanguage: (lang: AppLanguage) => void;
   t: ReturnType<typeof getTranslations>;
   route: AppRoute;
+  notFoundSlug: string | null;
   currentPath: string;
   navigate: (nextRoute: AppRoute) => void;
   // Active business & scoped records
@@ -839,6 +885,10 @@ interface AppContextValue {
   // Server master passcode session token (strictly in React memory)
   systemToken: string | null;
   setSystemToken: (token: string | null) => void;
+  // Offline / outage resilient sync queue
+  pendingSyncCount: number;
+  syncNotice: string | null;
+  dismissSyncNotice: () => void;
   // Firebase cloud sync state
   firebaseUser: User | null;
   firebaseAuthReady: boolean;
@@ -852,6 +902,7 @@ interface AppContextValue {
   adminUnlocked: boolean;
   setAdminUnlocked: (val: boolean) => void;
   panelSession: PanelSession | null;
+  authenticatePanelOnServer: (slug: string, pin: string) => Promise<PanelSession | null>;
   setPanelSession: (session: PanelSession | null) => void;
   lastMagicToken: string;
   // Business mutations
@@ -895,6 +946,28 @@ interface AppContextValue {
   createAppointment: (input: AppointmentMutationInput) => Appointment;
   rescheduleAppointment: (token: string, input: AppointmentMutationInput) => Appointment | null;
   updateAppointmentStatus: (token: string, status: AppointmentStatus) => void;
+  settleAppointmentPayment: (input: {
+    token: string;
+    paymentMethod: PaymentMethodId;
+    extraServices?: ServiceItem[];
+    addedProducts?: Array<{ product: ProductItem; quantity: number }>;
+    discountAmount?: number;
+    tipAmount?: number;
+    actorRole: 'owner' | 'professional';
+    actorName: string;
+  }) => Appointment | null;
+  recordQuickWalkInSale: (input: {
+    clientName: string;
+    clientWhatsapp?: string;
+    services: ServiceItem[];
+    products?: Array<{ product: ProductItem; quantity: number }>;
+    professionalName?: string;
+    paymentMethod: PaymentMethodId;
+    discountAmount?: number;
+    tipAmount?: number;
+    actorRole: 'owner' | 'professional';
+    actorName: string;
+  }) => Appointment;
   approvePendingPayment: (token: string, actorLabel?: string) => void;
   rejectPendingPayment: (token: string, actorLabel?: string) => void;
   markAppointmentNoShow: (token: string) => void;
@@ -942,6 +1015,9 @@ interface AppContextValue {
   resetBusinessOwnerPin: (businessId: string, customPin?: string) => string | null;
   resetProfessionalPin: (businessId: string, professionalId: string, customPin?: string) => string | null;
   toggleBusinessSuspension: (businessId: string, suspend: boolean, reason?: string) => void;
+  deleteBusinessPermanently: (
+    businessId: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   forceReleaseAppointment: (token: string, reason?: string) => void;
   forceReleasePaymentHold: (holdId: string) => void;
   exportBusinessBackupJson: (businessId?: string) => string;
@@ -949,8 +1025,35 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function resolveInitialLanguage(): AppLanguage {
+  if (typeof window !== 'undefined') {
+    const queryLang = new URLSearchParams(window.location.search).get('lang');
+    if (queryLang === 'es' || queryLang === 'pt-BR') return queryLang;
+    if (queryLang === 'pt') return 'pt-BR';
+    try {
+      const saved = window.localStorage.getItem('turno_lang_v1');
+      if (saved === 'es' || saved === 'pt-BR') return saved;
+    } catch {
+      // ignore storage access errors
+    }
+    const browserLangs = [
+      ...(Array.isArray(window.navigator?.languages) ? window.navigator.languages : []),
+      window.navigator?.language,
+    ]
+      .filter((l): l is string => typeof l === 'string' && l.length > 0)
+      .map((l) => l.toLowerCase());
+    for (const bl of browserLangs) {
+      if (bl.startsWith('es')) return 'es';
+      if (bl.startsWith('pt')) return 'pt-BR';
+    }
+  }
+  const envDefault = (import.meta.env.VITE_DEFAULT_LANGUAGE as string | undefined)?.trim();
+  if (envDefault === 'es' || envDefault === 'pt-BR') return envDefault;
+  return 'pt-BR';
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<AppLanguage>('es');
+  const [language, setLanguageState] = useState<AppLanguage>(resolveInitialLanguage);
   const [route, setRoute] = useState<AppRoute>(() =>
     parseLocationToRoute(window.location.pathname, window.location.search)
   );
@@ -996,21 +1099,156 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return createInitialLogs();
   });
 
-  const [panelSession, setPanelSession] = useState<PanelSession | null>(null);
+  const [panelSession, setPanelSessionState] = useState<PanelSession | null>(() => {
+    try {
+      const raw = window.sessionStorage.getItem('turno_panel_session_v1');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { slug?: string; session?: PanelSession };
+      if (!parsed?.session || !parsed.slug) return null;
+      const initialRoute = parseLocationToRoute(window.location.pathname, window.location.search);
+      if (initialRoute.screen === 'admin' && (!initialRoute.slug || initialRoute.slug === parsed.slug)) {
+        return parsed.session;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+  const [notFoundSlug, setNotFoundSlug] = useState<string | null>(null);
   const [supportSession, setSupportSession] = useState<SupportSession | null>(null);
-  const [systemToken, setSystemToken] = useState<string | null>(null);
-  const [salesWhatsapp, setSalesWhatsappState] = useState<string>(() =>
-    readStorage<string>(STORAGE_KEYS.salesWhatsapp, '+1 305 555 0148')
-  );
+  const [syncQueue, setSyncQueue] = useState<PendingSyncTask[]>(() => {
+    const saved = readStorage<PendingSyncTask[]>(STORAGE_KEYS.syncQueue, []);
+    return Array.isArray(saved) ? saved : [];
+  });
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const flushingQueueRef = useRef(false);
+
+  const dismissSyncNotice = useCallback(() => setSyncNotice(null), []);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.syncQueue, syncQueue);
+  }, [syncQueue]);
+
+  const enqueueSyncTask = useCallback((task: Omit<PendingSyncTask, 'id' | 'createdAt'>) => {
+    setSyncQueue((prev) => {
+      const next: PendingSyncTask = {
+        ...task,
+        id: `sync-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      };
+      return [...prev, next].slice(-100);
+    });
+  }, []);
+
+  const flushSyncQueue = useCallback(async () => {
+    if (flushingQueueRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const current = readStorage<PendingSyncTask[]>(STORAGE_KEYS.syncQueue, []);
+    if (!Array.isArray(current) || current.length === 0) return;
+
+    flushingQueueRef.current = true;
+    try {
+      const remaining: PendingSyncTask[] = [];
+      let blockedByOutage = false;
+
+      for (const task of current) {
+        if (blockedByOutage) {
+          remaining.push(task);
+          continue;
+        }
+        try {
+          const res = await fetch(task.url, {
+            method: task.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(task.body),
+          });
+          if (res.ok) {
+            continue; // synced!
+          }
+          if (res.status === 409) {
+            // Slot was already claimed by another client while offline; roll back local optimistic lock
+            if (task.appointmentToken) {
+              setAllAppointments((prev) => prev.filter((a) => a.token !== task.appointmentToken));
+            }
+            if (task.holdId) {
+              setAllPaymentHolds((prev) => prev.filter((h) => h.id !== task.holdId));
+            }
+            setSyncNotice(
+              language === 'pt-BR'
+                ? 'Um horário na fila já havia sido reservado por outro cliente e foi liberado.'
+                : 'Un horario en cola ya había sido reservado por otro cliente y fue liberado.'
+            );
+            continue;
+          }
+          if (res.status >= 500) {
+            blockedByOutage = true;
+            remaining.push(task);
+            continue;
+          }
+          // 4xx non-conflict: drop invalid task
+        } catch {
+          blockedByOutage = true;
+          remaining.push(task);
+        }
+      }
+
+      setSyncQueue(remaining);
+    } finally {
+      flushingQueueRef.current = false;
+    }
+  }, [language]);
+
+  useEffect(() => {
+    void flushSyncQueue();
+    const onOnline = () => {
+      void flushSyncQueue();
+    };
+    window.addEventListener('online', onOnline);
+    const intervalId = window.setInterval(() => {
+      void flushSyncQueue();
+    }, 12_000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(intervalId);
+    };
+  }, [flushSyncQueue]);
+  // Super Admin session token is kept per-tab in sessionStorage so a page reload does not log the owner out.
+  // The server still validates signature, 8h expiry and revocation on every call.
+  const [systemToken, setSystemTokenState] = useState<string | null>(() => {
+    try {
+      return window.sessionStorage.getItem('turno_system_token_v1');
+    } catch {
+      return null;
+    }
+  });
+  const setSystemToken = useCallback((token: string | null) => {
+    setSystemTokenState(token);
+    try {
+      if (token) window.sessionStorage.setItem('turno_system_token_v1', token);
+      else window.sessionStorage.removeItem('turno_system_token_v1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+  const [salesWhatsapp, setSalesWhatsappState] = useState<string>(() => {
+    const saved = readStorage<string>(STORAGE_KEYS.salesWhatsapp, '+55 95 98406-1647');
+    if (!saved || saved.replace(/\D/g, '') === '13055550148') {
+      return '+55 95 98406-1647';
+    }
+    return saved;
+  });
   const [selfServiceSignup, setSelfServiceSignupState] = useState<boolean>(() =>
     readStorage<boolean>(STORAGE_KEYS.selfServiceSignup, true)
   );
   const [platformBilling, setPlatformBillingState] = useState<PlatformBillingConfig>(() => {
     const saved = readStorage<PlatformBillingConfig | null>(STORAGE_KEYS.platformBilling, null);
     if (!saved) return DEFAULT_PLATFORM_BILLING;
+    const migratedUsd =
+      saved.monthlyPriceUsd === 29 ? BASE_MONTHLY_PRICE.es.amount : saved.monthlyPriceUsd;
     return {
       ...DEFAULT_PLATFORM_BILLING,
       ...saved,
+      monthlyPriceUsd: migratedUsd ?? DEFAULT_PLATFORM_BILLING.monthlyPriceUsd,
       stripeLinksEs: { ...DEFAULT_PLATFORM_BILLING.stripeLinksEs, ...(saved.stripeLinksEs ?? {}) },
       stripeLinksPt: { ...DEFAULT_PLATFORM_BILLING.stripeLinksPt, ...(saved.stripeLinksPt ?? {}) },
       bankEs: { ...DEFAULT_PLATFORM_BILLING.bankEs, ...(saved.bankEs ?? {}) },
@@ -1039,6 +1277,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const cloudSyncActive = firebaseAuthReady && isSuperAdminUser(firebaseUser);
+
+  const setPanelSession = useCallback(
+    (next: PanelSession | null | ((prev: PanelSession | null) => PanelSession | null)) => {
+      setPanelSessionState((prev) => {
+        const resolved = typeof next === 'function' ? next(prev) : next;
+        try {
+          if (resolved) {
+            const currentRoute = parseLocationToRoute(window.location.pathname, window.location.search);
+            const targetSlug =
+              (currentRoute.screen === 'admin' && currentRoute.slug) ||
+              (route.screen === 'admin' && route.slug) ||
+              'negocio-demo';
+            window.sessionStorage.setItem(
+              'turno_panel_session_v1',
+              JSON.stringify({ slug: targetSlug, session: resolved })
+            );
+          } else {
+            window.sessionStorage.removeItem('turno_panel_session_v1');
+          }
+        } catch {
+          // Ignore storage quota errors
+        }
+        return resolved;
+      });
+    },
+    [route]
+  );
 
   const adminUnlocked = panelSession !== null;
   const setAdminUnlocked = (val: boolean) => {
@@ -1085,11 +1350,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pixPt: { ...prev.pixPt, ...(remote.pixPt ?? {}) },
       }));
     });
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      setFirebaseAuthReady(true);
-    });
-    return () => unsub();
+    setFirebaseAuthReady(true);
   }, []);
 
   // Subscribe to live multi-business Firestore collections when Super Admin is signed in
@@ -1098,14 +1359,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCloudError(null);
     const unsub = subscribeSuperAdminCollections({
       onBusinesses: (cloudBiz) => {
-        if (cloudBiz.length > 0) {
-          setBusinesses((prev) => {
-            const byId = new Map<string, BusinessConfig>();
-            for (const b of prev) byId.set(b.id, b);
-            for (const b of cloudBiz) byId.set(b.id, b);
-            return Array.from(byId.values());
-          });
-        }
+        setBusinesses((prev) => {
+          const demo = prev.find((b) => b.id === 'biz-demo');
+          const byId = new Map<string, BusinessConfig>();
+          if (demo) byId.set(demo.id, demo);
+          for (const b of cloudBiz) byId.set(b.id, b);
+          return Array.from(byId.values());
+        });
       },
       onInvites: (cloudInvites) => {
         if (cloudInvites.length > 0) {
@@ -1200,13 +1460,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const current = prevList[targetIdx] ?? INITIAL_BUSINESS;
         const nextRaw = typeof updater === 'function' ? updater(current) : updater;
         const next: BusinessConfig = { ...nextRaw, updatedAt: new Date().toISOString() };
+        // The server authorizes this write with the PIN it currently stores.
+        // If the owner changes the PIN, authorize with the previous PIN and send the new one in business.pin.
+        const authPin = next.pin !== current.pin ? current.pin : next.pin;
         const copy = [...prevList];
         copy[targetIdx] = next;
         void saveBusinessToCloud(next).catch(() => {});
+        if (next.id !== 'biz-demo') {
+          void fetch(`/api/public/businesses/${encodeURIComponent(next.slug)}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+            },
+            body: JSON.stringify({ pin: authPin, business: next }),
+          }).catch(() => {});
+        }
         return copy;
       });
     },
-    [activeBusinessId]
+    [activeBusinessId, systemToken]
   );
 
   const appointments = useMemo(
@@ -1266,27 +1539,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const [lastMagicToken, setLastMagicToken] = useState('token-demo');
-  const [notifications, setNotifications] = useState<AdminNotification[]>(() => [
-    {
-      id: 'notif-seed-1',
-      type: 'new_booking',
-      title: '¡Nueva cita recibida!',
-      body: 'Mateo Valdivia · Corte de Autor + Barba · 11:30am - 1:00pm',
-      appointmentToken: 'token-demo',
-      createdAt: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
-      read: false,
-    },
-    {
-      id: 'notif-seed-2',
-      type: 'rescheduled',
-      title: 'Cita reagendada',
-      body: 'Diego Alcántara movió su cita a 1:00pm - 1:30pm',
-      appointmentToken: 'cita-3p8w7q',
-      createdAt: new Date(Date.now() - 1000 * 60 * 65).toISOString(),
-      read: true,
-    },
-  ]);
+  const [allNotifications, setAllNotifications] = useState<AdminNotification[]>(() => {
+    const stored = readStorage<AdminNotification[]>(STORAGE_KEYS.notifications, []);
+    if (!Array.isArray(stored)) return [];
+    // Keep only valid per-business notifications and strip any legacy fake seed items
+    return stored.filter(
+      (n) =>
+        Boolean(n && typeof n.id === 'string' && typeof n.businessId === 'string') &&
+        !n.id.startsWith('notif-seed-')
+    );
+  });
   const [latestLiveAlert, setLatestLiveAlert] = useState<AdminNotification | null>(null);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.notifications, allNotifications);
+  }, [allNotifications]);
+
+  // Dismiss floating live alert banner when switching to another business
+  useEffect(() => {
+    setLatestLiveAlert((curr) => (curr && curr.businessId !== business.id ? null : curr));
+  }, [business.id]);
+
+  const notifications = useMemo(
+    () => allNotifications.filter((n) => n.businessId === business.id),
+    [allNotifications, business.id]
+  );
 
   const notificationSettings = useMemo<NotificationSettings>(
     () => business.notifications ?? DEFAULT_NOTIFICATION_SETTINGS,
@@ -1296,6 +1573,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const unreadNotificationCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
     [notifications]
+  );
+
+  const recordSeenAppointment = useCallback(
+    (businessId: string | undefined, apt: Pick<Appointment, 'token' | 'status' | 'dateISO' | 'time'>) => {
+      if (!businessId || !apt.token || apt.token.startsWith('slot-')) return;
+      const seenMap = readStorage<SeenAppointmentsByBusiness>(STORAGE_KEYS.seenAppointments, {});
+      const bizMap = seenMap[businessId] ?? {};
+      bizMap[apt.token] = {
+        status: apt.status,
+        dateISO: apt.dateISO,
+        time: apt.time,
+      };
+      seenMap[businessId] = bizMap;
+      writeStorage(STORAGE_KEYS.seenAppointments, seenMap);
+    },
+    []
   );
 
   const logSystemEvent = useCallback((input: LogSystemEventInput): SystemLogEntry => {
@@ -1420,6 +1713,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = (nextLang: AppLanguage) => {
     if (nextLang === language) return;
     setLanguageState(nextLang);
+    try {
+      window.localStorage.setItem('turno_lang_v1', nextLang);
+    } catch {
+      // ignore storage errors
+    }
 
     // Sync demo business & appointment figures cleanly between USD ($) and BRL (R$)
     if (business.id === 'biz-demo') {
@@ -1488,6 +1786,319 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  // Multi-device cloud hydration for public booking (/b/:slug), owner panel (/admin/:slug), and Magic Pass (/cita/:token)
+  useEffect(() => {
+    let cancelled = false;
+    if ((route.screen === 'booking' || route.screen === 'admin') && route.slug) {
+      const targetSlug = route.slug;
+      const alreadyLoaded = businesses.some((b) => b.slug === targetSlug);
+      if (!alreadyLoaded) {
+        void (async () => {
+          let remoteBiz: BusinessConfig | null = null;
+          let occupiedSlots: Array<{
+            id: string;
+            dateISO: string;
+            time: string;
+            endTime: string;
+            professionalName?: string;
+            status: AppointmentStatus;
+          }> = [];
+          let activeHolds: PaymentHold[] = [];
+          try {
+            const res = await fetch(`/api/public/businesses/${encodeURIComponent(targetSlug)}`);
+            if (res.ok) {
+              const data = (await res.json()) as {
+                business?: BusinessConfig;
+                occupiedSlots?: typeof occupiedSlots;
+                activeHolds?: PaymentHold[];
+              };
+              if (data.business) remoteBiz = data.business;
+              if (Array.isArray(data.occupiedSlots)) occupiedSlots = data.occupiedSlots;
+              if (Array.isArray(data.activeHolds)) activeHolds = data.activeHolds;
+            } else if (res.status === 404 && !cancelled) {
+              setNotFoundSlug(targetSlug);
+              return;
+            }
+          } catch {
+            // fallback to Firestore
+          }
+          if (!remoteBiz) {
+            remoteBiz = await fetchPublicBusinessBySlugFromCloud(targetSlug);
+          }
+          if (cancelled || !remoteBiz) {
+            if (!cancelled) setNotFoundSlug(targetSlug);
+            return;
+          }
+          setNotFoundSlug((prev) => (prev === targetSlug ? null : prev));
+          setBusinesses((prev) =>
+            prev.some((b) => b.slug === remoteBiz!.slug) ? prev : [...prev, remoteBiz!]
+          );
+          setActiveBusinessId(remoteBiz.id);
+          if (activeHolds.length > 0) {
+            setAllPaymentHolds((prev) => {
+              const now = Date.now();
+              const existingIds = new Set(prev.map((h) => h.id));
+              const additions = activeHolds.filter((h) => !existingIds.has(h.id) && isHoldActive(h, now));
+              return additions.length > 0 ? [...prev.filter((h) => isHoldActive(h, now)), ...additions] : prev;
+            });
+          }
+          if (occupiedSlots.length > 0) {
+            setAllAppointments((prev) => {
+              const existingIds = new Set(prev.map((a) => a.id));
+              const additions: Appointment[] = occupiedSlots
+                .filter((s) => !existingIds.has(s.id))
+                .map((s) => ({
+                  id: s.id,
+                  token: `slot-${s.id}`,
+                  businessId: remoteBiz!.id,
+                  businessSlug: remoteBiz!.slug,
+                  serviceId: '',
+                  serviceIds: [],
+                  serviceName: 'Reservado',
+                  serviceNames: [],
+                  durationMin: 30,
+                  price: 0,
+                  paymentStatus: 'none',
+                  professionalName: s.professionalName,
+                  dateISO: s.dateISO,
+                  time: s.time,
+                  endTime: s.endTime,
+                  clientName: 'Cliente',
+                  clientWhatsapp: '',
+                  status: s.status,
+                  createdAt: new Date().toISOString(),
+                }));
+              return additions.length > 0 ? [...prev, ...additions] : prev;
+            });
+          }
+        })();
+      }
+    } else if (route.screen === 'magic' && route.token) {
+      const targetToken = route.token;
+      const alreadyLoaded = allAppointments.some((a) => a.token === targetToken);
+      if (!alreadyLoaded) {
+        void (async () => {
+          let remoteApt: Appointment | null = null;
+          let remoteBiz: BusinessConfig | null = null;
+          try {
+            const res = await fetch(`/api/public/appointments/${encodeURIComponent(targetToken)}`);
+            if (res.ok) {
+              const data = (await res.json()) as {
+                appointment?: Appointment;
+                business?: BusinessConfig | null;
+              };
+              if (data.appointment) remoteApt = data.appointment;
+              if (data.business) remoteBiz = data.business;
+            }
+          } catch {
+            // fallback to Firestore
+          }
+          if (!remoteApt) {
+            remoteApt = await fetchAppointmentByTokenFromCloud(targetToken);
+          }
+          if (cancelled || !remoteApt) return;
+          setAllAppointments((prev) =>
+            prev.some((a) => a.token === remoteApt!.token) ? prev : [...prev, remoteApt!]
+          );
+          if (!remoteBiz && remoteApt.businessSlug) {
+            remoteBiz = await fetchPublicBusinessBySlugFromCloud(remoteApt.businessSlug);
+          }
+          if (!cancelled && remoteBiz && !businesses.some((b) => b.slug === remoteBiz!.slug)) {
+            setBusinesses((prev) =>
+              prev.some((b) => b.slug === remoteBiz!.slug) ? prev : [...prev, remoteBiz!]
+            );
+            setActiveBusinessId(remoteBiz.id);
+          }
+        })();
+      }
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [route, businesses, allAppointments]);
+
+  // Silent live refresh of occupied slots & active holds every 45s (and on tab focus) on public booking pages
+  useEffect(() => {
+    if (
+      route.screen !== 'booking' ||
+      !route.slug ||
+      route.slug === 'negocio-demo' ||
+      notFoundSlug === route.slug
+    ) {
+      return;
+    }
+    const targetSlug = route.slug;
+    let cancelled = false;
+
+    const refreshLiveAvailability = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      try {
+        const res = await fetch(`/api/public/businesses/${encodeURIComponent(targetSlug)}`);
+        if (res.status === 404) {
+          if (!cancelled) setNotFoundSlug(targetSlug);
+          return;
+        }
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          business?: BusinessConfig;
+          occupiedSlots?: Array<{
+            id: string;
+            dateISO: string;
+            time: string;
+            endTime: string;
+            professionalName?: string;
+            status: AppointmentStatus;
+          }>;
+          activeHolds?: PaymentHold[];
+        };
+        if (cancelled) return;
+
+        if (data.business) {
+          const remoteBiz = data.business;
+          setBusinesses((prev) => {
+            const exists = prev.some((b) => b.slug === remoteBiz.slug);
+            if (!exists) return [...prev, remoteBiz];
+            return prev.map((b) => {
+              if (b.slug !== remoteBiz.slug) return b;
+              const mergedProfessionals = (remoteBiz.professionals || []).map((rp) => {
+                const localPro = b.professionals?.find((lp) => lp.id === rp.id);
+                return localPro?.pin && !rp.pin ? { ...rp, pin: localPro.pin } : rp;
+              });
+              return {
+                ...b,
+                ...remoteBiz,
+                pin: remoteBiz.pin || b.pin,
+                professionals: mergedProfessionals,
+              };
+            });
+          });
+        }
+
+        if (Array.isArray(data.occupiedSlots) && data.business) {
+          const remoteBiz = data.business;
+          const serverSlots = data.occupiedSlots;
+          setAllAppointments((prev) => {
+            // Keep all real appointments (and other businesses), replace stale slot-* placeholders for this slug
+            const kept = prev.filter(
+              (a) => !(a.businessSlug === remoteBiz.slug && a.token.startsWith('slot-'))
+            );
+            const keptIds = new Set(kept.map((a) => a.id));
+            const additions: Appointment[] = serverSlots
+              .filter((s) => !keptIds.has(s.id))
+              .map((s) => ({
+                id: s.id,
+                token: `slot-${s.id}`,
+                businessId: remoteBiz.id,
+                businessSlug: remoteBiz.slug,
+                serviceId: '',
+                serviceIds: [],
+                serviceName: 'Reservado',
+                serviceNames: [],
+                durationMin: 30,
+                price: 0,
+                paymentStatus: 'none',
+                professionalName: s.professionalName,
+                dateISO: s.dateISO,
+                time: s.time,
+                endTime: s.endTime,
+                clientName: 'Cliente',
+                clientWhatsapp: '',
+                status: s.status,
+                createdAt: new Date().toISOString(),
+              }));
+            return [...kept, ...additions];
+          });
+        }
+
+        if (Array.isArray(data.activeHolds)) {
+          const remoteHolds = data.activeHolds;
+          setAllPaymentHolds((prev) => {
+            const now = Date.now();
+            const activeLocal = prev.filter((h) => isHoldActive(h, now));
+            const byId = new Map(activeLocal.map((h) => [h.id, h]));
+            for (const h of remoteHolds) {
+              if (isHoldActive(h, now) && !byId.has(h.id)) {
+                byId.set(h.id, h);
+              }
+            }
+            return Array.from(byId.values());
+          });
+        }
+      } catch {
+        // Silent background refresh — ignore transient network hiccups
+      }
+    };
+
+    void refreshLiveAvailability();
+
+    const intervalId = window.setInterval(() => {
+      void refreshLiveAvailability();
+    }, 45_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshLiveAvailability();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [route]);
+
+  // Hydrate Super Admin console (/sistema) with all businesses, appointments & logs stored on the VPS
+  useEffect(() => {
+    if (!systemToken) return;
+    let cancelled = false;
+    void fetch('/api/system/tenants', {
+      headers: { Authorization: `Bearer ${systemToken}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: {
+        businesses?: BusinessConfig[];
+        appointments?: Appointment[];
+        logs?: SystemLogEntry[];
+      } | null) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.businesses) && data.businesses.length > 0) {
+          setBusinesses((prev) => {
+            const byId = new Map(prev.map((b) => [b.id, b]));
+            for (const b of data.businesses!) {
+              byId.set(b.id, b);
+            }
+            return Array.from(byId.values());
+          });
+        }
+        if (Array.isArray(data.appointments) && data.appointments.length > 0) {
+          setAllAppointments((prev) => {
+            const byToken = new Map(prev.map((a) => [a.token, a]));
+            for (const a of data.appointments!) {
+              byToken.set(a.token, a);
+            }
+            return Array.from(byToken.values());
+          });
+        }
+        if (Array.isArray(data.logs) && data.logs.length > 0) {
+          setSystemLogs((prev) => {
+            const byId = new Map(prev.map((l) => [l.id, l]));
+            for (const l of data.logs!) {
+              byId.set(l.id, l);
+            }
+            return Array.from(byId.values())
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+              .slice(0, 300);
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [systemToken]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -1580,6 +2191,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       void appendSystemLogToCloud(logEntry).catch(() => {});
     }
 
+    // Persist every newly created 7-day trial business on the VPS so it opens on any device & appears in /sistema
+    void fetch('/api/public/businesses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ business: created }),
+    }).catch(() => {});
+
     return created;
   };
 
@@ -1618,48 +2236,78 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBusiness((prev) => ({ ...prev, notifications: settings }));
   };
 
-  const pushOwnerNotification = (
-    type: AdminNotificationType,
-    title: string,
-    body: string,
-    appointmentToken?: string,
-    forceSound = false
-  ) => {
-    const cfg = business.notifications ?? DEFAULT_NOTIFICATION_SETTINGS;
-    const isEnabledForEvent =
-      forceSound ||
-      ((type === 'new_booking' || type === 'payment_review') && cfg.notifyNewBooking) ||
-      (type === 'rescheduled' && cfg.notifyReschedule) ||
-      (type === 'cancelled' && cfg.notifyCancellation);
+  const pushOwnerNotification = useCallback(
+    (
+      type: AdminNotificationType,
+      title: string,
+      body: string,
+      appointmentToken?: string,
+      forceSound = false,
+      options?: { businessId?: string; createdAt?: string; silent?: boolean }
+    ) => {
+      const targetBizId = options?.businessId ?? business.id;
+      const cfg = business.notifications ?? DEFAULT_NOTIFICATION_SETTINGS;
+      const isEnabledForEvent =
+        forceSound ||
+        ((type === 'new_booking' || type === 'payment_review') && cfg.notifyNewBooking) ||
+        (type === 'rescheduled' && cfg.notifyReschedule) ||
+        (type === 'cancelled' && cfg.notifyCancellation);
 
-    if (!isEnabledForEvent) return;
+      if (!isEnabledForEvent) return;
 
-    const notif: AdminNotification = {
-      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      type,
-      title,
-      body,
-      appointmentToken,
-      createdAt: new Date().toISOString(),
-      read: false,
-    };
+      const notif: AdminNotification = {
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        businessId: targetBizId,
+        type,
+        title,
+        body,
+        appointmentToken,
+        createdAt: options?.createdAt ?? new Date().toISOString(),
+        read: false,
+      };
 
-    setNotifications((prev) => [notif, ...prev].slice(0, 30));
-    setLatestLiveAlert(notif);
-    triggerOwnerAlert(cfg, type, title, body);
-  };
+      setAllNotifications((prev) => {
+        if (
+          appointmentToken &&
+          !forceSound &&
+          prev.some(
+            (item) =>
+              item.businessId === targetBizId &&
+              item.appointmentToken === appointmentToken &&
+              item.type === type
+          )
+        ) {
+          return prev;
+        }
+        const forTarget = [notif, ...prev.filter((item) => item.businessId === targetBizId)].slice(
+          0,
+          30
+        );
+        const forOthers = prev.filter((item) => item.businessId !== targetBizId).slice(0, 120);
+        return [...forTarget, ...forOthers];
+      });
+
+      if (!options?.silent) {
+        setLatestLiveAlert(notif);
+        triggerOwnerAlert(cfg, type, title, body);
+      }
+    },
+    [business.id, business.notifications]
+  );
 
   const dismissLiveAlert = () => {
     setLatestLiveAlert(null);
   };
 
   const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setAllNotifications((prev) =>
+      prev.map((n) => (n.businessId === business.id ? { ...n, read: true } : n))
+    );
   };
 
   const clearNotifications = () => {
-    setNotifications([]);
-    setLatestLiveAlert(null);
+    setAllNotifications((prev) => prev.filter((n) => n.businessId !== business.id));
+    setLatestLiveAlert((curr) => (curr?.businessId === business.id ? null : curr));
   };
 
   const sendTestNotification = () => {
@@ -1672,6 +2320,195 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       true
     );
   };
+
+  // Live background sync for unlocked Admin Panel (/admin/:slug):
+  // Pulls real remote appointments from VPS every 20s (and on tab focus) so bookings from
+  // Facebook / external devices appear immediately in Agenda, Clients, and Notifications.
+  useEffect(() => {
+    if (route.screen !== 'admin') return;
+    if (!panelSession && !supportSession?.active) return;
+    if (!business.slug || business.id === 'biz-demo') return;
+
+    const activePin =
+      panelSession?.role === 'owner'
+        ? business.pin
+        : panelSession?.role === 'professional'
+          ? business.professionals.find((p) => p.id === panelSession.professionalId)?.pin ?? ''
+          : '';
+
+    if (!activePin && !systemToken) return;
+
+    let cancelled = false;
+
+    const syncAdminFromServer = async () => {
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (systemToken) {
+          headers.Authorization = `Bearer ${systemToken}`;
+        }
+        const res = await fetch(
+          `/api/public/businesses/${encodeURIComponent(business.slug)}/sync`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ pin: activePin }),
+          }
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          ok?: boolean;
+          appointments?: Appointment[];
+        };
+        if (!data.ok || !Array.isArray(data.appointments) || cancelled) return;
+
+        const remoteAppointments = data.appointments.filter(
+          (a) => a && typeof a.token === 'string' && !a.token.startsWith('slot-')
+        );
+
+        // Merge real remote appointments into state (and drop stale slot-* placeholders for this business)
+        setAllAppointments((prev) => {
+          const others = prev.filter(
+            (a) => a.businessId !== business.id && a.businessSlug !== business.slug
+          );
+          const localReal = prev.filter(
+            (a) =>
+              (a.businessId === business.id || a.businessSlug === business.slug) &&
+              !a.token.startsWith('slot-')
+          );
+          const byToken = new Map<string, Appointment>();
+          for (const a of localReal) {
+            byToken.set(a.token, a);
+          }
+          for (const a of remoteAppointments) {
+            byToken.set(a.token, a);
+          }
+          return [...others, ...Array.from(byToken.values())];
+        });
+
+        // Diff against previously seen server snapshots for this business to emit real notifications
+        const seenMap = readStorage<SeenAppointmentsByBusiness>(STORAGE_KEYS.seenAppointments, {});
+        const prevBizMap = seenMap[business.id];
+        const isFirstSync = !prevBizMap;
+        const nextBizMap: Record<string, SeenAppointmentSnapshot> = { ...(prevBizMap ?? {}) };
+        const dict = getTranslations(language);
+        const recentCutoffMs = Date.now() - 48 * 60 * 60 * 1000;
+
+        for (const apt of remoteAppointments) {
+          const prevSnap = prevBizMap?.[apt.token];
+          nextBizMap[apt.token] = {
+            status: apt.status,
+            dateISO: apt.dateISO,
+            time: apt.time,
+          };
+
+          if (!prevSnap) {
+            // New appointment discovered from server
+            const isClientBooking = !apt.bookedBy || apt.bookedBy.role === 'client';
+            const isProBookingForOwner =
+              apt.bookedBy?.role === 'professional' && panelSession?.role !== 'professional';
+
+            if (isClientBooking || isProBookingForOwner) {
+              const createdMs = new Date(apt.createdAt).getTime();
+              if (isFirstSync && (Number.isNaN(createdMs) || createdMs < recentCutoffMs)) {
+                continue;
+              }
+              const slotSummary = `${apt.clientName} · ${apt.serviceName} · ${formatShortDate(apt.dateISO, language)} (${formatTimeRange(apt.time, apt.endTime)})`;
+              if (apt.status === 'pendiente_pago') {
+                pushOwnerNotification(
+                  'payment_review',
+                  dict.admin.paymentVerify.liveReviewTitle,
+                  slotSummary,
+                  apt.token,
+                  false,
+                  { businessId: business.id, createdAt: apt.createdAt, silent: isFirstSync }
+                );
+              } else if (isProBookingForOwner) {
+                const actor = apt.bookedBy?.actorName || apt.professionalName || '';
+                pushOwnerNotification(
+                  'new_booking',
+                  dict.admin.proPanel.proBookedNotifTitle(actor),
+                  slotSummary,
+                  apt.token,
+                  false,
+                  { businessId: business.id, createdAt: apt.createdAt, silent: isFirstSync }
+                );
+              } else {
+                const title =
+                  apt.receiptVerification?.verdict === 'verified'
+                    ? dict.admin.paymentVerify.liveAiVerifiedTitle
+                    : dict.admin.notifications.liveNewTitle;
+                pushOwnerNotification('new_booking', title, slotSummary, apt.token, false, {
+                  businessId: business.id,
+                  createdAt: apt.createdAt,
+                  silent: isFirstSync,
+                });
+              }
+            }
+          } else {
+            // Existing appointment changed status or time remotely (e.g. client cancelled/rescheduled via Magic Pass)
+            if (prevSnap.status !== 'cancelada' && apt.status === 'cancelada') {
+              pushOwnerNotification(
+                'cancelled',
+                dict.admin.notifications.liveCancelledTitle,
+                `${apt.clientName} · ${apt.serviceName} · ${formatShortDate(apt.dateISO, language)} (${formatTimeRange(apt.time, apt.endTime)})`,
+                apt.token,
+                false,
+                { businessId: business.id }
+              );
+            } else if (
+              (prevSnap.status !== 'reagendada' && apt.status === 'reagendada') ||
+              prevSnap.dateISO !== apt.dateISO ||
+              prevSnap.time !== apt.time
+            ) {
+              pushOwnerNotification(
+                'rescheduled',
+                dict.admin.notifications.liveRescheduledTitle,
+                `${apt.clientName} · ${formatShortDate(apt.dateISO, language)} (${formatTimeRange(apt.time, apt.endTime)})`,
+                apt.token,
+                false,
+                { businessId: business.id }
+              );
+            }
+          }
+        }
+
+        seenMap[business.id] = nextBizMap;
+        writeStorage(STORAGE_KEYS.seenAppointments, seenMap);
+      } catch {
+        // Silent background sync — retry on next interval
+      }
+    };
+
+    void syncAdminFromServer();
+
+    const intervalId = window.setInterval(() => {
+      void syncAdminFromServer();
+    }, 20_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncAdminFromServer();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [
+    route.screen,
+    panelSession,
+    supportSession?.active,
+    business.id,
+    business.slug,
+    business.pin,
+    business.professionals,
+    systemToken,
+    language,
+    pushOwnerNotification,
+  ]);
 
   const updateTeam = (hasProfessionals: boolean, professionals: ProfessionalItem[]) => {
     setBusiness((prev) => ({
@@ -1737,6 +2574,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : nicheChanged
               ? nicheCfg.detailImage
               : prev.detailImage,
+        landingPage:
+          patch.landingPage !== undefined ? patch.landingPage : prev.landingPage,
+        automations:
+          patch.automations !== undefined ? patch.automations : prev.automations,
+        collectClientEmail:
+          patch.automations !== undefined
+            ? Boolean(patch.automations.flows?.email_resend?.enabled)
+            : prev.collectClientEmail,
       };
     });
   };
@@ -1925,6 +2770,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     time,
     clientName,
     clientWhatsapp,
+    clientEmail,
     professionalName,
     dueNow,
     holdMinutes = DEFAULT_PAYMENT_HOLD_MINUTES,
@@ -1970,6 +2816,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     setAllPaymentHolds((prev) => [...prev.filter((h) => isHoldActive(h, nowMs)), hold]);
     void savePaymentHoldToCloud(hold).catch(() => {});
+    if (business.id !== 'biz-demo') {
+      void fetch('/api/public/holds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hold }),
+      })
+        .then((res) => {
+          if (res.status === 409) {
+            setAllPaymentHolds((prev) => prev.filter((h) => h.id !== hold.id));
+            setSyncNotice(
+              language === 'pt-BR'
+                ? 'Este horário acabou de ser reservado por outro cliente. Escolha outro horário livre.'
+                : 'Este horario acaba de ser reservado por otro cliente. Elige otro horario disponible.'
+            );
+          } else if (res.status >= 500) {
+            enqueueSyncTask({
+              kind: 'create_hold',
+              url: '/api/public/holds',
+              method: 'POST',
+              body: { hold },
+              holdId: hold.id,
+            });
+          }
+        })
+        .catch(() => {
+          enqueueSyncTask({
+            kind: 'create_hold',
+            url: '/api/public/holds',
+            method: 'POST',
+            body: { hold },
+            holdId: hold.id,
+          });
+        });
+    }
     logSystemEvent({
       category: 'payment_ai',
       severity: 'info',
@@ -1985,6 +2865,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const releasePaymentHold = (holdId: string) => {
     setAllPaymentHolds((prev) => prev.filter((h) => h.id !== holdId));
     void deletePaymentHoldFromCloud(holdId).catch(() => {});
+    if (business.id !== 'biz-demo') {
+      void fetch(`/api/public/holds/${encodeURIComponent(holdId)}`, { method: 'DELETE' }).catch(
+        () => {}
+      );
+    }
   };
 
   const createAppointment: AppContextValue['createAppointment'] = ({
@@ -1993,6 +2878,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     time,
     clientName,
     clientWhatsapp,
+    clientEmail,
     professionalName,
     paymentStatus = 'none',
     paidAmount,
@@ -2037,6 +2923,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       endTime: addMinutesToTime(time, totalDuration),
       clientName: clientName.trim(),
       clientWhatsapp: clientWhatsapp.trim(),
+      ...(clientEmail?.trim() ? { clientEmail: clientEmail.trim() } : {}),
       professionalName,
       bookedBy: resolvedOrigin,
       paymentStatus,
@@ -2052,7 +2939,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       productsTotal,
     };
     setAllAppointments((prev) => [newApt, ...prev]);
+    recordSeenAppointment(newApt.businessId, newApt);
     void saveAppointmentToCloud(newApt).catch(() => {});
+    if (newApt.businessId !== 'biz-demo') {
+      const payload = { appointment: newApt, ignoreHoldId };
+      void fetch('/api/public/appointments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+        .then((res) => {
+          if (res.status === 409) {
+            // Double-booking prevented by authoritative server lock
+            setAllAppointments((prev) => prev.filter((a) => a.token !== newApt.token));
+            setSyncNotice(
+              language === 'pt-BR'
+                ? 'Conflito detectado: outro cliente acabou de reservar esse mesmo horário.'
+                : 'Conflicto detectado: otro cliente acaba de reservar ese mismo horario.'
+            );
+          } else if (res.status >= 500) {
+            enqueueSyncTask({
+              kind: 'create_appointment',
+              url: '/api/public/appointments',
+              method: 'POST',
+              body: payload,
+              appointmentToken: newApt.token,
+            });
+          }
+        })
+        .catch(() => {
+          // Offline / outage: keep calendar slot locked and queue for automatic sync when back online
+          enqueueSyncTask({
+            kind: 'create_appointment',
+            url: '/api/public/appointments',
+            method: 'POST',
+            body: payload,
+            appointmentToken: newApt.token,
+          });
+        });
+    }
 
     // Automatically deduct stock for any products reserved with this appointment
     if (cleanReserved && cleanReserved.length > 0) {
@@ -2168,6 +3093,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           status: 'reagendada',
         };
         void saveAppointmentToCloud(updated).catch(() => {});
+        recordSeenAppointment(updated.businessId, updated);
+        if (updated.businessId !== 'biz-demo') {
+          void fetch(`/api/public/appointments/${encodeURIComponent(updated.token)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ appointment: updated }),
+          }).catch(() => {});
+        }
         return updated;
       })
     );
@@ -2224,11 +3157,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
     }
 
+    const staffPin =
+      panelSession?.role === 'professional'
+        ? business.professionals.find((p) => p.id === panelSession.professionalId)?.pin ?? business.pin
+        : business.pin;
+
     setAllAppointments((prev) =>
       prev.map((apt) => {
         if (apt.token !== token) return apt;
         const next = { ...apt, status };
         void saveAppointmentToCloud(next).catch(() => {});
+        recordSeenAppointment(next.businessId, next);
+        if (next.businessId !== 'biz-demo') {
+          void fetch(`/api/public/appointments/${encodeURIComponent(next.token)}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+            },
+            body: JSON.stringify({
+              ...(staffPin ? { pin: staffPin } : {}),
+              appointment: { status: next.status },
+            }),
+          }).catch(() => {});
+        }
         return next;
       })
     );
@@ -2254,6 +3206,318 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         token
       );
     }
+  };
+
+  const settleAppointmentPayment = (input: {
+    token: string;
+    paymentMethod: PaymentMethodId;
+    extraServices?: ServiceItem[];
+    addedProducts?: Array<{ product: ProductItem; quantity: number }>;
+    discountAmount?: number;
+    tipAmount?: number;
+    actorRole: 'owner' | 'professional';
+    actorName: string;
+  }): Appointment | null => {
+    const existing = allAppointments.find((a) => a.token === input.token);
+    if (!existing) return null;
+
+    const round2 = (n: number) => Math.max(0, Math.round(n * 100) / 100);
+    const extras = input.extraServices ?? [];
+    const addedProds = (input.addedProducts ?? []).filter((x) => x.quantity > 0);
+    // Only owners can apply discounts; professionals cannot lower base prices
+    const safeDiscount = input.actorRole === 'owner' ? round2(input.discountAmount ?? 0) : 0;
+    const safeTip = round2(input.tipAmount ?? 0);
+
+    // Deduct added product stock from business inventory
+    if (addedProds.length > 0) {
+      const deductMap = new Map<string, number>();
+      for (const item of addedProds) {
+        deductMap.set(item.product.id, (deductMap.get(item.product.id) ?? 0) + item.quantity);
+      }
+      setBusiness((prev) => ({
+        ...prev,
+        products: (prev.products ?? []).map((p) => {
+          const qty = deductMap.get(p.id);
+          if (!qty) return p;
+          return {
+            ...p,
+            stock: Math.max(0, p.stock - qty),
+            soldCount: (p.soldCount ?? 0) + qty,
+          };
+        }),
+      }));
+    }
+
+    // Merge extra services
+    const nextServiceIds = [...existing.serviceIds, ...extras.map((s) => s.id)];
+    const nextServiceNames = [...existing.serviceNames, ...extras.map((s) => s.name)];
+    const nextDurationMin =
+      existing.durationMin + extras.reduce((sum, s) => sum + (s.durationMin || 0), 0);
+    const grossServicesPrice = round2(
+      existing.price + extras.reduce((sum, s) => sum + (s.price || 0), 0)
+    );
+    const netServicesPrice = round2(Math.max(0, grossServicesPrice - safeDiscount));
+
+    // Merge reserved products
+    const mergedProducts: ReservedProductItem[] = [...(existing.reservedProducts ?? [])];
+    for (const item of addedProds) {
+      const found = mergedProducts.find((rp) => rp.productId === item.product.id);
+      if (found) {
+        found.quantity += item.quantity;
+      } else {
+        mergedProducts.push({
+          productId: item.product.id,
+          name: item.product.name,
+          price: item.product.price,
+          quantity: item.quantity,
+          image: item.product.image,
+        });
+      }
+    }
+    const nextProductsTotal = round2(
+      mergedProducts.reduce((sum, rp) => sum + rp.price * rp.quantity, 0)
+    );
+    const grandTotal = round2(netServicesPrice + nextProductsTotal + safeTip);
+    const priorPaid =
+      existing.paymentStatus === 'deposit_paid' || existing.paymentStatus === 'paid_in_full'
+        ? round2(existing.paidAmount ?? 0)
+        : 0;
+    const settlementAmount = round2(Math.max(0, grandTotal - priorPaid));
+    const settledAt = new Date().toISOString();
+
+    const updated: Appointment = {
+      ...existing,
+      serviceIds: nextServiceIds,
+      serviceNames: nextServiceNames,
+      serviceName: nextServiceNames.join(' + ') || existing.serviceName,
+      durationMin: nextDurationMin,
+      price: netServicesPrice,
+      reservedProducts: mergedProducts.length > 0 ? mergedProducts : undefined,
+      productsTotal: nextProductsTotal > 0 ? nextProductsTotal : undefined,
+      status: 'completada',
+      paymentStatus: 'paid_in_full',
+      paidAmount: grandTotal,
+      paymentMethod: input.paymentMethod,
+      settledAt,
+      settledBy: input.actorName,
+      settlementMethod: input.paymentMethod,
+      settlementAmount,
+      discountAmount: safeDiscount > 0 ? safeDiscount : undefined,
+      tipAmount: safeTip > 0 ? safeTip : undefined,
+    };
+
+    setAllAppointments((prev) => prev.map((a) => (a.token === input.token ? updated : a)));
+    void saveAppointmentToCloud(updated).catch(() => {});
+
+    // Determine staff/owner PIN so server PATCH authorizes payment & price updates
+    const matchedProPin =
+      panelSession?.role === 'professional'
+        ? business.professionals.find((p) => p.id === panelSession.professionalId)?.pin
+        : undefined;
+    const authPin = matchedProPin || business.pin;
+
+    if (updated.businessId !== 'biz-demo') {
+      void fetch(`/api/public/appointments/${encodeURIComponent(updated.token)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+        },
+        body: JSON.stringify({
+          pin: authPin,
+          appointment: {
+            serviceIds: updated.serviceIds,
+            serviceNames: updated.serviceNames,
+            serviceName: updated.serviceName,
+            durationMin: updated.durationMin,
+            price: updated.price,
+            reservedProducts: updated.reservedProducts,
+            productsTotal: updated.productsTotal,
+            status: updated.status,
+            paymentStatus: updated.paymentStatus,
+            paidAmount: updated.paidAmount,
+            paymentMethod: updated.paymentMethod,
+            settledAt: updated.settledAt,
+            settledBy: updated.settledBy,
+            settlementMethod: updated.settlementMethod,
+            settlementAmount: updated.settlementAmount,
+            discountAmount: updated.discountAmount,
+            tipAmount: updated.tipAmount,
+          },
+        }),
+      }).catch(() => {});
+    }
+
+    logSystemEvent({
+      category: 'booking',
+      severity: 'info',
+      action: 'checkout_settled',
+      summary: `Cobro confirmado (${input.paymentMethod.toUpperCase()} · ${formatCurrency(settlementAmount, language)}) para ${updated.clientName} por ${input.actorName}.`,
+      businessId: updated.businessId ?? business.id,
+      businessName: business.name,
+      actor: input.actorName,
+    });
+
+    if (input.actorRole === 'professional') {
+      pushOwnerNotification(
+        'new_booking',
+        language === 'pt-BR'
+          ? `Recebimento por ${input.actorName}`
+          : `Cobro registrado por ${input.actorName}`,
+        `${updated.clientName} · ${formatCurrency(settlementAmount, language)} (${PAYMENT_METHOD_LABELS[language][input.paymentMethod]})`,
+        updated.token
+      );
+    }
+
+    return updated;
+  };
+
+  const recordQuickWalkInSale = (input: {
+    clientName: string;
+    clientWhatsapp?: string;
+    services: ServiceItem[];
+    products?: Array<{ product: ProductItem; quantity: number }>;
+    professionalName?: string;
+    paymentMethod: PaymentMethodId;
+    discountAmount?: number;
+    tipAmount?: number;
+    actorRole: 'owner' | 'professional';
+    actorName: string;
+  }): Appointment => {
+    const round2 = (n: number) => Math.max(0, Math.round(n * 100) / 100);
+    const chosenServices = input.services;
+    const chosenProducts = (input.products ?? []).filter((x) => x.quantity > 0);
+    const safeDiscount = input.actorRole === 'owner' ? round2(input.discountAmount ?? 0) : 0;
+    const safeTip = round2(input.tipAmount ?? 0);
+
+    // Deduct product stock
+    if (chosenProducts.length > 0) {
+      const deductMap = new Map<string, number>();
+      for (const item of chosenProducts) {
+        deductMap.set(item.product.id, (deductMap.get(item.product.id) ?? 0) + item.quantity);
+      }
+      setBusiness((prev) => ({
+        ...prev,
+        products: (prev.products ?? []).map((p) => {
+          const qty = deductMap.get(p.id);
+          if (!qty) return p;
+          return {
+            ...p,
+            stock: Math.max(0, p.stock - qty),
+            soldCount: (p.soldCount ?? 0) + qty,
+          };
+        }),
+      }));
+    }
+
+    const grossServicesPrice = round2(
+      chosenServices.reduce((sum, s) => sum + (s.price || 0), 0)
+    );
+    const netServicesPrice = round2(Math.max(0, grossServicesPrice - safeDiscount));
+    const reservedProducts: ReservedProductItem[] = chosenProducts.map((item) => ({
+      productId: item.product.id,
+      name: item.product.name,
+      price: item.product.price,
+      quantity: item.quantity,
+      image: item.product.image,
+    }));
+    const productsTotal = round2(
+      reservedProducts.reduce((sum, rp) => sum + rp.price * rp.quantity, 0)
+    );
+    const grandTotal = round2(netServicesPrice + productsTotal + safeTip);
+
+    const now = new Date();
+    const todayISO = getLocalDateISO(0, business.timezone);
+    const startHH = String(now.getHours()).padStart(2, '0');
+    const startMM = String(now.getMinutes()).padStart(2, '0');
+    const startTime = `${startHH}:${startMM}`;
+    const totalDuration = Math.max(
+      15,
+      chosenServices.reduce((sum, s) => sum + (s.durationMin || 30), 0)
+    );
+    const endDate = new Date(now.getTime() + totalDuration * 60_000);
+    const endTime = `${String(endDate.getHours()).padStart(2, '0')}:${String(endDate.getMinutes()).padStart(2, '0')}`;
+    const nowIso = now.toISOString();
+    const token = `pos-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
+
+    const fallbackLabel =
+      language === 'pt-BR' ? 'Venda de produtos no local' : 'Venta de productos en local';
+    const serviceNames =
+      chosenServices.length > 0 ? chosenServices.map((s) => s.name) : [fallbackLabel];
+
+    const newApt: Appointment = {
+      id: `apt-pos-${Date.now()}`,
+      token,
+      businessId: business.id,
+      businessSlug: business.slug,
+      serviceId: chosenServices[0]?.id ?? 'pos-retail',
+      serviceIds: chosenServices.map((s) => s.id),
+      serviceName: serviceNames.join(' + '),
+      serviceNames,
+      durationMin: totalDuration,
+      price: netServicesPrice,
+      dateISO: todayISO,
+      time: startTime,
+      endTime,
+      clientName:
+        input.clientName.trim() ||
+        (language === 'pt-BR' ? 'Cliente avulso' : 'Cliente en local'),
+      clientWhatsapp: input.clientWhatsapp?.trim() || '',
+      professionalName: input.professionalName,
+      bookedBy: {
+        role: input.actorRole,
+        actorName: input.actorName,
+      },
+      paymentStatus: 'paid_in_full',
+      paidAmount: grandTotal,
+      paymentMethod: input.paymentMethod,
+      isManual: true,
+      status: 'completada',
+      createdAt: nowIso,
+      reservedProducts: reservedProducts.length > 0 ? reservedProducts : undefined,
+      productsTotal: productsTotal > 0 ? productsTotal : undefined,
+      settledAt: nowIso,
+      settledBy: input.actorName,
+      settlementMethod: input.paymentMethod,
+      settlementAmount: grandTotal,
+      discountAmount: safeDiscount > 0 ? safeDiscount : undefined,
+      tipAmount: safeTip > 0 ? safeTip : undefined,
+    };
+
+    setAllAppointments((prev) => [newApt, ...prev]);
+    recordSeenAppointment(newApt.businessId, newApt);
+    void saveAppointmentToCloud(newApt).catch(() => {});
+
+    if (business.id !== 'biz-demo') {
+      void fetch('/api/public/appointments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appointment: newApt }),
+      }).catch(() => {});
+    }
+
+    logSystemEvent({
+      category: 'booking',
+      severity: 'info',
+      action: 'quick_pos_sale',
+      summary: `Cobro rápido (${input.paymentMethod.toUpperCase()} · ${formatCurrency(grandTotal, language)}) registrado por ${input.actorName}.`,
+      businessId: business.id,
+      businessName: business.name,
+      actor: input.actorName,
+    });
+
+    if (input.actorRole === 'professional') {
+      pushOwnerNotification(
+        'new_booking',
+        language === 'pt-BR'
+          ? `Cobrança avulsa por ${input.actorName}`
+          : `Cobro rápido por ${input.actorName}`,
+        `${newApt.clientName} · ${formatCurrency(grandTotal, language)} (${PAYMENT_METHOD_LABELS[language][input.paymentMethod]})`,
+        newApt.token
+      );
+    }
+
+    return newApt;
   };
 
   const approvePendingPayment = (token: string, actorLabel?: string) => {
@@ -2316,8 +3580,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateAppointmentStatus(token, 'no_show');
   };
 
+  const authenticatePanelOnServer = useCallback(
+    async (slug: string, pin: string): Promise<PanelSession | null> => {
+      try {
+        const res = await fetch(`/api/public/businesses/${encodeURIComponent(slug)}/auth`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin }),
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          ok: boolean;
+          role: 'owner' | 'professional';
+          professionalId?: string;
+          business?: BusinessConfig;
+          appointments?: Appointment[];
+        };
+        if (!data.ok || !data.business) return null;
+        setBusinesses((prev) => {
+          const exists = prev.some((b) => b.id === data.business!.id);
+          return exists
+            ? prev.map((b) => (b.id === data.business!.id ? data.business! : b))
+            : [...prev, data.business!];
+        });
+        setActiveBusinessId(data.business.id);
+        if (Array.isArray(data.appointments)) {
+          setAllAppointments((prev) => {
+            const others = prev.filter(
+              (a) => a.businessId !== data.business!.id && a.businessSlug !== data.business!.slug
+            );
+            return [...others, ...data.appointments!];
+          });
+        }
+        return data.role === 'owner'
+          ? { role: 'owner' }
+          : { role: 'professional', professionalId: data.professionalId ?? '' };
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
+
   const getAppointmentByToken = (token: string) => {
-    return allAppointments.find((apt) => apt.token === token) ?? appointments[0];
+    return allAppointments.find((apt) => apt.token === token);
   };
 
   // --- Super Admin Command Console actions ---
@@ -2435,6 +3741,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const updated: BusinessConfig = { ...target, pin: nextPin, updatedAt: new Date().toISOString() };
     setBusinesses((prev) => prev.map((b) => (b.id === businessId ? updated : b)));
     void saveBusinessToCloud(updated).catch(() => {});
+    if (updated.id !== 'biz-demo') {
+      void fetch(`/api/public/businesses/${encodeURIComponent(updated.slug)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+        },
+        body: JSON.stringify({ pin: updated.pin, business: updated }),
+      }).catch(() => {});
+    }
     logSystemEvent({
       category: 'support',
       severity: 'warning',
@@ -2467,6 +3783,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     setBusinesses((prev) => prev.map((b) => (b.id === businessId ? updated : b)));
     void saveBusinessToCloud(updated).catch(() => {});
+    if (updated.id !== 'biz-demo') {
+      void fetch(`/api/public/businesses/${encodeURIComponent(updated.slug)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+        },
+        body: JSON.stringify({ pin: updated.pin, business: updated }),
+      }).catch(() => {});
+    }
     logSystemEvent({
       category: 'support',
       severity: 'warning',
@@ -2490,6 +3816,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     setBusinesses((prev) => prev.map((b) => (b.id === businessId ? updated : b)));
     void saveBusinessToCloud(updated).catch(() => {});
+    if (updated.id !== 'biz-demo') {
+      void fetch(`/api/public/businesses/${encodeURIComponent(updated.slug)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+        },
+        body: JSON.stringify({ pin: updated.pin, business: updated }),
+      }).catch(() => {});
+    }
     logSystemEvent({
       category: 'business',
       severity: suspend ? 'critical' : 'info',
@@ -2501,6 +3837,89 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       businessName: target.name,
       actor: 'Super Admin',
     });
+  };
+
+  const deleteBusinessPermanently = async (
+    businessId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const target = businesses.find((b) => b.id === businessId);
+    if (!target) {
+      return { ok: false, error: 'Negocio no encontrado.' };
+    }
+
+    if (target.id !== 'biz-demo' && systemToken) {
+      try {
+        const res = await fetch(`/api/system/businesses/${encodeURIComponent(target.id)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${systemToken}` },
+        });
+        if (!res.ok && res.status !== 404) {
+          const errData = (await res.json().catch(() => null)) as { error?: string } | null;
+          return {
+            ok: false,
+            error: errData?.error || 'No se pudo eliminar el negocio en el servidor.',
+          };
+        }
+      } catch {
+        return {
+          ok: false,
+          error: 'Error de conexión al intentar eliminar el negocio en el servidor.',
+        };
+      }
+    }
+
+    const bizAptTokens = allAppointments
+      .filter((a) => a.businessId === target.id || a.businessSlug === target.slug)
+      .map((a) => a.token);
+    const bizHoldIds = allPaymentHolds
+      .filter((h) => h.businessId === target.id)
+      .map((h) => h.id);
+    const bizPayoutIds = allPayouts
+      .filter((p) => p.businessId === target.id)
+      .map((p) => p.id);
+
+    void deleteBusinessFromCloud(
+      target.id,
+      target.slug,
+      bizAptTokens,
+      bizHoldIds,
+      bizPayoutIds
+    ).catch(() => {});
+
+    const remainingBusinesses = businesses.filter((b) => b.id !== target.id);
+    setBusinesses(remainingBusinesses);
+    setAllAppointments((prev) =>
+      prev.filter((a) => a.businessId !== target.id && a.businessSlug !== target.slug)
+    );
+    setAllPaymentHolds((prev) => prev.filter((h) => h.businessId !== target.id));
+    setAllPayouts((prev) => prev.filter((p) => p.businessId !== target.id));
+    setAllNotifications((prev) => prev.filter((n) => n.businessId !== target.id));
+    setLatestLiveAlert((curr) => (curr?.businessId === target.id ? null : curr));
+
+    const seenMap = readStorage<SeenAppointmentsByBusiness>(STORAGE_KEYS.seenAppointments, {});
+    if (seenMap[target.id]) {
+      delete seenMap[target.id];
+      writeStorage(STORAGE_KEYS.seenAppointments, seenMap);
+    }
+
+    if (activeBusinessId === target.id && remainingBusinesses.length > 0) {
+      setActiveBusinessId(remainingBusinesses[0].id);
+    }
+    if (supportSession?.businessId === target.id) {
+      setSupportSession(null);
+    }
+
+    logSystemEvent({
+      category: 'business',
+      severity: 'critical',
+      action: 'business_deleted',
+      summary: `Negocio "${target.name}" (${target.slug}) eliminado de raíz junto con ${bizAptTokens.length} citas.`,
+      businessId: target.id,
+      businessName: target.name,
+      actor: 'Super Admin',
+    });
+
+    return { ok: true };
   };
 
   const forceReleaseAppointment = (token: string, reason?: string) => {
@@ -2600,8 +4019,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return out;
     };
 
-    const safeUsd = Math.max(1, Math.min(10_000, Math.round(Number(next.monthlyPriceUsd) * 100) / 100 || 29));
-    const safeBrl = Math.max(1, Math.min(50_000, Math.round(Number(next.monthlyPriceBrl) * 100) / 100 || 49.9));
+    const safeUsd = Math.max(
+      1,
+      Math.min(10_000, Math.round(Number(next.monthlyPriceUsd) * 100) / 100 || BASE_MONTHLY_PRICE.es.amount)
+    );
+    const safeBrl = Math.max(
+      1,
+      Math.min(50_000, Math.round(Number(next.monthlyPriceBrl) * 100) / 100 || BASE_MONTHLY_PRICE['pt-BR'].amount)
+    );
 
     const updated: PlatformBillingConfig = {
       monthlyPriceUsd: safeUsd,
@@ -2730,6 +4155,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBusinesses((prev) => prev.map((b) => (b.id === target.id ? updatedBiz : b)));
     void saveSubscriptionPaymentToCloud(record).catch(() => {});
     void saveBusinessToCloud(updatedBiz).catch(() => {});
+    if (updatedBiz.id !== 'biz-demo') {
+      void fetch(`/api/public/businesses/${encodeURIComponent(updatedBiz.slug)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+        },
+        body: JSON.stringify({ pin: updatedBiz.pin, business: updatedBiz }),
+      }).catch(() => {});
+    }
     logSystemEvent({
       category: 'payment_ai',
       severity: 'info',
@@ -2772,6 +4207,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       setBusinesses((prev) => prev.map((b) => (b.id === target.id ? updatedBiz : b)));
       void saveBusinessToCloud(updatedBiz).catch(() => {});
+      if (updatedBiz.id !== 'biz-demo') {
+        void fetch(`/api/public/businesses/${encodeURIComponent(updatedBiz.slug)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+          },
+          body: JSON.stringify({ pin: updatedBiz.pin, business: updatedBiz }),
+        }).catch(() => {});
+      }
     }
 
     logSystemEvent({
@@ -2819,6 +4264,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const resolvedCycle = billingCycle ?? target.billingCycle ?? 'monthly';
     const updated: BusinessConfig = {
       ...target,
+      ...(status === 'active' || status === 'trial'
+        ? { status: 'active' as const, suspensionReason: undefined }
+        : {}),
       subscriptionStatus: status,
       billingCycle: resolvedCycle,
       trialEndsAt:
@@ -2833,6 +4281,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     setBusinesses((prev) => prev.map((b) => (b.id === businessId ? updated : b)));
     void saveBusinessToCloud(updated).catch(() => {});
+    if (updated.id !== 'biz-demo') {
+      void fetch(`/api/public/businesses/${encodeURIComponent(updated.slug)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+        },
+        body: JSON.stringify({ pin: updated.pin, business: updated }),
+      }).catch(() => {});
+    }
     logSystemEvent({
       category: 'business',
       severity: status === 'expired' ? 'warning' : 'info',
@@ -2852,6 +4310,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setLanguage,
     t,
     route,
+    notFoundSlug,
     currentPath,
     navigate,
     business,
@@ -2867,6 +4326,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     supportSession,
     systemToken,
     setSystemToken,
+    pendingSyncCount: syncQueue.length,
+    syncNotice,
+    dismissSyncNotice,
     firebaseUser,
     firebaseAuthReady,
     cloudSyncActive,
@@ -2879,6 +4341,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAdminUnlocked,
     panelSession,
     setPanelSession,
+    authenticatePanelOnServer,
     lastMagicToken,
     saveBusinessConfig,
     updateServices,
@@ -2911,6 +4374,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     createAppointment,
     rescheduleAppointment,
     updateAppointmentStatus,
+    settleAppointmentPayment,
+    recordQuickWalkInSale,
     approvePendingPayment,
     rejectPendingPayment,
     markAppointmentNoShow,
@@ -2936,6 +4401,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     resetBusinessOwnerPin,
     resetProfessionalPin,
     toggleBusinessSuspension,
+    deleteBusinessPermanently,
     forceReleaseAppointment,
     forceReleasePaymentHold,
     exportBusinessBackupJson,

@@ -1,0 +1,301 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turno â€” Consola Super Admin (/sistema)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen antialiased">
+
+  <div class="flex min-h-screen">
+    <!-- Compact Left Sidebar -->
+    <aside class="w-[220px] shrink-0 bg-surface-container border-r border-outline min-h-screen flex flex-col justify-between">
+      <div class="flex flex-col">
+        <div class="h-16 px-5 border-b border-outline flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-xs bg-primary" aria-hidden="true"></span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Turno</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">/sistema</span>
+        </div>
+
+        <nav aria-label="NavegaciÃ³n de plataforma" class="p-3 flex flex-col gap-1">
+          <a href="#negocios" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm bg-surface-container-high text-on-surface border border-outline">
+            <span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">storefront</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Negocios</span>
+          </a>
+          <a href="#verificaciones" class="flex items-center justify-between px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">verified_user</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md">SeÃ±ales Pix</span>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">99.8%</span>
+          </a>
+          <a href="#facturacion" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">FacturaciÃ³n</span>
+          </a>
+          <a href="#plantillas" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">palette</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Plantillas</span>
+          </a>
+          <a href="#webhooks" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">webhook</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Logs Webhook</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-outline flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">API LATAM OK</span>
+        </div>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">18ms</span>
+      </div>
+    </aside>
+
+    <!-- Main Operations Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Cmd+K Search Bar -->
+      <header class="h-16 px-8 border-b border-outline bg-surface flex items-center justify-between gap-6">
+        <div class="flex items-center gap-3 flex-1 max-w-xl bg-input-fill border border-outline rounded-sm px-3.5 h-10 focus-within:border-primary">
+          <span class="material-symbols-outlined text-on-surface-variant text-body-lg" aria-hidden="true">search</span>
+          <input
+            type="search"
+            aria-label="Buscar negocio o dominio"
+            placeholder="Buscar negocio, dominio .turno.app o ID de transacciÃ³n..."
+            class="w-full bg-transparent border-0 p-0 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0"
+          >
+          <kbd class="px-2 py-0.5 rounded-xs bg-surface-container border border-outline font-mono text-mono-sm text-on-surface-variant shrink-0">âŒ˜K</kbd>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-xs bg-surface-container border border-outline font-label text-label-sm text-on-surface-variant">ProducciÃ³n</span>
+          <button type="button" class="min-h-10 px-4 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Exportar reporte</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="p-8 flex flex-col gap-8">
+        <!-- Page Title -->
+        <div class="flex items-end justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Operaciones de Plataforma</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">SupervisiÃ³n de cuentas locales, facturaciÃ³n SaaS y comprobantes validados en tiempo real.</p>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Actualizado Â· 24 Dic 2026 08:45</span>
+        </div>
+
+        <!-- Clean KPI Strip -->
+        <section aria-label="KPIs globales" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-outline bg-surface-container border border-outline rounded-md">
+          <div class="px-6 py-5 flex flex-col gap-1.5 min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Negocios activos</span>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">412</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sage tabular-nums">+24 este mes</span>
+            </div>
+          </div>
+          <div class="px-6 py-5 flex flex-col gap-1.5 min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">En prueba (7 dÃ­as)</span>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">68</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-amber tabular-nums">41% conv.</span>
+            </div>
+          </div>
+          <div class="px-6 py-5 flex flex-col gap-1.5 min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">FacturaciÃ³n mensual</span>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">$14.820,00</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sage tabular-nums">+9.4%</span>
+            </div>
+          </div>
+          <div class="px-6 py-5 flex flex-col gap-1.5 min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Comprobantes validados</span>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">9.418</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Ãšltimos 30d</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Sharp Data Table of Local Businesses -->
+        <section aria-label="Listado de negocios" class="flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-4">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Negocios locales registrados</h2>
+            <div class="flex items-center gap-2">
+              <span data-design-text-token="label-sm" class="px-3 py-1.5 rounded-xs bg-surface-container border border-outline font-label text-label-sm text-on-surface">Todos (480)</span>
+              <span data-design-text-token="label-sm" class="px-3 py-1.5 rounded-xs text-on-surface-variant font-label text-label-sm">Activos (412)</span>
+              <span data-design-text-token="label-sm" class="px-3 py-1.5 rounded-xs text-on-surface-variant font-label text-label-sm">Prueba (68)</span>
+            </div>
+          </div>
+
+          <!-- COMPONENT: table-standard -->
+          <div
+            data-component-id="table-standard"
+            data-component-type="table"
+            data-component-variant="standard"
+            class="w-full overflow-x-auto bg-surface-container border border-outline rounded-md"
+          >
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-surface-container-high border-b border-outline">
+                  <th scope="col" class="px-5 py-3 text-on-surface-variant font-label text-label-md">
+                    <span data-design-text-token="label-md">Negocio y dominio</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3 text-on-surface-variant font-label text-label-md">
+                    <span data-design-text-token="label-md">Rubro</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3 text-on-surface-variant font-label text-label-md">
+                    <span data-design-text-token="label-md">Estado</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3 text-on-surface-variant font-label text-label-md">
+                    <span data-design-text-token="label-md">Plan</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3 text-on-surface-variant font-label text-label-md text-right">
+                    <span data-design-text-token="label-md">SeÃ±ales (30d)</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3 text-on-surface-variant font-label text-label-md text-right">
+                    <span data-design-text-token="label-md">MRR</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3 text-on-surface-variant font-label text-label-md text-right">
+                    <span data-design-text-token="label-md">AcciÃ³n</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline">
+                <tr class="hover:bg-surface-container-high transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Atelier Brava</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">atelierbrava.turno.app</span>
+                    </div>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">BarberÃ­a</span></td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-sage-tint text-sage border border-outline">
+                      <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Activo</span>
+                    </span>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-xs bg-brass-tint text-primary border border-outline font-label text-label-sm">Estudio</span></td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface tabular-nums">318</td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface tabular-nums">$39,00</td>
+                  <td class="px-5 py-4 text-right">
+                    <button type="button" aria-label="Opciones de Atelier Brava" class="w-8 h-8 rounded-xs hover:bg-surface border border-transparent hover:border-outline inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface">
+                      <span class="material-symbols-outlined text-body-lg">more_horiz</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-surface-container-high transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Maison LumiÃ¨re</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">maisonlumiere.com.br</span>
+                    </div>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">SalÃ³n de Belleza</span></td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-sage-tint text-sage border border-outline">
+                      <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Activo</span>
+                    </span>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-xs bg-brass-tint text-primary border border-outline font-label text-label-sm">Estudio</span></td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface tabular-nums">412</td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface tabular-nums">$39,00</td>
+                  <td class="px-5 py-4 text-right">
+                    <button type="button" aria-label="Opciones de Maison LumiÃ¨re" class="w-8 h-8 rounded-xs hover:bg-surface border border-transparent hover:border-outline inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface">
+                      <span class="material-symbols-outlined text-body-lg">more_horiz</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-surface-container-high transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Kuro Ink Studio</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">kuroink.turno.app</span>
+                    </div>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Tatuajes</span></td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-amber-tint text-amber border border-outline">
+                      <span class="w-1.5 h-1.5 rounded-full bg-amber" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Prueba</span>
+                    </span>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-xs bg-surface-container-high text-on-surface-variant border border-outline font-label text-label-sm">Esencial</span></td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface tabular-nums">19</td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface-variant tabular-nums">$0,00</td>
+                  <td class="px-5 py-4 text-right">
+                    <button type="button" aria-label="Opciones de Kuro Ink Studio" class="w-8 h-8 rounded-xs hover:bg-surface border border-transparent hover:border-outline inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface">
+                      <span class="material-symbols-outlined text-body-lg">more_horiz</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-surface-container-high transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">ClÃ­nica Verbena</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">verbena.med.br</span>
+                    </div>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">ClÃ­nica</span></td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-sage-tint text-sage border border-outline">
+                      <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Activo</span>
+                    </span>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-xs bg-brass-tint text-primary border border-outline font-label text-label-sm">Estudio</span></td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface tabular-nums">524</td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface tabular-nums">$39,00</td>
+                  <td class="px-5 py-4 text-right">
+                    <button type="button" aria-label="Opciones de ClÃ­nica Verbena" class="w-8 h-8 rounded-xs hover:bg-surface border border-transparent hover:border-outline inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface">
+                      <span class="material-symbols-outlined text-body-lg">more_horiz</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-surface-container-high transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Nails &amp; Co. Palermo</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">nailspalermo.turno.app</span>
+                    </div>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">SalÃ³n de UÃ±as</span></td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-crimson-tint text-crimson border border-outline">
+                      <span class="w-1.5 h-1.5 rounded-full bg-crimson" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Suspendido</span>
+                    </span>
+                  </td>
+                  <td class="px-5 py-4"><span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-xs bg-surface-container-high text-on-surface-variant border border-outline font-label text-label-sm">Esencial</span></td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface-variant tabular-nums">0</td>
+                  <td class="px-5 py-4 text-right font-mono text-mono-md text-on-surface-variant tabular-nums">$0,00</td>
+                  <td class="px-5 py-4 text-right">
+                    <button type="button" aria-label="Opciones de Nails &amp; Co. Palermo" class="w-8 h-8 rounded-xs hover:bg-surface border border-transparent hover:border-outline inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface">
+                      <span class="material-symbols-outlined text-body-lg">more_horiz</span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
+

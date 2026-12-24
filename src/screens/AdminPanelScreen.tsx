@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   AlertOctagon,
   ArrowLeft,
@@ -6,6 +7,7 @@ import {
   Bell,
   BellRing,
   Calendar,
+  CalendarDays,
   Camera,
   Check,
   CheckCheck,
@@ -20,10 +22,14 @@ import {
   Delete,
   ExternalLink,
   Eye,
+  Globe,
+  HelpCircle,
   ImagePlus,
   Landmark,
+  List,
   Lock,
   MessageCircle,
+  MoreHorizontal,
   Phone,
   Plus,
   QrCode,
@@ -42,9 +48,13 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { AdminCalendarView } from '../components/AdminCalendarView';
 import { AdminChatTab, type InitialAdminChatTarget } from '../components/AdminChatTab';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { PosCheckoutSheet } from '../components/PosCheckoutSheet';
 import { AdminClientsTab } from '../components/AdminClientsTab';
 import { AdminFinanceTab } from '../components/AdminFinanceTab';
+import { AdminAutomationsCard } from '../components/AdminAutomationsCard';
 import { AdminNotificationsSheet } from '../components/AdminNotificationsSheet';
 import { AdminNotificationsTab } from '../components/AdminNotificationsTab';
 import { AdminPendingPaymentsBanner } from '../components/AdminPendingPaymentsBanner';
@@ -52,14 +62,17 @@ import { AdminProductsTab } from '../components/AdminProductsTab';
 import { subscribeBusinessChatThreads } from '../services/chatService';
 import { AdminQuickActionSheet, QuickActionMode } from '../components/AdminQuickActionSheet';
 import { AdminSettingsTab } from '../components/AdminSettingsTab';
+import { AdminLandingTab } from '../components/AdminLandingTab';
 import { AdminTeamTab } from '../components/AdminTeamTab';
 import { HybridPaymentConfigCard } from '../components/HybridPaymentConfigCard';
+import { OwnerMarketingKitModal } from '../components/OwnerMarketingKitModal';
 import { OwnerPaymentSetupGuide } from '../components/OwnerPaymentSetupGuide';
 import { OwnerSubscriptionBillingCard } from '../components/OwnerSubscriptionBillingCard';
 import { ProfessionalPanelView } from '../components/ProfessionalPanelView';
 import { StatusLabel } from '../components/StatusLabel';
 import { getTrialDaysRemaining } from '../config/pricing';
 import { useApp } from '../context/AppContext';
+import { useStaggerEntrance, useViewTransition } from '../hooks/useTurnoMotion';
 import {
   DAY_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -74,7 +87,9 @@ import {
   PaymentPolicyType,
   ServiceItem,
 } from '../types';
+import { startOwnerOnboardingTour } from '../utils/adminTour';
 import { readAndOptimizeImage } from '../utils/imageUpload';
+import { cacheAppointmentsInIndexedDb } from '../utils/offlineDb';
 import {
   buildPublicUrl,
   calculateBusinessPeriodBalance,
@@ -88,6 +103,7 @@ import {
   formatTimeRange,
   getClientNoShowCount,
   getLocalDateISO,
+  isBrazilBusiness,
   isHoldActive,
 } from '../utils/scheduling';
 
@@ -100,8 +116,10 @@ type BusinessSection =
   | 'horarios'
   | 'pagos'
   | 'equipo'
+  | 'automatizaciones'
   | 'notificaciones'
   | 'suscripcion'
+  | 'pagina'
   | 'ajustes';
 type DateScope = 'all' | 'today' | 'tomorrow' | 'upcoming';
 type StatusGroupFilter = 'all' | 'active' | 'completed' | 'cancelled';
@@ -129,7 +147,9 @@ const TIME_OPTIONS = Array.from({ length: 33 }, (_, i) => {
 
 export function AdminPanelScreen() {
   const {
+    route,
     language,
+    setLanguage,
     t,
     business,
     appointments,
@@ -140,6 +160,7 @@ export function AdminPanelScreen() {
     setAdminUnlocked,
     panelSession,
     setPanelSession,
+    authenticatePanelOnServer,
     updateServices,
     updateHours,
     updateBreaks,
@@ -156,11 +177,27 @@ export function AdminPanelScreen() {
     navigate,
     supportSession,
     exitSupportMode,
+    systemToken,
   } = useApp();
 
   // PIN gate state
   const [enteredPin, setEnteredPin] = useState('');
   const [pinError, setPinError] = useState(false);
+
+  // Guard /admin/:slug so unknown slugs show a clean "not found" state instead of another business's PIN screen
+  const wantedAdminSlug = route.screen === 'admin' ? route.slug : undefined;
+  const adminSlugMismatch =
+    Boolean(wantedAdminSlug) &&
+    wantedAdminSlug !== 'negocio-demo' &&
+    business.slug !== wantedAdminSlug;
+  const [adminLookupTimedOut, setAdminLookupTimedOut] = useState(false);
+
+  useEffect(() => {
+    setAdminLookupTimedOut(false);
+    if (!adminSlugMismatch) return undefined;
+    const id = window.setTimeout(() => setAdminLookupTimedOut(true), 2500);
+    return () => window.clearTimeout(id);
+  }, [adminSlugMismatch, wantedAdminSlug]);
 
   // Dashboard state (clean 2-mode structure)
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>(() => {
@@ -172,6 +209,7 @@ export function AdminPanelScreen() {
     return params.get('sub_stripe_status') ? 'suscripcion' : null;
   });
   const [dateScope, setDateScope] = useState<DateScope>('today');
+  const [agendaView, setAgendaView] = useState<'list' | 'calendar'>('list');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [proFilter, setProFilter] = useState<string>(''); // '' = all professionals
   const [statusFilter, setStatusFilter] = useState<StatusGroupFilter>('all');
@@ -182,11 +220,30 @@ export function AdminPanelScreen() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [notifsSheetOpen, setNotifsSheetOpen] = useState(false);
+  const adminSidebarRef = useRef<HTMLElement | null>(null);
+  const adminWorkspaceRef = useRef<HTMLDivElement | null>(null);
+
+  useStaggerEntrance(adminSidebarRef, [adminUnlocked], {
+    selector: '[data-gsap-nav]',
+    x: -8,
+    y: 0,
+    stagger: 0.025,
+    duration: 0.34,
+  });
+
+  useViewTransition(
+    adminWorkspaceRef,
+    `${primaryTab}:${businessSection ?? 'root'}`,
+    { scrollTop: false, staggerChildren: true }
+  );
   const [holdClockMs, setHoldClockMs] = useState<number>(() => Date.now());
 
   // Quick Action bottom sheet (Manual Booking / Block Slot)
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [quickSheetMode, setQuickSheetMode] = useState<QuickActionMode>('manual');
+  const [posOpen, setPosOpen] = useState(false);
+  const [marketingKitOpen, setMarketingKitOpen] = useState(false);
+  const [posTargetApt, setPosTargetApt] = useState<Appointment | null>(null);
   const [chatTarget, setChatTarget] = useState<InitialAdminChatTarget | null>(null);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
 
@@ -198,8 +255,17 @@ export function AdminPanelScreen() {
   const uniqueClientsCount = useMemo(() => {
     const keys = new Set<string>();
     for (const apt of appointments) {
-      const digits = apt.clientWhatsapp.replace(/\D/g, '');
-      keys.add(digits.length >= 6 ? digits : `name:${apt.clientName.trim().toLowerCase()}`);
+      const cleanName = (apt.clientName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const digits = (apt.clientWhatsapp || '').replace(/\D/g, '');
+      const key =
+        cleanName && digits.length >= 6
+          ? `${cleanName}|${digits}`
+          : cleanName
+            ? `name:${cleanName}`
+            : digits.length >= 6
+              ? digits
+              : 'unknown';
+      keys.add(key);
     }
     return keys.size;
   }, [appointments]);
@@ -210,11 +276,23 @@ export function AdminPanelScreen() {
   );
 
   useEffect(() => {
-    return subscribeBusinessChatThreads(business.id, chatTrackedTokens, (threads) => {
-      const unread = threads.reduce((sum, th) => sum + (th.unreadByOwner ?? 0), 0);
-      setUnreadChatCount(unread);
-    });
-  }, [business.id, chatTrackedTokens.join(',')]);
+    return subscribeBusinessChatThreads(
+      business.id,
+      chatTrackedTokens,
+      (threads) => {
+        const unread = threads.reduce((sum, th) => sum + (th.unreadByOwner ?? 0), 0);
+        setUnreadChatCount(unread);
+      },
+      { businessId: business.id, businessPin: business.pin, systemToken }
+    );
+  }, [business.id, business.pin, systemToken, chatTrackedTokens.join(',')]);
+
+  // Keep Dexie IndexedDB offline cache synchronized with latest appointments
+  useEffect(() => {
+    if (appointments.length > 0) {
+      void cacheAppointmentsInIndexedDb(appointments);
+    }
+  }, [appointments]);
 
   // Tick every second only when there are active payment checkout holds
   useEffect(() => {
@@ -270,20 +348,34 @@ export function AdminPanelScreen() {
         if (prev.length >= 4) return prev;
         const next = prev + digit;
         if (next.length === 4) {
-          if (next === business.pin) {
+          if (business.pin && next === business.pin) {
             window.setTimeout(() => {
               setPanelSession({ role: 'owner' });
               setEnteredPin('');
             }, 140);
           } else {
-            const matchedPro = business.hasProfessionals
-              ? business.professionals.find((p) => p.pin === next)
-              : undefined;
+            const matchedPro =
+              business.pin && business.hasProfessionals
+                ? business.professionals.find((p) => p.pin === next)
+                : undefined;
             if (matchedPro) {
               window.setTimeout(() => {
                 setPanelSession({ role: 'professional', professionalId: matchedPro.id });
                 setEnteredPin('');
               }, 140);
+            } else if (!business.pin && business.id !== 'biz-demo') {
+              // Business loaded from public projection on another device: verify PIN against VPS
+              void authenticatePanelOnServer(business.slug, next).then((session) => {
+                if (session) {
+                  setPanelSession(session);
+                  setEnteredPin('');
+                } else {
+                  setPinError(true);
+                  window.setTimeout(() => {
+                    setEnteredPin('');
+                  }, 420);
+                }
+              });
             } else {
               setPinError(true);
               window.setTimeout(() => {
@@ -297,10 +389,13 @@ export function AdminPanelScreen() {
     },
     [
       adminUnlocked,
+      business.id,
+      business.slug,
       business.pin,
       business.hasProfessionals,
       business.professionals,
       setPanelSession,
+      authenticatePanelOnServer,
     ]
   );
 
@@ -348,10 +443,14 @@ export function AdminPanelScreen() {
     );
     const completedToday = todayValid.filter((a) => a.status === 'completada').length;
     const depositsToday = todayValid.reduce(
-      (sum, a) => sum + (a.paymentStatus === 'deposit_paid' && a.paidAmount ? a.paidAmount : 0),
+      (sum, a) =>
+        sum +
+        ((a.paymentStatus === 'deposit_paid' || a.paymentStatus === 'paid_in_full') && a.paidAmount
+          ? a.paidAmount
+          : 0),
       0
     );
-    const totalToday = todayValid.reduce((sum, a) => sum + a.price, 0);
+    const totalToday = todayValid.reduce((sum, a) => sum + a.price + (a.productsTotal ?? 0), 0);
     const balanceToday = Math.max(0, totalToday - depositsToday);
 
     return {
@@ -559,7 +658,14 @@ export function AdminPanelScreen() {
   const handleAddService = () => {
     const trimmed = newName.trim();
     const priceNum = Number(newPrice);
-    if (!trimmed || !Number.isFinite(priceNum) || priceNum < 0) return;
+    if (!trimmed) {
+      setServicePhotoError(t.create.errors.serviceNameRequired);
+      return;
+    }
+    if (!Number.isFinite(priceNum) || priceNum < 0) {
+      setServicePhotoError(t.create.errors.priceInvalid);
+      return;
+    }
 
     const next: ServiceItem[] = [
       ...business.services,
@@ -688,9 +794,11 @@ export function AdminPanelScreen() {
     showSavedToast(t.admin.toasts.breaksUpdated);
   };
 
+  const allowPixMethod = language === 'pt-BR' || isBrazilBusiness(business);
+
   const handleUpdatePaymentPolicy = (policy: PaymentPolicyType) => {
     const visibleMethods = business.payment.acceptedMethods.filter(
-      (m) => language === 'pt-BR' || m !== 'pix'
+      (m) => allowPixMethod || m !== 'pix'
     );
     const digital = visibleMethods.filter((m) => m !== 'cash');
     updatePayment({
@@ -698,7 +806,7 @@ export function AdminPanelScreen() {
       policy,
       acceptedMethods:
         policy !== 'none' && digital.length === 0
-          ? language === 'pt-BR'
+          ? allowPixMethod
             ? ['card', 'pix']
             : ['card', 'transfer']
           : visibleMethods,
@@ -712,7 +820,7 @@ export function AdminPanelScreen() {
       ? business.payment.acceptedMethods.filter((m) => m !== method)
       : [...business.payment.acceptedMethods, method];
     const visibleDigital = nextMethods.filter(
-      (m) => m !== 'cash' && (language === 'pt-BR' || m !== 'pix')
+      (m) => m !== 'cash' && (allowPixMethod || m !== 'pix')
     );
     if (business.payment.policy !== 'none' && visibleDigital.length === 0) {
       return;
@@ -726,13 +834,60 @@ export function AdminPanelScreen() {
     setQuickSheetOpen(true);
   };
 
+  // --- UNKNOWN ADMIN SLUG GUARD ---
+  if (adminSlugMismatch) {
+    const isPtLang = language === 'pt-BR';
+    return (
+      <main
+        data-niche={business.niche}
+        className="niche-canvas niche-admin-dark relative min-h-dvh px-4 py-10 flex items-center justify-center"
+      >
+        <div className="absolute top-3 right-3 sm:top-4 sm:right-6 z-30">
+          <LanguageSwitcher variant="dark" />
+        </div>
+        <div className="glass-surface rounded-3xl p-7 max-w-md w-full text-center space-y-4">
+          <h1 className="niche-display text-2xl font-semibold text-white">
+            {!adminLookupTimedOut
+              ? isPtLang
+                ? 'Carregando painel...'
+                : 'Cargando panel...'
+              : isPtLang
+                ? 'Negócio não encontrado'
+                : 'Negocio no encontrado'}
+          </h1>
+          <p className="text-sm text-zinc-400">
+            {!adminLookupTimedOut
+              ? isPtLang
+                ? 'Buscando os dados deste estabelecimento...'
+                : 'Buscando los datos de este establecimiento...'
+              : isPtLang
+                ? 'Confira se o link do painel está correto ou volte para a página inicial.'
+                : 'Verifica que el enlace del panel sea correcto o vuelve a la página principal.'}
+          </p>
+          {adminLookupTimedOut && (
+            <button
+              type="button"
+              onClick={() => navigate({ screen: 'landing' })}
+              className="w-full min-h-[46px] rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] font-semibold text-sm cursor-pointer"
+            >
+              {isPtLang ? 'Ir para o início' : 'Ir al inicio'}
+            </button>
+          )}
+        </div>
+      </main>
+    );
+  }
+
   // --- LOCKED VIEW: 4-Digit PIN Keypad (Niche-themed) ---
   if (!adminUnlocked) {
     return (
       <main
         data-niche={business.niche}
-        className="niche-canvas niche-admin-dark min-h-dvh px-4 pt-8 pb-28 flex items-center justify-center"
+        className="niche-canvas niche-admin-dark relative min-h-dvh px-4 pt-8 pb-28 flex items-center justify-center"
       >
+        <div className="absolute top-3 right-3 sm:top-4 sm:right-6 z-30">
+          <LanguageSwitcher variant="dark" />
+        </div>
         <div className="w-full max-w-sm">
           <div className="glass-surface rounded-3xl p-6 sm:p-8 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--niche-accent-soft-strong)] border border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)]">
@@ -782,7 +937,12 @@ export function AdminPanelScreen() {
             <div className="min-h-[24px] mt-3 space-y-1">
               {pinError ? (
                 <p className="text-xs font-medium text-rose-300">{t.admin.pinWrong}</p>
-              ) : (
+              ) : business.id === 'biz-demo' &&
+                (import.meta.env.DEV ||
+                  import.meta.env.VITE_ENABLE_DEMO_BAR === 'true' ||
+                  (typeof window !== 'undefined' &&
+                    (new URLSearchParams(window.location.search).get('demo') === '1' ||
+                      window.sessionStorage.getItem('turno_demo_bar_v1') === '1'))) ? (
                 <>
                   <p className="text-xs text-zinc-500">
                     {t.admin.pinDemoHint}{' '}
@@ -800,7 +960,7 @@ export function AdminPanelScreen() {
                     </p>
                   )}
                 </>
-              )}
+              ) : null}
             </div>
 
             {/* Numeric keypad */}
@@ -869,63 +1029,496 @@ export function AdminPanelScreen() {
     supportSession?.active && supportSession.businessId === business.id
   );
 
+  // Mi Negocio: one flat list became three clear groups, so the panel reads calm
+  const businessMenuGroups: Array<{
+    id: 'operacion' | 'configuracion' | 'cuenta';
+    label: string;
+    items: Array<{
+      id: BusinessSection;
+      Icon: typeof Store;
+      title: string;
+      subtitle: string;
+    }>;
+  }> = (() => {
+    const isPt = language === 'pt-BR';
+    const items = [
+      {
+        id: 'finanzas' as const,
+        Icon: TrendingUp,
+        group: 'operacion' as const,
+        title: t.admin.businessMenu.financeTitle,
+        subtitle: t.admin.businessMenu.financeSub(
+          formatPreciseCurrency(weekFinancePreview.ownerNetEarnings, language),
+          formatPreciseCurrency(weekFinancePreview.totalGross, language)
+        ),
+      },
+      {
+        id: 'clientes' as const,
+        Icon: UserRound,
+        group: 'operacion' as const,
+        title: isPt ? 'Diretório de Clientes' : 'Directorio de Clientes',
+        subtitle: isPt
+          ? `${uniqueClientsCount} cliente(s) · Histórico de visitas e WhatsApp pronto`
+          : `${uniqueClientsCount} cliente(s) · Historial de visitas y mensajes WhatsApp`,
+      },
+      {
+        id: 'servicios' as const,
+        Icon: Scissors,
+        group: 'operacion' as const,
+        title: t.admin.tabs.services,
+        subtitle: t.admin.businessMenu.servicesSub(business.services.length),
+      },
+      {
+        id: 'productos' as const,
+        Icon: ShoppingBag,
+        group: 'operacion' as const,
+        title: isPt ? 'Produtos e Estoque' : 'Productos y Stock',
+        subtitle: (() => {
+          const list = business.products ?? [];
+          const activeCount = list.filter((p) => p.active).length;
+          const lowCount = list.filter((p) => p.active && p.stock <= 3).length;
+          if (!business.hasProducts) {
+            return isPt
+              ? `${list.length} produto(s) · Vitrine pausada (toque para ativar)`
+              : `${list.length} producto(s) · Catálogo pausado (toca para activar)`;
+          }
+          if (lowCount > 0) {
+            return isPt
+              ? `${activeCount} ativo(s) · ${lowCount} com estoque baixo`
+              : `${activeCount} activo(s) · ${lowCount} con stock bajo`;
+          }
+          return isPt
+            ? `${activeCount} ativo(s) · Enquadramento automático 4:3`
+            : `${activeCount} activo(s) · Auto-encuadre estudio 4:3`;
+        })(),
+      },
+      {
+        id: 'horarios' as const,
+        Icon: Clock,
+        group: 'configuracion' as const,
+        title: t.admin.tabs.hours,
+        subtitle: t.admin.businessMenu.hoursSub(
+          enabledDaysCount,
+          business.cancelLimitHours,
+          business.hasBreak && business.breaks.length > 0
+        ),
+      },
+      {
+        id: 'pagos' as const,
+        Icon: CreditCard,
+        group: 'configuracion' as const,
+        title: t.admin.tabs.payments,
+        subtitle: t.admin.businessMenu.paymentsSub(
+          business.payment.policy === 'percent_deposit'
+            ? isPt
+              ? `Sinal de ${business.payment.percentAmount}%`
+              : `Anticipo del ${business.payment.percentAmount}%`
+            : PAYMENT_POLICY_META[language][business.payment.policy].short
+        ),
+      },
+      {
+        id: 'equipo' as const,
+        Icon: Users,
+        group: 'configuracion' as const,
+        title: t.admin.businessMenu.teamTitle,
+        subtitle: t.admin.businessMenu.teamSub(
+          business.hasProfessionals ? business.professionals.length : 0
+        ),
+      },
+      {
+        id: 'automatizaciones' as const,
+        Icon: Sparkles,
+        group: 'configuracion' as const,
+        title: isPt ? 'Mensagens Automáticas' : 'Mensajes Automáticos',
+        subtitle: (() => {
+          const f = business.automations?.flows;
+          const activeCount = [
+            f?.whatsapp_meta?.enabled,
+            f?.email_resend?.enabled,
+            f?.google_review?.enabled,
+            f?.client_reactivation?.enabled,
+            f?.custom_webhook?.enabled,
+          ].filter(Boolean).length;
+          if (activeCount > 0) {
+            return isPt
+              ? `${activeCount} ativo(s) · WhatsApp, E-mail e Avaliações`
+              : `${activeCount} activo(s) · WhatsApp, Correos y Reseñas`;
+          }
+          return isPt
+            ? 'WhatsApp, E-mail e Google Maps · Opcional'
+            : 'WhatsApp, Correos y Google Maps · Opcional';
+        })(),
+      },
+      {
+        id: 'notificaciones' as const,
+        Icon: BellRing,
+        group: 'configuracion' as const,
+        title: t.admin.businessMenu.notificationsTitle,
+        subtitle: notificationSettings.soundEnabled
+          ? t.admin.businessMenu.notificationsSubActive(
+              t.admin.notifications.tones[notificationSettings.tone].label,
+              notificationSettings.vibrateEnabled
+            )
+          : t.admin.businessMenu.notificationsSubMuted,
+      },
+      {
+        id: 'pagina' as const,
+        Icon: Sparkles,
+        group: 'configuracion' as const,
+        title: isPt ? 'Página de Apresentação' : 'Página de Presentación',
+        subtitle: business.landingPage?.enabled
+          ? isPt
+            ? 'Ativa · Vitrine antes do agendamento'
+            : 'Activa · Vitrina antes de la reserva'
+          : isPt
+            ? 'Crie sua mini-web e os links de campanha'
+            : 'Crea tu mini-web y los enlaces de campaña',
+      },
+      {
+        id: 'suscripcion' as const,
+        Icon: Crown,
+        group: 'cuenta' as const,
+        title: isPt ? 'Meu Plano e Assinatura' : 'Mi Plan y Suscripción',
+        subtitle: (() => {
+          if (business.subscriptionStatus === 'active') {
+            const dateStr = business.subscriptionPaidUntil
+              ? new Date(business.subscriptionPaidUntil).toLocaleDateString(
+                  isPt ? 'pt-BR' : 'es-ES',
+                  { day: '2-digit', month: 'short', year: 'numeric' }
+                )
+              : null;
+            return dateStr
+              ? isPt
+                ? `Plano ativo · Vigente até ${dateStr}`
+                : `Plan activo · Vigente hasta ${dateStr}`
+              : isPt
+                ? 'Plano ativo'
+                : 'Plan activo';
+          }
+          const days = getTrialDaysRemaining(business.trialEndsAt);
+          if (days !== null && days > 0) {
+            return isPt
+              ? `Teste grátis: ${days} dia(s) restante(s) · Pagar com cartão ou Pix`
+              : `Prueba gratis: ${days} día(s) restante(s) · Pagar con tarjeta o transferencia`;
+          }
+          return isPt
+            ? 'Escolha seu plano mensal ou anual para manter sua agenda ativa'
+            : 'Elige tu plan mensual o anual para mantener tu agenda activa';
+        })(),
+      },
+      {
+        id: 'ajustes' as const,
+        Icon: Settings,
+        group: 'cuenta' as const,
+        title: t.admin.businessMenu.settingsTitle,
+        subtitle: t.admin.businessMenu.settingsSub,
+      },
+    ];
+
+    const groups: Array<{
+      id: 'operacion' | 'configuracion' | 'cuenta';
+      label: string;
+      items: typeof items;
+    }> = [
+      {
+        id: 'operacion',
+        label: isPt ? 'Operação' : 'Operación',
+        items: [],
+      },
+      {
+        id: 'configuracion',
+        label: isPt ? 'Configuração' : 'Configuración',
+        items: [],
+      },
+      { id: 'cuenta', label: isPt ? 'Conta' : 'Cuenta', items: [] },
+    ];
+
+    for (const item of items) {
+      const target = groups.find((g) => g.id === item.group);
+      target?.items.push(item);
+    }
+
+    return groups.map((g) => ({ id: g.id, label: g.label, items: g.items }));
+  })();
+
+
   // --- UNLOCKED ADMIN DASHBOARD (Clean, Minimal & Mobile-First) ---
   return (
     <main
       data-niche={business.niche}
-      className="niche-canvas niche-admin-dark min-h-dvh px-4 pt-5 pb-28 sm:px-6 lg:py-9"
+      className="niche-canvas niche-admin-dark min-h-dvh bg-[#0B0C0E] flex flex-col lg:flex-row"
     >
-      <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
-        {isSupportModeActive && (
-          <div className="rounded-xl bg-amber-500/15 border border-amber-400/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-amber-200 font-medium">
-              <ShieldCheck className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
-              <span>
-                Modo Soporte activo · <strong className="text-white">{business.name}</strong> (acceso sin PIN)
-              </span>
+      {/* Stitch Architectural 240px Desktop Sidebar */}
+      <aside
+        ref={adminSidebarRef}
+        className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto bg-[#121418] border-r border-white/[0.08]"
+      >
+        <div className="h-16 px-5 border-b border-white/[0.08] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="w-2.5 h-2.5 rounded-[3px] bg-[var(--niche-accent)] shrink-0"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <div className="font-display text-sm font-semibold text-white truncate">
+                {business.name}
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyBookingLink}
+                className="inline-flex items-center gap-1 text-[11px] text-[#8E94A0] hover:text-[var(--niche-accent)] transition-colors cursor-pointer truncate max-w-full"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span className="text-emerald-300 truncate">{t.admin.copiedBookingLink}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t.admin.copyBookingLink}</span>
+                  </>
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={exitSupportMode}
-              className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
-            >
-              Volver a /sistema
-            </button>
           </div>
-        )}
+        </div>
 
-        {/* Minimal Header: Business Title + Quiet Copy Link & 3 Clean Utility Icons */}
-        <header className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="niche-display text-xl sm:text-2xl font-semibold tracking-tight text-white truncate">
-              {business.name}
-            </h1>
-            <button
-              type="button"
-              onClick={handleCopyBookingLink}
-              className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-[var(--niche-accent)] transition-colors"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                  <span className="text-emerald-300 font-medium">{t.admin.copiedBookingLink}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3" aria-hidden="true" />
-                  <span className="truncate">{t.admin.copyBookingLink}</span>
-                </>
-              )}
-            </button>
+        <nav aria-label={t.admin.title} className="p-3 flex-1 space-y-1">
+          {(
+            [
+              {
+                key: 'agenda',
+                label: t.admin.tabs.agenda,
+                icon: Calendar,
+                active: primaryTab === 'agenda',
+                onClick: () => {
+                  setPrimaryTab('agenda');
+                  setBusinessSection(null);
+                },
+              },
+              {
+                key: 'mensajes',
+                label: language === 'pt-BR' ? 'Mensagens' : 'Mensajes',
+                icon: MessageCircle,
+                badge: unreadChatCount > 0 ? String(unreadChatCount) : undefined,
+                active: primaryTab === 'mensajes',
+                onClick: () => {
+                  setPrimaryTab('mensajes');
+                  setBusinessSection(null);
+                },
+              },
+              {
+                key: 'finanzas',
+                label: language === 'pt-BR' ? 'Finanças' : 'Finanzas',
+                icon: TrendingUp,
+                active: primaryTab === 'negocio' && businessSection === 'finanzas',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('finanzas');
+                },
+              },
+              {
+                key: 'clientes',
+                label: language === 'pt-BR' ? 'Clientes' : 'Clientes',
+                icon: UserRound,
+                active: primaryTab === 'negocio' && businessSection === 'clientes',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('clientes');
+                },
+              },
+              {
+                key: 'servicios',
+                label: language === 'pt-BR' ? 'Serviços' : 'Servicios',
+                icon: Scissors,
+                active: primaryTab === 'negocio' && businessSection === 'servicios',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('servicios');
+                },
+              },
+              {
+                key: 'equipo',
+                label: language === 'pt-BR' ? 'Equipe' : 'Equipo',
+                icon: Users,
+                active: primaryTab === 'negocio' && businessSection === 'equipo',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('equipo');
+                },
+              },
+              {
+                key: 'pagina',
+                label: language === 'pt-BR' ? 'Site & Modelo Web' : 'Plantilla Web',
+                icon: Globe,
+                active: primaryTab === 'negocio' && businessSection === 'pagina',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('pagina');
+                },
+              },
+              {
+                key: 'pagos',
+                label: language === 'pt-BR' ? 'Pagamentos & Pix' : 'Pagos & Anticipos',
+                icon: CreditCard,
+                active: primaryTab === 'negocio' && businessSection === 'pagos',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('pagos');
+                },
+              },
+              {
+                key: 'productos',
+                label: language === 'pt-BR' ? 'Produtos' : 'Productos',
+                icon: ShoppingBag,
+                active: primaryTab === 'negocio' && businessSection === 'productos',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('productos');
+                },
+              },
+              {
+                key: 'ajustes',
+                label: language === 'pt-BR' ? 'Ajustes' : 'Ajustes',
+                icon: Settings,
+                active: primaryTab === 'negocio' && businessSection === 'ajustes',
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection('ajustes');
+                },
+              },
+              {
+                key: 'negocio-hub',
+                label: language === 'pt-BR' ? 'Todos os módulos' : 'Todos los módulos',
+                icon: Store,
+                active: primaryTab === 'negocio' && businessSection === null,
+                onClick: () => {
+                  setPrimaryTab('negocio');
+                  setBusinessSection(null);
+                },
+              },
+            ] as Array<{
+              key: string;
+              label: string;
+              icon: typeof Calendar;
+              badge?: string;
+              active: boolean;
+              onClick: () => void;
+            }>
+          ).map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                data-gsap-nav
+                onClick={item.onClick}
+                className={`turno-nav-item w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer ${
+                  item.active
+                    ? 'bg-[#181B21] text-white border border-white/[0.08]'
+                    : 'text-[#8E94A0] hover:text-white hover:bg-[#181B21]/70 border border-transparent'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${item.active ? 'text-[var(--niche-accent)]' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.badge && (
+                  <span className="font-mono text-[11px] font-semibold text-[var(--niche-accent)] tabular-nums">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-white/[0.08] space-y-1.5">
+          <button
+            type="button"
+            onClick={() => setAdminUnlocked(false)}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[#8E94A0] hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+          >
+            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{t.admin.lock}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Operational Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Operational Bar */}
+        <header className="sticky top-0 z-20 h-16 px-4 sm:px-6 lg:px-8 border-b border-white/[0.08] bg-[#0B0C0E]/95 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex items-center gap-3">
+            <span
+              className="lg:hidden w-2.5 h-2.5 rounded-[3px] bg-[var(--niche-accent)] shrink-0"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <h1 className="font-display text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                {primaryTab === 'agenda'
+                  ? t.admin.tabs.agenda
+                  : primaryTab === 'mensajes'
+                    ? language === 'pt-BR'
+                      ? 'Mensagens'
+                      : 'Mensajes'
+                    : businessSection
+                      ? businessSection.charAt(0).toUpperCase() + businessSection.slice(1)
+                      : business.name}
+              </h1>
+              <button
+                type="button"
+                onClick={handleCopyBookingLink}
+                className="lg:hidden inline-flex items-center gap-1 text-[11px] text-[#8E94A0] hover:text-[var(--niche-accent)] transition-colors"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    <span className="text-emerald-300 font-medium">{t.admin.copiedBookingLink}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    <span className="truncate">{t.admin.copyBookingLink}</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                setQuickSheetMode('manual');
+                setQuickSheetOpen(true);
+              }}
+              className="turno-pressable hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{language === 'pt-BR' ? 'Novo agendamento' : 'Nueva cita'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMarketingKitOpen(true)}
+              aria-label={language === 'pt-BR' ? 'Kit Marketing QR e Story' : 'Kit Marketing QR y Story'}
+              title={language === 'pt-BR' ? 'Kit Marketing QR e Story' : 'Kit Marketing QR y Story'}
+              className="turno-pressable h-9 px-3 rounded-lg bg-[#121418] hover:bg-[#181B21] border border-white/[0.08] text-[#F4F4F5] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              <QrCode className="h-3.5 w-3.5 text-[var(--niche-accent)]" aria-hidden="true" />
+              <span className="hidden md:inline">QR / Story</span>
+            </button>
+            <button
+              type="button"
+              data-tour="admin-notifications"
               onClick={() => setNotifsSheetOpen(true)}
               aria-label={t.admin.notifications.bellAria}
               title={t.admin.notifications.bellAria}
-              className="relative min-h-[40px] min-w-[40px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 flex items-center justify-center transition-colors"
+              className="relative h-9 w-9 rounded-lg bg-[#121418] hover:bg-[#181B21] border border-white/[0.08] text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
             >
               <Bell
                 className={`h-4 w-4 ${
@@ -939,17 +1532,73 @@ export function AdminPanelScreen() {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setAdminUnlocked(false)}
-              aria-label={t.admin.lock}
-              title={t.admin.lock}
-              className="min-h-[40px] min-w-[40px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors"
-            >
-              <Lock className="h-4 w-4" />
-            </button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label={language === 'pt-BR' ? 'Mais opções' : 'Más opciones'}
+                  className="h-9 w-9 rounded-lg bg-[#121418] hover:bg-[#181B21] border border-white/[0.08] text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={6}
+                  className="z-50 min-w-[205px] rounded-xl border border-white/[0.10] bg-[#14171D] p-1.5 text-xs text-zinc-200 shadow-xl"
+                >
+                  <DropdownMenu.Item
+                    onSelect={() => startOwnerOnboardingTour(language)}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer outline-none"
+                  >
+                    <HelpCircle className="h-4 w-4 text-[var(--niche-accent)]" />
+                    <span>{language === 'pt-BR' ? 'Guia passo a passo' : 'Guía paso a paso'}</span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    onSelect={() => setLanguage(language === 'pt-BR' ? 'es' : 'pt-BR')}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer outline-none"
+                  >
+                    <Globe className="h-4 w-4 text-[#8E94A0]" />
+                    <span>
+                      {language === 'pt-BR' ? 'Cambiar a Español (ES)' : 'Mudar para Português (BR)'}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator className="my-1 h-px bg-white/[0.08]" />
+                  <DropdownMenu.Item
+                    onSelect={() => setAdminUnlocked(false)}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/[0.06] text-rose-300 cursor-pointer outline-none"
+                  >
+                    <Lock className="h-4 w-4" />
+                    <span>{t.admin.lock}</span>
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
           </div>
         </header>
+
+        <div
+          ref={adminWorkspaceRef}
+          className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 py-5 pb-28 space-y-5"
+        >
+          {isSupportModeActive && (
+            <div className="rounded-xl bg-amber-500/12 border border-amber-400/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-200 font-medium">
+                <ShieldCheck className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>
+                  Modo Soporte activo · <strong className="text-white">{business.name}</strong> (acceso sin PIN)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={exitSupportMode}
+                className="px-3 py-1.5 rounded-lg bg-[#C9A25B] hover:bg-[#D6B26E] text-[#0B0C0E] font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Volver a /sistema
+              </button>
+            </div>
+          )}
 
         {/* Live Incoming Alert Banner */}
         {latestLiveAlert && (
@@ -978,37 +1627,118 @@ export function AdminPanelScreen() {
           </div>
         )}
 
-        {/* Calm Trial / Subscription Status Strip (only when not yet on an active paid plan) */}
+        {/* Trial / 24h Grace / Expired Subscription Banner */}
         {business.subscriptionStatus !== 'active' &&
           (() => {
-            const daysLeft = getTrialDaysRemaining(business.trialEndsAt);
-            const isExpired = daysLeft !== null && daysLeft <= 0;
+            const nowMs = Date.now();
+            const daysLeft = getTrialDaysRemaining(business.trialEndsAt, nowMs);
+            const trialEndMs = business.trialEndsAt ? Date.parse(business.trialEndsAt) : NaN;
+            const graceEndMs = Number.isFinite(trialEndMs) ? trialEndMs + 24 * 60 * 60 * 1000 : NaN;
+            const inGraceWindow =
+              business.subscriptionStatus !== 'expired' &&
+              Number.isFinite(trialEndMs) &&
+              nowMs >= trialEndMs &&
+              nowMs < graceEndMs;
+            const graceHoursLeft = inGraceWindow
+              ? Math.max(1, Math.ceil((graceEndMs - nowMs) / (60 * 60 * 1000)))
+              : 0;
+            const isPausedExpired =
+              business.subscriptionStatus === 'expired' ||
+              (Number.isFinite(graceEndMs) && nowMs >= graceEndMs);
+            const isEndingSoon = !isPausedExpired && !inGraceWindow && daysLeft !== null && daysLeft <= 2;
             const isPt = language === 'pt-BR';
+
+            if (isPausedExpired || inGraceWindow) {
+              return (
+                <div
+                  role="alert"
+                  className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-lg ${
+                    isPausedExpired
+                      ? 'border-rose-500/45 bg-rose-500/15'
+                      : 'border-amber-400/45 bg-amber-500/12'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                        isPausedExpired
+                          ? 'bg-rose-500/20 border-rose-400/35 text-rose-300'
+                          : 'bg-amber-400/20 border-amber-300/35 text-amber-300'
+                      }`}
+                    >
+                      <Crown className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <h2 className="text-sm sm:text-base font-bold text-white leading-snug">
+                        {isPausedExpired
+                          ? isPt
+                            ? 'Sua agenda pública foi pausada temporariamente'
+                            : 'Tu agenda pública fue pausada temporalmente'
+                          : inGraceWindow
+                            ? isPt
+                              ? `Seus 7 dias grátis terminaram · Você ganhou +24h de cortesia (${graceHoursLeft}h restantes)`
+                              : `Tus 7 días gratis terminaron · Tienes +24h extra de cortesía (${graceHoursLeft}h restantes)`
+                            : isPt
+                              ? `Seu teste grátis termina em ${daysLeft} dia(s)`
+                              : `Tu prueba gratis termina en ${daysLeft} día(s)`}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                        {isPausedExpired
+                          ? isPt
+                            ? 'Seus agendamentos já confirmados continuam salvos, mas novos clientes não conseguem marcar até você ativar seu plano.'
+                            : 'Tus citas ya confirmadas siguen guardadas, pero nuevos clientes no podrán reservar hasta activar tu plan.'
+                          : inGraceWindow
+                            ? isPt
+                              ? 'Seus clientes ainda conseguem agendar durante estas 24 horas extras. Ative seu plano agora para não pausar sua agenda online.'
+                              : 'Tus clientes aún pueden reservar durante estas 24 horas extra. Activa tu plan ahora para que no se pause tu agenda online.'
+                            : isPt
+                              ? 'Ative sua assinatura para continuar recebendo agendamentos 24/7 e sinais via Pix sem interrupção.'
+                              : 'Activa tu suscripción para seguir recibiendo citas 24/7 y cobros automáticos sin interrupción.'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrimaryTab('negocio');
+                      setBusinessSection('suscripcion');
+                    }}
+                    className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {isPausedExpired
+                        ? isPt
+                          ? 'Ativar plano e reabrir agenda agora'
+                          : 'Activar plan y reabrir agenda ahora'
+                        : isPt
+                          ? 'Ativar meu plano agora'
+                          : 'Activar mi plan ahora'}
+                    </span>
+                  </button>
+                </div>
+              );
+            }
+
             return (
               <div
-                className={`glass-surface rounded-2xl px-4 py-3 flex items-center justify-between gap-3 ${
-                  isExpired ? 'border-rose-500/35 bg-rose-500/10' : 'border-white/10'
+                className={`glass-surface rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                  isEndingSoon ? 'border-amber-400/35 bg-amber-500/10' : 'border-white/10'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Crown
-                    className={`h-4 w-4 shrink-0 ${
-                      isExpired ? 'text-rose-400' : 'text-[var(--niche-accent)]'
-                    }`}
+                    className={`h-4 w-4 shrink-0 ${isEndingSoon ? 'text-amber-300' : 'text-[var(--niche-accent)]'}`}
                     aria-hidden="true"
                   />
-                  <span className="text-xs text-zinc-200 truncate">
-                    {isExpired
+                  <span className="text-xs text-zinc-200 leading-snug">
+                    {daysLeft !== null
                       ? isPt
-                        ? 'Seu período grátis terminou. Ative seu plano para continuar recebendo agendamentos.'
-                        : 'Tu prueba gratuita terminó. Activa tu plan para seguir recibiendo citas.'
-                      : daysLeft !== null
-                        ? isPt
-                          ? `Teste grátis ativo · Restam ${daysLeft} dia(s)`
-                          : `Prueba gratis activa · Quedan ${daysLeft} día(s)`
-                        : isPt
-                          ? 'Ative seu plano mensal ou anual do Turno'
-                          : 'Activa tu plan mensual o anual de Turno'}
+                        ? `Teste grátis ativo · Restam ${daysLeft} dia(s)`
+                        : `Prueba gratis activa · Quedan ${daysLeft} día(s)`
+                      : isPt
+                        ? 'Ative seu plano mensal ou anual do Turno'
+                        : 'Activa tu plan mensual o anual de Turno'}
                   </span>
                 </div>
                 <button
@@ -1025,13 +1755,14 @@ export function AdminPanelScreen() {
             );
           })()}
 
-        {/* Calm 3-Tab Navigation: Agenda / Mensajes / Mi Negocio */}
+        {/* Mobile 3-Tab Navigation (desktop uses the 240px architectural sidebar) */}
         <nav
           aria-label={t.admin.title}
-          className="glass-surface rounded-2xl p-1 grid grid-cols-3 gap-1"
+          className="lg:hidden glass-surface rounded-xl p-1 grid grid-cols-3 gap-1"
         >
           <button
             type="button"
+            data-tour="admin-agenda"
             onClick={() => setPrimaryTab('agenda')}
             className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 transition-colors cursor-pointer ${
               primaryTab === 'agenda'
@@ -1120,14 +1851,27 @@ export function AdminPanelScreen() {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => openQuickSheet('manual')}
-                className="min-h-[42px] px-4 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{t.admin.newActionBtn}</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPosTargetApt(null);
+                    setPosOpen(true);
+                  }}
+                  className="min-h-[42px] px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <QrCode className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                  <span>{language === 'pt-BR' ? 'Cobrar' : 'Cobrar'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openQuickSheet('manual')}
+                  className="min-h-[42px] px-4 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.admin.newActionBtn}</span>
+                </button>
+              </div>
             </div>
 
             {/* Minimal Day Bar: Hoy / Mañana / Todas + Quiet Filter Icon */}
@@ -1171,24 +1915,57 @@ export function AdminPanelScreen() {
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setFiltersOpen((prev) => !prev)}
-                aria-expanded={filtersOpen}
-                aria-label={t.admin.filtersBtn}
-                className={`relative min-h-[36px] min-w-[36px] px-2.5 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                  filtersOpen || activeFilterCount > 0
-                    ? 'bg-white/[0.12] border-white/20 text-white'
-                    : 'bg-transparent border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]'
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                {activeFilterCount > 0 && (
-                  <span className="font-mono text-[11px] text-[var(--niche-accent)] font-semibold">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded-xl bg-black/35 border border-white/[0.08] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView('list')}
+                    aria-label={language === 'pt-BR' ? 'Ver lista' : 'Ver lista'}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                      agendaView === 'list'
+                        ? 'bg-white text-[#090A0F] font-semibold'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <List className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{language === 'pt-BR' ? 'Lista' : 'Lista'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView('calendar')}
+                    aria-label={language === 'pt-BR' ? 'Ver calendário' : 'Ver calendario'}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                      agendaView === 'calendar'
+                        ? 'bg-white text-[#090A0F] font-semibold'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">
+                      {language === 'pt-BR' ? 'Calendário' : 'Calendario'}
+                    </span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((prev) => !prev)}
+                  aria-expanded={filtersOpen}
+                  aria-label={t.admin.filtersBtn}
+                  className={`relative min-h-[36px] min-w-[36px] px-2.5 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                    filtersOpen || activeFilterCount > 0
+                      ? 'bg-white/[0.12] border-white/20 text-white'
+                      : 'bg-transparent border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  {activeFilterCount > 0 && (
+                    <span className="font-mono text-[11px] text-[var(--niche-accent)] font-semibold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Collapsible Filters Drawer (Hidden by default for a clutter-free view) */}
@@ -1275,8 +2052,18 @@ export function AdminPanelScreen() {
             {/* Pending AI / Manual Payment Reviews Queue */}
             <AdminPendingPaymentsBanner onSaved={showSavedToast} />
 
-            {/* Grouped Agenda Timeline */}
-            {groupedTimeline.length === 0 ? (
+            {/* Grouped Agenda Timeline or FullCalendar Weekly/Monthly Grid */}
+            {agendaView === 'calendar' ? (
+              <AdminCalendarView
+                appointments={appointments}
+                language={language}
+                onSelectAppointment={(apt) => {
+                  setAgendaView('list');
+                  setDateScope('all');
+                  setExpandedId(apt.id);
+                }}
+              />
+            ) : groupedTimeline.length === 0 ? (
               <div className="glass-surface rounded-3xl p-8 text-center">
                 <p className="text-sm text-zinc-300">{t.admin.noAppointments}</p>
               </div>
@@ -1469,6 +2256,16 @@ export function AdminPanelScreen() {
                                       {formatBookingOrigin(apt, false)}
                                     </span>
                                   </span>
+                                  {apt.paymentStatus === 'paid_in_full' && (
+                                    <span className="text-emerald-300 font-semibold">
+                                      ·{' '}
+                                      {language === 'pt-BR' ? 'Pago' : 'Pagado'}
+                                      {apt.settlementMethod
+                                        ? ` (${PAYMENT_METHOD_LABELS[language][apt.settlementMethod]})`
+                                        : ''}
+                                      {apt.settledBy ? ` · ${apt.settledBy}` : ''}
+                                    </span>
+                                  )}
                                   {apt.paymentStatus === 'deposit_paid' && apt.paidAmount && (
                                     <span className="text-emerald-300 font-medium">
                                       ·{' '}
@@ -1623,24 +2420,55 @@ export function AdminPanelScreen() {
                                       </button>
                                     </>
                                   ) : apt.status !== 'completada' && apt.status !== 'cancelada' ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleMarkAttended(apt)}
-                                      className="flex-1 min-h-[38px] px-3 rounded-xl bg-white/[0.09] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
-                                    >
-                                      <CheckCheck className="h-3.5 w-3.5 text-emerald-300" />
-                                      <span>{t.admin.attendedAction}</span>
-                                    </button>
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setPosTargetApt(apt);
+                                          setPosOpen(true);
+                                        }}
+                                        className="flex-1 min-h-[38px] px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                      >
+                                        <QrCode className="h-3.5 w-3.5" />
+                                        <span>{language === 'pt-BR' ? 'Receber' : 'Cobrar'}</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleMarkAttended(apt)}
+                                        className="min-h-[38px] px-3 rounded-xl bg-white/[0.09] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                      >
+                                        <CheckCheck className="h-3.5 w-3.5 text-emerald-300" />
+                                        <span>{t.admin.attendedAction}</span>
+                                      </button>
+                                    </>
                                   ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateAppointmentStatus(apt.token, 'confirmada')
-                                      }
-                                      className="flex-1 min-h-[38px] px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-zinc-200"
-                                    >
-                                      {t.admin.confirmAction}
-                                    </button>
+                                    <>
+                                      {apt.status === 'completada' &&
+                                        apt.paymentStatus !== 'paid_in_full' && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setPosTargetApt(apt);
+                                              setPosOpen(true);
+                                            }}
+                                            className="flex-1 min-h-[38px] px-3 rounded-xl bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/35 text-xs font-semibold text-emerald-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                          >
+                                            <QrCode className="h-3.5 w-3.5" />
+                                            <span>
+                                              {language === 'pt-BR' ? 'Receber saldo' : 'Cobrar saldo'}
+                                            </span>
+                                          </button>
+                                        )}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateAppointmentStatus(apt.token, 'confirmada')
+                                        }
+                                        className="flex-1 min-h-[38px] px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-zinc-200"
+                                      >
+                                        {t.admin.confirmAction}
+                                      </button>
+                                    </>
                                   )}
 
                                   <button
@@ -1789,167 +2617,47 @@ export function AdminPanelScreen() {
               </div>
             </div>
 
-            <div className="glass-surface rounded-3xl divide-y divide-white/[0.07] overflow-hidden">
-              {(
-                [
-                  {
-                    id: 'finanzas' as const,
-                    Icon: TrendingUp,
-                    title: t.admin.businessMenu.financeTitle,
-                    subtitle: t.admin.businessMenu.financeSub(
-                      formatPreciseCurrency(weekFinancePreview.ownerNetEarnings, language),
-                      formatPreciseCurrency(weekFinancePreview.totalGross, language)
-                    ),
-                  },
-                  {
-                    id: 'clientes' as const,
-                    Icon: UserRound,
-                    title: language === 'pt-BR' ? 'Diretório de Clientes' : 'Directorio de Clientes',
-                    subtitle:
-                      language === 'pt-BR'
-                        ? `${uniqueClientsCount} cliente(s) · Histórico de visitas e WhatsApp pronto`
-                        : `${uniqueClientsCount} cliente(s) · Historial de visitas y mensajes WhatsApp`,
-                  },
-                  {
-                    id: 'servicios' as const,
-                    Icon: Scissors,
-                    title: t.admin.tabs.services,
-                    subtitle: t.admin.businessMenu.servicesSub(business.services.length),
-                  },
-                  {
-                    id: 'productos' as const,
-                    Icon: ShoppingBag,
-                    title: language === 'pt-BR' ? 'Produtos e Estoque' : 'Productos y Stock',
-                    subtitle: (() => {
-                      const list = business.products ?? [];
-                      const activeCount = list.filter((p) => p.active).length;
-                      const lowCount = list.filter((p) => p.active && p.stock <= 3).length;
-                      if (!business.hasProducts) {
-                        return language === 'pt-BR'
-                          ? `${list.length} produto(s) · Vitrine pausada (toque para ativar)`
-                          : `${list.length} producto(s) · Catálogo pausado (toca para activar)`;
-                      }
-                      if (lowCount > 0) {
-                        return language === 'pt-BR'
-                          ? `${activeCount} ativo(s) · ${lowCount} com estoque baixo`
-                          : `${activeCount} activo(s) · ${lowCount} con stock bajo`;
-                      }
-                      return language === 'pt-BR'
-                        ? `${activeCount} ativo(s) · Enquadramento automático 4:3`
-                        : `${activeCount} activo(s) · Auto-encuadre estudio 4:3`;
-                    })(),
-                  },
-                  {
-                    id: 'horarios' as const,
-                    Icon: Clock,
-                    title: t.admin.tabs.hours,
-                    subtitle: t.admin.businessMenu.hoursSub(
-                      enabledDaysCount,
-                      business.cancelLimitHours,
-                      business.hasBreak && business.breaks.length > 0
-                    ),
-                  },
-                  {
-                    id: 'pagos' as const,
-                    Icon: CreditCard,
-                    title: t.admin.tabs.payments,
-                    subtitle: t.admin.businessMenu.paymentsSub(
-                      PAYMENT_POLICY_META[language][business.payment.policy].short
-                    ),
-                  },
-                  {
-                    id: 'equipo' as const,
-                    Icon: Users,
-                    title: t.admin.businessMenu.teamTitle,
-                    subtitle: t.admin.businessMenu.teamSub(
-                      business.hasProfessionals ? business.professionals.length : 0
-                    ),
-                  },
-                  {
-                    id: 'notificaciones' as const,
-                    Icon: BellRing,
-                    title: t.admin.businessMenu.notificationsTitle,
-                    subtitle: notificationSettings.soundEnabled
-                      ? t.admin.businessMenu.notificationsSubActive(
-                          t.admin.notifications.tones[notificationSettings.tone].label,
-                          notificationSettings.vibrateEnabled
-                        )
-                      : t.admin.businessMenu.notificationsSubMuted,
-                  },
-                  {
-                    id: 'suscripcion' as const,
-                    Icon: Crown,
-                    title: language === 'pt-BR' ? 'Meu Plano e Assinatura' : 'Mi Plan y Suscripción',
-                    subtitle: (() => {
-                      const isPt = language === 'pt-BR';
-                      if (business.subscriptionStatus === 'active') {
-                        const dateStr = business.subscriptionPaidUntil
-                          ? new Date(business.subscriptionPaidUntil).toLocaleDateString(
-                              isPt ? 'pt-BR' : 'es-ES',
-                              { day: '2-digit', month: 'short', year: 'numeric' }
-                            )
-                          : null;
-                        return dateStr
-                          ? isPt
-                            ? `Plano ativo · Vigente até ${dateStr}`
-                            : `Plan activo · Vigente hasta ${dateStr}`
-                          : isPt
-                            ? 'Plano ativo'
-                            : 'Plan activo';
-                      }
-                      const days = getTrialDaysRemaining(business.trialEndsAt);
-                      if (days !== null && days > 0) {
-                        return isPt
-                          ? `Teste grátis: ${days} dia(s) restante(s) · Pagar com cartão ou Pix`
-                          : `Prueba gratis: ${days} día(s) restante(s) · Pagar con tarjeta o transferencia`;
-                      }
-                      return isPt
-                        ? 'Escolha seu plano mensal ou anual para manter sua agenda ativa'
-                        : 'Elige tu plan mensual o anual para mantener tu agenda activa';
-                    })(),
-                  },
-                  {
-                    id: 'ajustes' as const,
-                    Icon: Settings,
-                    title: t.admin.businessMenu.settingsTitle,
-                    subtitle: t.admin.businessMenu.settingsSub,
-                  },
-                ] as const
-              ).map(({ id, Icon, title, subtitle }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setBusinessSection(id)}
-                  className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="h-11 w-11 rounded-2xl bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)] flex items-center justify-center shrink-0">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm sm:text-base font-semibold text-white">{title}</div>
-                      <div className="mt-0.5 text-xs text-zinc-400 truncate">{subtitle}</div>
-                    </div>
-                  </div>
-                  <ChevronRight className="h-5 w-5 text-zinc-500 shrink-0" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
+            {businessMenuGroups.map((group) => (
+              <div key={group.id} className="space-y-2">
+                <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  {group.label}
+                </h2>
+                <div className="glass-surface rounded-3xl divide-y divide-white/[0.07] overflow-hidden">
+                  {group.items.map(({ id, Icon, title, subtitle }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setBusinessSection(id)}
+                      className="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="h-10 w-10 rounded-xl bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] text-[var(--niche-accent)] flex items-center justify-center shrink-0">
+                          <Icon className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm sm:text-base font-semibold text-white">{title}</div>
+                          <div className="mt-0.5 text-xs text-zinc-400 truncate">{subtitle}</div>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-5 w-5 text-zinc-500 shrink-0" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </section>
         )}
 
-        {/* Drill-down Back Header when editing a specific business section */}
+        {/* Drill-down: one quiet back link. Each section shows its own title, so nothing repeats. */}
         {primaryTab === 'negocio' && businessSection !== null && (
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setBusinessSection(null)}
-              className="min-h-[40px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-zinc-200 inline-flex items-center gap-1.5 transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4 text-[var(--niche-accent)]" aria-hidden="true" />
-              <span>{t.admin.backToBusiness}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setBusinessSection(null)}
+            className="-ml-1 min-h-[38px] px-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4 text-[var(--niche-accent)]" aria-hidden="true" />
+            <span>{t.admin.backToBusiness}</span>
+          </button>
         )}
 
         {/* SECTION: SERVICES QUICK EDITOR */}
@@ -2189,7 +2897,7 @@ export function AdminPanelScreen() {
                             <button
                               type="button"
                               onClick={() => handleDeleteService(srv.id)}
-                              aria-label={`Eliminar ${srv.name}`}
+                              aria-label={`${language === 'pt-BR' ? 'Excluir' : 'Eliminar'} ${srv.name}`}
                               className="min-h-[42px] min-w-[42px] rounded-xl flex items-center justify-center text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -2483,7 +3191,7 @@ export function AdminPanelScreen() {
                           <button
                             type="button"
                             onClick={() => handleRemoveAdminBreak(brk.id)}
-                            aria-label={`Eliminar ${brk.label}`}
+                            aria-label={`${language === 'pt-BR' ? 'Excluir' : 'Eliminar'} ${brk.label}`}
                             className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -2643,7 +3351,7 @@ export function AdminPanelScreen() {
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
                   {ALL_PAYMENT_METHODS.filter(
-                    (method) => language === 'pt-BR' || method !== 'pix'
+                    (method) => allowPixMethod || method !== 'pix'
                   ).map((method) => {
                     const active = business.payment.acceptedMethods.includes(method);
                     const disabled = business.payment.policy !== 'none' && method === 'cash';
@@ -2765,6 +3473,11 @@ export function AdminPanelScreen() {
           <AdminTeamTab onSaved={showSavedToast} />
         )}
 
+        {/* SECTION: OPTIONAL AUTOMATIC MESSAGES (WHATSAPP / EMAIL / REVIEWS) */}
+        {primaryTab === 'negocio' && businessSection === 'automatizaciones' && (
+          <AdminAutomationsCard onSaved={showSavedToast} />
+        )}
+
         {/* SECTION: NOTIFICATIONS & SOUND SETTINGS */}
         {primaryTab === 'negocio' && businessSection === 'notificaciones' && (
           <AdminNotificationsTab onSaved={showSavedToast} />
@@ -2775,10 +3488,16 @@ export function AdminPanelScreen() {
           <OwnerSubscriptionBillingCard onSuccessToast={showSavedToast} />
         )}
 
+        {/* SECTION: PUBLIC LANDING PAGE EDITOR AND CAMPAIGN LINKS */}
+        {primaryTab === 'negocio' && businessSection === 'pagina' && (
+          <AdminLandingTab onSaved={showSavedToast} />
+        )}
+
         {/* SECTION: NICHE APPEARANCE & BOSS PIN SETTINGS */}
         {primaryTab === 'negocio' && businessSection === 'ajustes' && (
           <AdminSettingsTab onSaved={showSavedToast} />
         )}
+        </div>
       </div>
 
       {/* Bottom Sheet for Manual Booking & Quick Time Blocker */}
@@ -2787,6 +3506,30 @@ export function AdminPanelScreen() {
         initialMode={quickSheetMode}
         onClose={() => setQuickSheetOpen(false)}
         onSuccess={showSavedToast}
+      />
+
+      {/* Mobile POS Checkout Sheet (In-chair collection + Quick walk-in sale) */}
+      <PosCheckoutSheet
+        open={posOpen}
+        appointment={posTargetApt}
+        actorRole="owner"
+        actorName={language === 'pt-BR' ? 'Dono' : 'Dueño'}
+        onClose={() => {
+          setPosOpen(false);
+          setPosTargetApt(null);
+        }}
+        onSettled={(_, msg) => showSavedToast(msg)}
+      />
+
+      {/* Owner Marketing Kit (Branded QR Code + 1080x1920 Open Slots Story) */}
+      <OwnerMarketingKitModal
+        open={marketingKitOpen}
+        onClose={() => setMarketingKitOpen(false)}
+        business={business}
+        appointments={appointments}
+        paymentHolds={paymentHolds}
+        language={language}
+        onNotice={showSavedToast}
       />
 
       {/* Notifications Center Drawer */}

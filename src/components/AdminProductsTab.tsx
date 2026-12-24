@@ -48,7 +48,7 @@ interface DraftFrame {
 }
 
 export function AdminProductsTab({ onSaved }: AdminProductsTabProps) {
-  const { language, business, updateProducts, recordCounterProductSale } = useApp();
+  const { language, business, systemToken, updateProducts, recordCounterProductSale } = useApp();
   const isPt = language === 'pt-BR';
 
   const hasProducts = Boolean(business.hasProducts);
@@ -64,6 +64,8 @@ export function AdminProductsTab({ onSaved }: AdminProductsTabProps) {
   const [imageMode, setImageMode] = useState<ProductImageFitMode>('studio');
   const [reelIntervalMs, setReelIntervalMs] = useState<number>(DEFAULT_REEL_INTERVAL_MS);
   const [isFormattingImage, setIsFormattingImage] = useState(false);
+  const [enhancingStudio, setEnhancingStudio] = useState(false);
+  const [studioBackdrop, setStudioBackdrop] = useState<'dark-studio' | 'warm-ivory' | 'clean-white'>('dark-studio');
   const [formError, setFormError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -114,6 +116,65 @@ export function AdminProductsTab({ onSaved }: AdminProductsTabProps) {
           ? 'Vitrine de produtos ocultada da página pública'
           : 'Catálogo de productos pausado en tu página pública'
     );
+  };
+
+  const handleAiStudioRemoveBg = async () => {
+    if (frames.length === 0 || enhancingStudio) return;
+    const target = frames[0];
+    const sourceUrl = target.rawPreviewUrl || target.formattedUrl;
+    if (!sourceUrl.startsWith('data:image/')) {
+      setFormError(
+        isPt
+          ? 'Suba uma foto nova do celular para remover o fundo com IA.'
+          : 'Sube una foto nueva desde tu celular para quitar el fondo con IA.'
+      );
+      return;
+    }
+    setFormError(null);
+    setEnhancingStudio(true);
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Business-Id': business.id,
+        ...(business.pin ? { 'X-Business-Pin': business.pin } : {}),
+        ...(systemToken ? { Authorization: `Bearer ${systemToken}` } : {}),
+      };
+      const res = await fetch('/api/studio/enhance', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          businessId: business.id,
+          imageDataUrl: sourceUrl,
+          backdrop: studioBackdrop,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        enhancedDataUrl?: string;
+        backgroundRemoved?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.enhancedDataUrl) {
+        setFormError(data.error || (isPt ? 'Falha no Auto-Estúdio IA.' : 'Error en Auto-Estudio IA.'));
+        return;
+      }
+      setFrames((prev) =>
+        prev.map((f, idx) => (idx === 0 ? { ...f, formattedUrl: data.enhancedDataUrl! } : f))
+      );
+      onSaved(
+        data.backgroundRemoved
+          ? isPt
+            ? 'Fundo removido com IA + iluminação de estúdio aplicada!'
+            : '¡Fondo eliminado con IA + iluminación de estudio aplicada!'
+          : isPt
+            ? 'Iluminação e nitidez de estúdio aplicadas!'
+            : '¡Iluminación y nitidez de estudio aplicadas!'
+      );
+    } catch {
+      setFormError(isPt ? 'Erro de rede no Auto-Estúdio IA.' : 'Error de red en Auto-Estudio IA.');
+    } finally {
+      setEnhancingStudio(false);
+    }
   };
 
   const handleFormPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -768,7 +829,7 @@ export function AdminProductsTab({ onSaved }: AdminProductsTabProps) {
                             type="button"
                             onClick={() => handleDeleteProduct(item.id)}
                             title={isPt ? 'Excluir produto' : 'Eliminar producto'}
-                            aria-label={`Eliminar ${item.name}`}
+                            aria-label={`${isPt ? 'Excluir' : 'Eliminar'} ${item.name}`}
                             className="h-9 w-9 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/10 text-zinc-400 hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -900,9 +961,62 @@ export function AdminProductsTab({ onSaved }: AdminProductsTabProps) {
               </div>
             </div>
 
-            {/* Multi-photo Frame Strip + Add / Reorder / Remove */}
+            {/* Multi-photo Frame Strip + AI Studio Background Removal */}
             {frames.length > 0 && (
               <div className="space-y-2.5">
+                <div className="rounded-2xl bg-[var(--niche-accent-soft)] border border-[var(--niche-accent-border-subtle)] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-semibold text-white inline-flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-[var(--niche-accent)]" />
+                      {isPt ? 'Auto-Estúdio IA (Remover fundo)' : 'Auto-Estudio IA (Quitar fondo)'}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: 'dark-studio', label: isPt ? 'Escuro' : 'Oscuro' },
+                          { id: 'warm-ivory', label: isPt ? 'Marfim' : 'Marfil' },
+                          { id: 'clean-white', label: isPt ? 'Branco' : 'Blanco' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setStudioBackdrop(opt.id)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer transition-colors ${
+                            studioBackdrop === opt.id
+                              ? 'bg-white text-slate-950 border-white'
+                              : 'bg-black/35 text-zinc-300 border-white/15 hover:text-white'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={enhancingStudio}
+                    onClick={() => void handleAiStudioRemoveBg()}
+                    className="w-full min-h-[38px] rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer transition-colors"
+                  >
+                    {enhancingStudio ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>{isPt ? 'Removendo fundo com IA...' : 'Quitando fondo con IA...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>
+                          {isPt
+                            ? 'Transformar foto em estúdio profissional'
+                            : 'Transformar foto en estudio profesional'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
                 <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
                   {frames.map((frame, idx) => (
                     <div

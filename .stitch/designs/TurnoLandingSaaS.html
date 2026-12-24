@@ -1,0 +1,443 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turno â€” Reservas Locales</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen antialiased">
+
+  <!-- Top Navigation -->
+  <header class="border-b border-outline bg-surface sticky top-0 z-30">
+    <div class="max-w-[1320px] mx-auto px-gutter-xl h-16 flex items-center justify-between gap-gutter-lg">
+      <div class="flex items-center gap-gutter-xl">
+        <a href="#top" class="flex items-center gap-2.5 text-on-surface">
+          <span class="w-2.5 h-2.5 rounded-xs bg-primary" aria-hidden="true"></span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm">Turno</span>
+        </a>
+        <nav aria-label="NavegaciÃ³n principal" class="hidden md:flex items-center gap-gutter-lg">
+          <a href="#capacidades" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">Capacidades</a>
+          <a href="#plantillas" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">Plantillas Web</a>
+          <a href="#precios" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">Precios</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <a href="#login" data-design-text-token="label-lg" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-sm text-on-surface-variant hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">Iniciar sesiÃ³n</a>
+        <button
+          data-component-id="button-primary"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover active:translate-y-px transition-colors duration-state-change"
+        >
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Crear mi agenda</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Asymmetric Split Hero -->
+    <section class="max-w-[1320px] mx-auto px-gutter-xl pt-16 pb-20">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <!-- Left Copy -->
+        <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+          <div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-xs bg-surface-container border border-outline">
+            <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">VerificaciÃ³n automÃ¡tica por Pix y Stripe</span>
+          </div>
+
+          <h1 data-design-text-token="display-lg" class="font-headline text-display-lg text-on-surface text-balance">
+            Tu agenda llena, sin perseguir pagos por WhatsApp.
+          </h1>
+
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty">
+            Reservas 24/7 con cobro de seÃ±al validado al instante y un sitio web propio diseÃ±ado para barberÃ­as, salones, clÃ­nicas y estudios independientes.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-gutter-md pt-2">
+            <button
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              type="button"
+              class="inline-flex items-center justify-center min-h-[44px] px-6 py-3 rounded-sm bg-primary text-on-primary hover:bg-primary-hover active:translate-y-px transition-colors duration-state-change"
+            >
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Crear mi agenda â€” 7 dÃ­as gratis</span>
+            </button>
+
+            <a href="#plantillas" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Explorar plantillas</span>
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-md pt-6 border-t border-outline">
+            <div class="flex flex-col gap-1">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">-78%</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Inasistencias con seÃ±al</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">&lt; 4 seg</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">ConciliaciÃ³n Pix</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">24/7</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Reserva sin mensajes</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Architectural Booking Preview Frame -->
+        <div class="lg:col-span-6">
+          <div class="bg-surface-container border border-outline rounded-lg overflow-hidden">
+            <!-- Frame Header -->
+            <div class="px-6 py-4 bg-surface-container-high border-b border-outline flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="w-2 h-2 rounded-full bg-primary" aria-hidden="true"></span>
+                <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Atelier Brava Â· Reserva directa</span>
+              </div>
+              <span
+                data-component-id="badge-success"
+                data-component-type="badge"
+                data-component-variant="success"
+                role="status"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-sage-tint text-sage border border-outline"
+              >
+                <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">SeÃ±al Pix 30%</span>
+              </span>
+            </div>
+
+            <!-- Frame Body -->
+            <div class="p-6 flex flex-col gap-6">
+              <!-- Service Selection -->
+              <div class="flex flex-col gap-2.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">1. Selecciona el servicio</span>
+                <div class="flex flex-col gap-2">
+                  <button type="button" class="w-full text-left p-4 rounded-sm bg-surface-container-high border border-primary flex items-center justify-between gap-4">
+                    <div class="flex flex-col gap-0.5">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Corte &amp; Perfilado de Barba</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Con Mateo Silva Â· Incluye toalla caliente</span>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums block">R$ 85,00</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">45 min</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="w-full text-left p-4 rounded-sm bg-input-fill border border-outline hover:border-outline-strong flex items-center justify-between gap-4 transition-colors duration-state-change">
+                    <div class="flex flex-col gap-0.5">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Corte ClÃ¡sico a Tijera</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Con Lucas Ferreira</span>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums block">R$ 65,00</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">35 min</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Time Slots in JetBrains Mono -->
+              <div class="flex flex-col gap-2.5">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">2. Horarios disponibles Â· Jue 24 Dic</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">GMT-3</span>
+                </div>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  <button type="button" class="min-h-[44px] rounded-xs bg-input-fill border border-outline text-on-surface-variant hover:border-outline-strong font-mono text-mono-sm tabular-nums transition-colors duration-state-change">09:30</button>
+                  <button type="button" class="min-h-[44px] rounded-xs bg-primary text-on-primary font-mono text-mono-sm tabular-nums">10:15</button>
+                  <button type="button" class="min-h-[44px] rounded-xs bg-input-fill border border-outline text-on-surface hover:border-outline-strong font-mono text-mono-sm tabular-nums transition-colors duration-state-change">11:00</button>
+                  <button type="button" class="min-h-[44px] rounded-xs bg-input-fill border border-outline text-on-surface hover:border-outline-strong font-mono text-mono-sm tabular-nums transition-colors duration-state-change">14:00</button>
+                  <button type="button" class="min-h-[44px] rounded-xs bg-input-fill border border-outline text-on-surface hover:border-outline-strong font-mono text-mono-sm tabular-nums transition-colors duration-state-change">15:30</button>
+                  <button type="button" class="min-h-[44px] rounded-xs bg-input-fill border border-outline text-on-surface hover:border-outline-strong font-mono text-mono-sm tabular-nums transition-colors duration-state-change">16:15</button>
+                </div>
+              </div>
+
+              <!-- Deposit Summary Bar -->
+              <div class="pt-4 border-t border-outline flex items-center justify-between gap-4">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">SeÃ±al para bloquear horario</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">R$ 25,50 <span class="text-on-surface-variant text-mono-sm">(vÃ­a Pix instantÃ¡neo)</span></span>
+                </div>
+                <button type="button" class="min-h-[44px] px-5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change shrink-0">
+                  <span data-design-text-token="label-lg">Confirmar turno</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Asymmetric 2-Column Feature Layout (NOT 3 equal cards) -->
+    <section id="capacidades" class="border-t border-outline py-section">
+      <div class="max-w-[1320px] mx-auto px-gutter-xl">
+        <div class="flex flex-col gap-2 mb-10 max-w-xl">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-primary">Arquitectura operativa</span>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface text-balance">DiseÃ±ado para cobrar antes de abrir la silla.</h2>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- Primary Asymmetric Feature (7 cols) -->
+          <article
+            data-component-id="card-elevated"
+            data-component-type="card"
+            data-component-variant="elevated"
+            class="lg:col-span-7 bg-surface-container border border-outline rounded-lg p-8 flex flex-col justify-between gap-8"
+          >
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-4">
+                <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">ConciliaciÃ³n automÃ¡tica Pix y Stripe</h3>
+                <span class="material-symbols-outlined text-primary text-headline-md" aria-hidden="true">verified</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant max-w-prose">
+                Olvida revisar capturas de pantalla en el chat. Turno genera el cobro de seÃ±al exacto, valida el comprobante en segundos y libera el espacio automÃ¡ticamente si no se completa en 10 minutos.
+              </p>
+            </div>
+
+            <!-- Compact Ledger Strip -->
+            <div class="bg-input-fill border border-outline rounded-md divide-y divide-outline">
+              <div class="px-4 py-3 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Rafael Costa Â· Corte &amp; Barba</span>
+                </div>
+                <div class="flex items-center gap-4">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sage tabular-nums">+R$ 25,50 Pix</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">09:42</span>
+                </div>
+              </div>
+              <div class="px-4 py-3 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Camila Duarte Â· ColoraciÃ³n</span>
+                </div>
+                <div class="flex items-center gap-4">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sage tabular-nums">+R$ 72,00 Stripe</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">09:18</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Secondary Asymmetric Feature (5 cols) -->
+          <article
+            data-component-id="card-elevated"
+            data-component-type="card"
+            data-component-variant="elevated"
+            class="lg:col-span-5 bg-surface-container border border-outline rounded-lg p-8 flex flex-col justify-between gap-6"
+          >
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-4">
+                <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Control por profesional y caja diaria</h3>
+                <span class="material-symbols-outlined text-primary text-headline-md" aria-hidden="true">calendar_view_day</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                Cada integrante de tu equipo ve su columna horaria, comisiones y seÃ±ales retenidas sin hojas de cÃ¡lculo paralelas.
+              </p>
+            </div>
+
+            <div class="pt-4 border-t border-outline flex items-center justify-between">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Cierre de caja en un clic</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">R$ 1.840,00 / dÃ­a</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Niche Web-Template Switcher Strip -->
+    <section id="plantillas" class="border-t border-outline py-section bg-surface-container">
+      <div class="max-w-[1320px] mx-auto px-gutter-xl">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+          <div class="flex flex-col gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-primary">Sitio web incluido</span>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Plantillas boutique adaptadas a tu rubro</h2>
+          </div>
+
+          <!-- Interactive Switcher -->
+          <div role="tablist" aria-label="Nichos de plantilla" class="flex flex-wrap items-center gap-2 bg-input-fill p-1.5 rounded-sm border border-outline">
+            <button type="button" role="tab" aria-selected="true" data-niche="barberia" class="niche-tab min-h-[36px] px-3.5 rounded-xs bg-primary text-on-primary font-label text-label-md transition-colors duration-state-change">BarberÃ­a</button>
+            <button type="button" role="tab" aria-selected="false" data-niche="unas" class="niche-tab min-h-[36px] px-3.5 rounded-xs text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change">SalÃ³n de UÃ±as</button>
+            <button type="button" role="tab" aria-selected="false" data-niche="spa" class="niche-tab min-h-[36px] px-3.5 rounded-xs text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change">Spa</button>
+            <button type="button" role="tab" aria-selected="false" data-niche="clinica" class="niche-tab min-h-[36px] px-3.5 rounded-xs text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change">ClÃ­nica</button>
+            <button type="button" role="tab" aria-selected="false" data-niche="tatuajes" class="niche-tab min-h-[36px] px-3.5 rounded-xs text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change">Tatuajes</button>
+          </div>
+        </div>
+
+        <!-- Dynamic Niche Preview Bar -->
+        <div class="bg-surface border border-outline rounded-lg p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div class="md:col-span-5 flex flex-col gap-2">
+            <span id="niche-domain" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary">atelierbrava.turno.app</span>
+            <h3 id="niche-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Atelier Brava â€” Dark Heritage</h3>
+            <p id="niche-desc" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">TipografÃ­a condensada, ficha rÃ¡pida por barbero y cobro de seÃ±al del 30% en Pix.</p>
+          </div>
+          <div class="md:col-span-4 flex flex-col gap-1 border-t md:border-t-0 md:border-l border-outline pt-4 md:pt-0 md:pl-6">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Servicio destacado</span>
+            <span id="niche-service" data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Corte &amp; Perfilado Â· 45 min</span>
+            <span id="niche-price" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface-variant tabular-nums">Total R$ 85,00 Â· SeÃ±al R$ 25,50</span>
+          </div>
+          <div class="md:col-span-3 flex md:justify-end">
+            <button type="button" class="min-h-[44px] px-5 rounded-sm bg-surface-container-high text-on-surface border border-outline hover:border-outline-strong font-label text-label-lg transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Probar plantilla</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clean 2-Tier Pricing Section -->
+    <section id="precios" class="border-t border-outline py-section">
+      <div class="max-w-[1040px] mx-auto px-gutter-xl">
+        <div class="flex flex-col gap-2 mb-10">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-primary">Precios transparentes</span>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Sin comisiones por reserva</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+          <!-- Tier 1: Esencial -->
+          <article
+            data-component-id="card-action"
+            data-component-type="card"
+            data-component-variant="action"
+            class="bg-surface-container border border-outline rounded-lg p-8 flex flex-col justify-between gap-8"
+          >
+            <div class="flex flex-col gap-6">
+              <div class="flex flex-col gap-1">
+                <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Esencial</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Para profesionales independientes y estudios de 1 silla.</p>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">$19 USD</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">/ mes</span>
+              </div>
+              <ul class="flex flex-col gap-3 border-t border-outline pt-6 text-body-md text-on-surface-variant">
+                <li class="flex items-center gap-2.5"><span class="material-symbols-outlined text-sage text-body-lg" aria-hidden="true">check</span><span data-design-text-token="body-md">1 agenda profesional ilimitada</span></li>
+                <li class="flex items-center gap-2.5"><span class="material-symbols-outlined text-sage text-body-lg" aria-hidden="true">check</span><span data-design-text-token="body-md">SeÃ±al automÃ¡tica vÃ­a Pix y Stripe</span></li>
+                <li class="flex items-center gap-2.5"><span class="material-symbols-outlined text-sage text-body-lg" aria-hidden="true">check</span><span data-design-text-token="body-md">Plantilla web en subdominio .turno.app</span></li>
+              </ul>
+            </div>
+            <button type="button" class="w-full min-h-[44px] rounded-sm bg-surface-container-high text-on-surface border border-outline hover:border-outline-strong font-label text-label-lg transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Empezar 7 dÃ­as gratis</span>
+            </button>
+          </article>
+
+          <!-- Tier 2: Estudio -->
+          <article
+            data-component-id="card-action"
+            data-component-type="card"
+            data-component-variant="action"
+            class="bg-surface-container border border-primary rounded-lg p-8 flex flex-col justify-between gap-8"
+          >
+            <div class="flex flex-col gap-6">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex flex-col gap-1">
+                  <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Estudio</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Para equipos locales con mÃºltiples especialistas.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-xs bg-brass-tint text-primary border border-outline font-label text-label-sm shrink-0">Recomendado</span>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">$39 USD</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">/ mes</span>
+              </div>
+              <ul class="flex flex-col gap-3 border-t border-outline pt-6 text-body-md text-on-surface-variant">
+                <li class="flex items-center gap-2.5"><span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">check</span><span data-design-text-token="body-md">Hasta 8 profesionales con columnas independientes</span></li>
+                <li class="flex items-center gap-2.5"><span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">check</span><span data-design-text-token="body-md">Dominio propio (.com / .com.br) y plantilla boutique</span></li>
+                <li class="flex items-center gap-2.5"><span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">check</span><span data-design-text-token="body-md">Recordatorios por WhatsApp y reportes de caja</span></li>
+              </ul>
+            </div>
+            <button type="button" class="w-full min-h-[44px] rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Crear cuenta Estudio</span>
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-outline py-8 bg-surface">
+    <div class="max-w-[1320px] mx-auto px-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Turno Â· Reservas Locales Â© 2026</span>
+      <div class="flex items-center gap-6">
+        <a href="#terminos" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant hover:text-on-surface">TÃ©rminos</a>
+        <a href="#privacidad" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant hover:text-on-surface">Privacidad</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var data = {
+        barberia: {
+          domain: 'atelierbrava.turno.app',
+          title: 'Atelier Brava â€” Dark Heritage',
+          desc: 'TipografÃ­a condensada, ficha rÃ¡pida por barbero y cobro de seÃ±al del 30% en Pix.',
+          service: 'Corte & Perfilado Â· 45 min',
+          price: 'Total R$ 85,00 Â· SeÃ±al R$ 25,50'
+        },
+        unas: {
+          domain: 'maisonlumiere.turno.app',
+          title: 'Maison LumiÃ¨re â€” Light Porcelain',
+          desc: 'EstÃ©tica editorial luminosa, selecciÃ³n de tonos y confirmaciÃ³n en 3 pasos.',
+          service: 'Manicura Gel & DiseÃ±o Â· 60 min',
+          price: 'Total R$ 150,00 Â· SeÃ±al R$ 45,00'
+        },
+        spa: {
+          domain: 'termasur.turno.app',
+          title: 'Terma Sur â€” Calm Botanical',
+          desc: 'Reserva de cabinas, duraciÃ³n extendida y polÃ­ticas de cancelaciÃ³n de 24h.',
+          service: 'Masaje Descontracturante Â· 75 min',
+          price: 'Total R$ 220,00 Â· SeÃ±al R$ 66,00'
+        },
+        clinica: {
+          domain: 'verbenaclinica.turno.app',
+          title: 'ClÃ­nica Verbena â€” Clinical Clean',
+          desc: 'Agenda por especialista mÃ©dico, ficha previa y recordatorio automÃ¡tico.',
+          service: 'EvaluaciÃ³n DermatolÃ³gica Â· 30 min',
+          price: 'Total R$ 320,00 Â· SeÃ±al R$ 96,00'
+        },
+        tatuajes: {
+          domain: 'kuroink.turno.app',
+          title: 'Kuro Ink Studio â€” Monochrome Grid',
+          desc: 'Reserva de sesiones largas con depÃ³sito obligatorio por Stripe o Pix.',
+          service: 'SesiÃ³n Blackwork Â· 180 min',
+          price: 'Total R$ 650,00 Â· SeÃ±al R$ 195,00'
+        }
+      };
+
+      var tabs = document.querySelectorAll('.niche-tab');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var key = tab.getAttribute('data-niche');
+          var item = data[key];
+          if (!item) return;
+
+          tabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.className = 'niche-tab min-h-[36px] px-3.5 rounded-xs text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'niche-tab min-h-[36px] px-3.5 rounded-xs bg-primary text-on-primary font-label text-label-md transition-colors duration-state-change';
+
+          document.getElementById('niche-domain').textContent = item.domain;
+          document.getElementById('niche-title').textContent = item.title;
+          document.getElementById('niche-desc').textContent = item.desc;
+          document.getElementById('niche-service').textContent = item.service;
+          document.getElementById('niche-price').textContent = item.price;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
+

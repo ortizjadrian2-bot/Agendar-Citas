@@ -44,13 +44,16 @@ interface ClientChatContact {
 }
 
 function normalizeClientKey(name: string, whatsapp: string): string {
-  const digits = whatsapp.replace(/\D/g, '');
+  const cleanName = (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const digits = (whatsapp || '').replace(/\D/g, '');
+  if (cleanName && digits.length >= 6) return `${cleanName}|${digits}`;
+  if (cleanName) return `name:${cleanName}`;
   if (digits.length >= 6) return digits;
-  return `name:${name.trim().toLowerCase()}`;
+  return 'unknown';
 }
 
 export function AdminChatTab({ initialTarget, onUnreadChange }: AdminChatTabProps) {
-  const { business, appointments, language } = useApp();
+  const { business, appointments, language, systemToken } = useApp();
   const isPt = language === 'pt-BR';
 
   const supportThreadId = useMemo(
@@ -114,11 +117,16 @@ export function AdminChatTab({ initialTarget, onUnreadChange }: AdminChatTabProp
 
   // Subscribe to support thread + all client threads for this business
   useEffect(() => {
-    const unsub = subscribeBusinessChatThreads(business.id, trackedTokens, (nextThreads) => {
-      setThreads(nextThreads);
-    });
+    const unsub = subscribeBusinessChatThreads(
+      business.id,
+      trackedTokens,
+      (nextThreads) => {
+        setThreads(nextThreads);
+      },
+      { businessId: business.id, businessPin: business.pin, systemToken }
+    );
     return unsub;
-  }, [business.id, trackedTokens.join(',')]);
+  }, [business.id, business.pin, systemToken, trackedTokens.join(',')]);
 
   // Apply external jump target (e.g. clicking "Chat interno" on a client or appointment)
   useEffect(() => {
@@ -589,7 +597,7 @@ export function AdminChatTab({ initialTarget, onUnreadChange }: AdminChatTabProp
                   }
                   emptyDescription={
                     isPt
-                      ? 'Seu cliente verá sua mensagem ao abrir o link mágico da cita e poderá responder por lá.'
+                      ? 'Seu cliente verá sua mensagem ao abrir o link mágico do agendamento e poderá responder por lá.'
                       : 'Tu cliente verá este mensaje al abrir su pase mágico y podrá responderte en tiempo real sin usar WhatsApp.'
                   }
                   placeholder={

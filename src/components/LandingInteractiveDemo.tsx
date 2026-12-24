@@ -154,7 +154,7 @@ export function LandingInteractiveDemo({
           ? `Valor ${expectedText} exato, destinatário confirmado e comprovante inédito.`
           : `Monto ${expectedText} exacto, destinatario verificado y comprobante único.`,
         ownerResult: isPt
-          ? 'O cliente recebe o passe mágico e você recebe alerta de cita confirmada.'
+          ? 'O cliente recebe o passe mágico e você recebe alerta de horário confirmado.'
           : 'El cliente recibe su pase mágico y tú recibes aviso de cita confirmada.',
         checks: [
           { label: isPt ? `Valor exato (${expectedText})` : `Monto exacto (${expectedText})`, ok: true },
@@ -443,7 +443,7 @@ export function LandingInteractiveDemo({
               },
               {
                 id: 'ai_receipt' as const,
-                label: isPt ? '2. Pagos com IA' : '2. Pagos con IA',
+                label: isPt ? '2. Pix com IA' : '2. Pagos con IA',
                 icon: ScanLine,
               },
               {
@@ -725,7 +725,7 @@ export function LandingInteractiveDemo({
                         {/* Service picker */}
                         <div className="space-y-2">
                           <p className="text-xs font-medium text-[var(--niche-text-muted)]">
-                            01. {nicheCfg.copy[language].serviceStepTitle}
+                            {nicheCfg.copy[language].serviceStepTitle}
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             {nicheServices.map((srv, idx) => {
@@ -1494,7 +1494,7 @@ export function LandingInteractiveDemo({
                             ? `${totalDemoReservedUnits} produto(s) reservado(s) para retirar na visita · Estoque atualizado!`
                             : `${totalDemoReservedUnits} producto(s) apartado(s) para recoger en la cita · ¡Stock descontado!`
                           : isPt
-                            ? 'Se o cliente cancelar a cita, o estoque volta automaticamente.'
+                            ? 'Se o cliente cancelar o horário, o estoque volta automaticamente.'
                             : 'Si el cliente cancela la cita, el stock se repone automáticamente.'}
                       </span>
                     </span>

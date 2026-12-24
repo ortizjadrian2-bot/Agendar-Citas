@@ -1,11 +1,13 @@
 import crypto from 'crypto';
+import { getServerState, scheduleStatePersist } from './stateStore';
 
 // Session signing secret: process.env override or ephemeral in-memory random 256-bit key
 const SESSION_SIGNING_SECRET =
   process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
 
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
-const revokedTokenIds = new Set<string>();
+const persistedAuthState = getServerState();
+const revokedTokenIds = new Set<string>(Object.keys(persistedAuthState.revokedTokenIds));
 
 interface ClaimedPasscodeRecord {
   salt: string;
@@ -13,8 +15,8 @@ interface ClaimedPasscodeRecord {
   claimedAt: string;
 }
 
-// One-time first-run passcode hash when SUPER_ADMIN_PASSCODE is not yet set in server env
-let claimedPasscode: ClaimedPasscodeRecord | null = null;
+// One-time first-run passcode hash when SUPER_ADMIN_PASSCODE is not yet set in server env (persisted)
+let claimedPasscode: ClaimedPasscodeRecord | null = persistedAuthState.claimedPasscode;
 
 function getEnvMasterPasscode(): string | null {
   const raw = process.env.SUPER_ADMIN_PASSCODE?.trim();
@@ -89,12 +91,17 @@ export function revokeSystemBearerToken(authHeader?: string): void {
   try {
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
       jti?: string;
+      exp?: number;
     };
     if (parsed.jti) {
       if (revokedTokenIds.size > 500) {
         revokedTokenIds.clear();
+        getServerState().revokedTokenIds = {};
       }
       revokedTokenIds.add(parsed.jti);
+      getServerState().revokedTokenIds[parsed.jti] =
+        typeof parsed.exp === 'number' ? parsed.exp : Date.now() + TOKEN_TTL_MS;
+      scheduleStatePersist();
     }
   } catch {
     // Ignore malformed tokens on logout
@@ -137,6 +144,8 @@ export function claimInitialSystemPasscode(passcode: string): {
     hashHex,
     claimedAt: new Date().toISOString(),
   };
+  getServerState().claimedPasscode = claimedPasscode;
+  scheduleStatePersist(true);
   return { ok: true, token: issueSignedToken() };
 }
 

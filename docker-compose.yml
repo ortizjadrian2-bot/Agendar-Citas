@@ -1,0 +1,20 @@
+services:
+  turno:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPER_ADMIN_EMAIL: ${VITE_SUPER_ADMIN_EMAIL:-}
+        VITE_ENABLE_DEMO_BAR: ${VITE_ENABLE_DEMO_BAR:-false}
+    container_name: turno-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      SERVER_DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data:/app/data

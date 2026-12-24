@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import Fuse from 'fuse.js';
 import {
   AlertOctagon,
   Calendar,
@@ -61,9 +62,12 @@ interface WhatsAppPreset {
 }
 
 function normalizeClientKey(name: string, whatsapp: string): string {
-  const digits = whatsapp.replace(/\D/g, '');
+  const cleanName = (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const digits = (whatsapp || '').replace(/\D/g, '');
+  if (cleanName && digits.length >= 6) return `${cleanName}|${digits}`;
+  if (cleanName) return `name:${cleanName}`;
   if (digits.length >= 6) return digits;
-  return `name:${name.trim().toLowerCase()}`;
+  return 'unknown';
 }
 
 function daysBetweenISO(fromISO: string, toISO: string): number {
@@ -215,8 +219,11 @@ export function AdminClientsTab({ onSaved, onOpenClientChat }: AdminClientsTabPr
       const noShowCount = sorted.filter((a) => a.status === 'no_show').length;
       const cancelledCount = sorted.filter((a) => a.status === 'cancelada').length;
       const totalSpent = sorted.reduce((acc, a) => {
-        if (a.status === 'completada') return acc + a.price;
-        if (a.status !== 'cancelada' && a.paymentStatus === 'deposit_paid') {
+        if (a.status === 'completada') return acc + a.price + (a.productsTotal ?? 0);
+        if (
+          a.status !== 'cancelada' &&
+          (a.paymentStatus === 'deposit_paid' || a.paymentStatus === 'paid_in_full')
+        ) {
           return acc + (a.paidAmount ?? 0);
         }
         return acc;
@@ -235,9 +242,11 @@ export function AdminClientsTab({ onSaved, onOpenClientChat }: AdminClientsTabPr
           return cmp !== 0 ? cmp : a.time.localeCompare(b.time);
         })[0];
 
-      const pastOrToday = sorted.find((a) => a.dateISO <= todayISO && a.status !== 'cancelada');
+      const latestCompleted = sorted.find((a) => a.status === 'completada');
+      const pastOrToday =
+        latestCompleted ?? sorted.find((a) => a.dateISO <= todayISO && a.status !== 'cancelada');
       const referenceDateISO = pastOrToday?.dateISO ?? latest.dateISO;
-      const daysSince = Math.max(0, daysBetweenISO(referenceDateISO, todayISO));
+      const daysSince = pastOrToday ? Math.max(0, daysBetweenISO(referenceDateISO, todayISO)) : 0;
 
       entries.push({
         key,
@@ -245,7 +254,7 @@ export function AdminClientsTab({ onSaved, onOpenClientChat }: AdminClientsTabPr
         whatsapp: latest.clientWhatsapp,
         digits: latest.clientWhatsapp.replace(/\D/g, ''),
         visits: sorted,
-        totalVisits: sorted.length,
+        totalVisits: completedCount,
         completedCount,
         noShowCount,
         cancelledCount,
@@ -267,22 +276,35 @@ export function AdminClientsTab({ onSaved, onOpenClientChat }: AdminClientsTabPr
   }, [directory]);
 
   const filteredClients = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return directory.filter((c) => {
+    const base = directory.filter((c) => {
       if (filter === 'frequent' && c.totalVisits < 2) return false;
       if (filter === 'inactive' && (Boolean(c.nextUpcoming) || c.daysSinceLastVisit < 30)) {
         return false;
       }
       if (filter === 'noshow' && c.noShowCount === 0) return false;
-      if (!q) return true;
-      const note = (business.clientNotes?.[c.key] ?? '').toLowerCase();
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.whatsapp.toLowerCase().includes(q) ||
-        c.digits.includes(q) ||
-        note.includes(q)
-      );
+      return true;
     });
+
+    const q = search.trim();
+    if (!q) return base;
+
+    const searchable = base.map((c) => ({
+      ...c,
+      note: business.clientNotes?.[c.key] ?? '',
+    }));
+
+    const fuse = new Fuse(searchable, {
+      keys: [
+        { name: 'name', weight: 0.55 },
+        { name: 'whatsapp', weight: 0.2 },
+        { name: 'digits', weight: 0.15 },
+        { name: 'note', weight: 0.1 },
+      ],
+      threshold: 0.36,
+      ignoreLocation: true,
+    });
+
+    return fuse.search(q).map((res) => res.item);
   }, [directory, filter, search, business.clientNotes]);
 
   const handleCopyText = async (id: string, text: string) => {

@@ -9,13 +9,16 @@ import {
   ChevronUp,
   Copy,
   ExternalLink,
+  List,
   Lock,
   LogOut,
   MessageCircle,
   Plus,
+  QrCode,
   ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { PAYMENT_METHOD_LABELS } from '../i18n/translations';
 import { Appointment, BlockedSlot, EarningsPeriod, PaymentHold, ProfessionalItem } from '../types';
 import {
   buildPublicUrl,
@@ -35,8 +38,11 @@ import {
   getLocalDateISO,
   isHoldActive,
 } from '../utils/scheduling';
+import { AdminCalendarView } from './AdminCalendarView';
 import { AdminQuickActionSheet, QuickActionMode } from './AdminQuickActionSheet';
 import { AnimatedEarningsCounter } from './AnimatedEarningsCounter';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import { PosCheckoutSheet } from './PosCheckoutSheet';
 import { StatusLabel } from './StatusLabel';
 
 type DateScope = 'today' | 'tomorrow' | 'all';
@@ -66,6 +72,7 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
   } = useApp();
 
   const [dateScope, setDateScope] = useState<DateScope>('today');
+  const [agendaView, setAgendaView] = useState<'list' | 'calendar'>('list');
   const [earningsPeriod, setEarningsPeriod] = useState<EarningsPeriod>('today');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [whatsappOpenId, setWhatsappOpenId] = useState<string | null>(null);
@@ -73,6 +80,8 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [quickSheetMode, setQuickSheetMode] = useState<QuickActionMode>('manual');
+  const [posOpen, setPosOpen] = useState(false);
+  const [posTargetApt, setPosTargetApt] = useState<Appointment | null>(null);
   const [holdClockMs, setHoldClockMs] = useState<number>(() => Date.now());
 
   const openQuickSheet = (mode: QuickActionMode) => {
@@ -260,9 +269,23 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
       className="niche-canvas niche-admin-dark min-h-dvh px-4 pt-5 pb-28 sm:px-6 lg:py-9"
     >
       <div className="mx-auto max-w-4xl space-y-5">
-        {/* Top Layout: Left Identity + Prominent Corner Animated Earnings Counter on the Right */}
-        <header className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-          <div className="md:col-span-6 flex items-start justify-between gap-3">
+        {/* Top Layout: Identity card first, earnings counter below (never squeezes the name) */}
+        <header className="space-y-3">
+          <div className="flex items-center justify-end gap-1.5">
+            <LanguageSwitcher variant="compact" />
+            <button
+              type="button"
+              onClick={() => setPanelSession(null)}
+              aria-label={t.admin.proPanel.switchOutBtn}
+              title={t.admin.proPanel.switchOutBtn}
+              className="min-h-[34px] px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 text-xs font-medium text-zinc-300 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.admin.proPanel.switchOutBtn}</span>
+            </button>
+          </div>
+
+          <div className="glass-surface rounded-3xl p-4 sm:p-5">
             <div className="flex items-start gap-3.5 min-w-0">
               {professional.avatar ? (
                 <img
@@ -288,46 +311,34 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
                 <div className="text-xs font-medium text-[var(--niche-accent)]">
                   {t.admin.proPanel.roleLabel}
                 </div>
-                <h1 className="mt-0.5 niche-display text-3xl sm:text-4xl font-bold tracking-tight text-white truncate">
+                <h1 className="mt-0.5 niche-display text-2xl sm:text-3xl font-bold tracking-tight text-white truncate">
                   {professional.name}
                 </h1>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-zinc-200 tabular-nums">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-white">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-200 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-white whitespace-nowrap">
                     <CalendarDays
                       className="h-3.5 w-3.5 text-[var(--niche-accent)] shrink-0"
                       aria-hidden="true"
                     />
                     <span>{t.admin.proPanel.tenureWorkedLabel(tenureDays)}</span>
                   </span>
-                  <span className="text-zinc-500" aria-hidden="true">·</span>
-                  <span className="text-xs text-zinc-400">
-                    {t.admin.proPanel.sinceDateShort(joinedDateText)}
+                  <span className="text-zinc-400 whitespace-nowrap">
+                    · {t.admin.proPanel.sinceDateShort(joinedDateText)}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
+                <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-400 min-w-0">
                   <span className="truncate">{business.name}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono text-zinc-300 tabular-nums whitespace-nowrap">
-                    {t.admin.proPanel.commissionTag(periodEarnings.commissionPercent)}
+                  <span className="font-mono text-zinc-300 tabular-nums whitespace-nowrap shrink-0">
+                    · {t.admin.proPanel.commissionTag(periodEarnings.commissionPercent)}
                   </span>
                 </div>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setPanelSession(null)}
-              aria-label={t.admin.proPanel.switchOutBtn}
-              title={t.admin.proPanel.switchOutBtn}
-              className="min-h-[42px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 text-xs font-medium text-zinc-300 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.admin.proPanel.switchOutBtn}</span>
-            </button>
           </div>
 
-          {/* Corner Animated Commission Earnings Counter (Prominent Focal Anchor) */}
-          <div className="md:col-span-6">
+          {/* Commission Earnings Counter, full width for a calm focal anchor */}
+          <div>
             <AnimatedEarningsCounter
               period={earningsPeriod}
               onPeriodChange={setEarningsPeriod}
@@ -353,8 +364,9 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
           </div>
         )}
 
-        {/* Day Filter Bar + Self Time-Block Action */}
-        <div className="flex items-center justify-between gap-2 flex-wrap">
+        {/* Day Filter Bar + Actions: two calm rows, no ragged wrapping */}
+        <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             {(
               [
@@ -391,27 +403,74 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => openQuickSheet('block')}
-              className="min-h-[42px] px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-zinc-200 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]"
-            >
-              <Lock className="h-3.5 w-3.5 text-[var(--niche-accent)]" aria-hidden="true" />
-              <span>{t.admin.proPanel.blockMyTimeBtn}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openQuickSheet('manual')}
-              className="min-h-[42px] px-3.5 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>{t.admin.proPanel.newBookingBtn}</span>
-            </button>
+            <div className="inline-flex rounded-xl bg-black/35 border border-white/[0.08] p-0.5">
+              <button
+                type="button"
+                onClick={() => setAgendaView('list')}
+                aria-label="Lista"
+                className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  agendaView === 'list'
+                    ? 'bg-white text-[#090A0F] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Lista</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAgendaView('calendar')}
+                aria-label={language === 'pt-BR' ? 'Calendário' : 'Calendario'}
+                className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  agendaView === 'calendar'
+                    ? 'bg-white text-[#090A0F] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {language === 'pt-BR' ? 'Calendário' : 'Calendario'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Professional's Own Timeline */}
-        {groupedTimeline.length === 0 ? (
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setPosTargetApt(null);
+              setPosOpen(true);
+            }}
+            className="min-h-[42px] px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors active:scale-[0.98] cursor-pointer"
+          >
+            <QrCode className="h-3.5 w-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+            <span className="truncate">{language === 'pt-BR' ? 'Cobrar' : 'Cobrar'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openQuickSheet('manual')}
+            className="min-h-[42px] px-4 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer"
+          >
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.admin.proPanel.newBookingBtn}</span>
+          </button>
+        </div>
+        </div>
+
+        {/* Professional's Own Timeline or FullCalendar Grid */}
+        {agendaView === 'calendar' ? (
+          <AdminCalendarView
+            appointments={myAppointments}
+            language={language}
+            onSelectAppointment={(apt) => {
+              setAgendaView('list');
+              setDateScope('all');
+              setExpandedId(apt.id);
+            }}
+          />
+        ) : groupedTimeline.length === 0 ? (
           <div className="glass-surface rounded-3xl p-8 text-center">
             <p className="text-sm text-zinc-300">{t.admin.proPanel.noAppointments}</p>
           </div>
@@ -539,16 +598,21 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
                                 )}
                               </div>
                               <div className="text-xs text-zinc-400 truncate mt-0.5 tabular-nums">
-                                {apt.serviceName} ·{' '}
-                                <span
-                                  className={
-                                    apt.status === 'completada'
-                                      ? 'text-emerald-300 font-medium'
-                                      : 'text-[var(--niche-accent)] font-medium'
-                                  }
-                                >
-                                  +{formatPreciseCurrency(aptCommission, language)}
-                                </span>
+                                {apt.serviceName}
+                                {apt.status !== 'no_show' && apt.status !== 'cancelada' && (
+                                  <>
+                                    {' · '}
+                                    <span
+                                      className={
+                                        apt.status === 'completada'
+                                          ? 'text-emerald-300 font-medium'
+                                          : 'text-[var(--niche-accent)] font-medium'
+                                      }
+                                    >
+                                      +{formatPreciseCurrency(aptCommission, language)}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -582,26 +646,43 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
                               </span>
                               <span>·</span>
                               <span className="font-mono text-zinc-300">{apt.clientWhatsapp}</span>
+                              {apt.paymentStatus === 'paid_in_full' && (
+                                <span className="text-emerald-300 font-semibold">
+                                  · {language === 'pt-BR' ? 'Pago' : 'Pagado'}
+                                  {apt.settlementMethod
+                                    ? ` (${PAYMENT_METHOD_LABELS[language][apt.settlementMethod]})`
+                                    : ''}
+                                </span>
+                              )}
                             </div>
 
-                            {/* Primary Actions: Mark Completed (triggers counter!) + WhatsApp */}
-                            <div className="flex items-center gap-2">
-                              {apt.status !== 'completada' && apt.status !== 'cancelada' ? (
+                            {/* Primary Actions: Collect Payment (POS QR/Cash/Card) + Mark Completed + WhatsApp */}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {apt.status !== 'cancelada' &&
+                                apt.status !== 'no_show' &&
+                                apt.paymentStatus !== 'paid_in_full' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPosTargetApt(apt);
+                                      setPosOpen(true);
+                                    }}
+                                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                                  >
+                                    <QrCode className="h-4 w-4" />
+                                    <span>{language === 'pt-BR' ? 'Receber' : 'Cobrar'}</span>
+                                  </button>
+                                )}
+                              {apt.status !== 'completada' &&
+                                apt.status !== 'cancelada' &&
+                                apt.status !== 'no_show' && (
                                 <button
                                   type="button"
                                   onClick={() => handleMarkAttended(apt)}
-                                  className="flex-1 min-h-[42px] px-3 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+                                  className="min-h-[42px] px-3 rounded-xl bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
                                 >
                                   <CheckCheck className="h-4 w-4" />
                                   <span>{t.admin.attendedAction}</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => updateAppointmentStatus(apt.token, 'confirmada')}
-                                  className="flex-1 min-h-[42px] px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.13] border border-white/10 text-xs font-medium text-zinc-200"
-                                >
-                                  {t.admin.confirmAction}
                                 </button>
                               )}
 
@@ -709,6 +790,20 @@ export function ProfessionalPanelView({ professional }: ProfessionalPanelViewPro
           </div>
         )}
       </div>
+
+      {/* Mobile POS Checkout Sheet (In-chair collection + Walk-in sale scoped to this professional) */}
+      <PosCheckoutSheet
+        open={posOpen}
+        appointment={posTargetApt}
+        actorRole="professional"
+        actorName={professional.name}
+        lockedProfessionalName={professional.name}
+        onClose={() => {
+          setPosOpen(false);
+          setPosTargetApt(null);
+        }}
+        onSettled={(_, msg) => showToast(msg)}
+      />
 
       {/* Self-Scoped Manual Booking & Time Blocker Sheet */}
       <AdminQuickActionSheet

@@ -20,6 +20,7 @@ import {
 } from '../config/timezones';
 import { useApp } from '../context/AppContext';
 import { BusinessNiche } from '../types';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { NicheGlyphIcon } from './NicheAtmosphereEffects';
 
 interface AdminSettingsTabProps {
@@ -341,6 +342,21 @@ export function AdminSettingsTab({ onSaved }: AdminSettingsTabProps) {
             {profileError}
           </div>
         )}
+
+        {/* Bilingual Interface Switcher (ES / PT-BR) */}
+        <div className="rounded-2xl bg-black/30 border border-white/[0.08] p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-white">
+              {language === 'pt-BR' ? 'Idioma do painel (ES / PT)' : 'Idioma del panel (ES / PT)'}
+            </div>
+            <p className="mt-0.5 text-[11px] text-zinc-400 leading-snug">
+              {language === 'pt-BR'
+                ? 'Clientes também podem alternar entre Português e Espanhol ao agendar.'
+                : 'Tus clientes también pueden cambiar entre Español y Portugués al agendar.'}
+            </p>
+          </div>
+          <LanguageSwitcher variant="dark" className="shrink-0" />
+        </div>
 
         <div>
           <label

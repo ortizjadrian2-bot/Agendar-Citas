@@ -1,0 +1,252 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lash Atelier â€” EstÃ©tica &amp; PestaÃ±as de Autor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-lash-bg text-lash-ink font-sans-clean antialiased selection:bg-lash-accent selection:text-lash-surface">
+  <div class="min-h-screen flex flex-col">
+    <!-- Editorial Masthead -->
+    <header class="border-b border-lash-border bg-lash-bg sticky top-0 z-30">
+      <div class="max-w-template mx-auto px-14 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-6">
+          <a href="#" class="font-lash-display text-2xl tracking-widest uppercase text-lash-ink">
+            LASH ATELIER
+          </a>
+          <span class="h-4 w-px bg-lash-border"></span>
+          <span class="font-mono text-xs uppercase tracking-widest text-lash-muted">Salamanca Â· Madrid</span>
+        </div>
+
+        <nav class="flex items-center gap-10">
+          <a href="#tratamientos" class="text-xs uppercase tracking-[0.18em] text-lash-muted hover:text-lash-ink transition-colors">Tratamientos</a>
+          <a href="#filosofia" class="text-xs uppercase tracking-[0.18em] text-lash-muted hover:text-lash-ink transition-colors">MÃ©todo</a>
+          <a href="#reserva" class="border border-lash-accent text-lash-accent px-6 py-2.5 text-xs uppercase tracking-[0.18em] font-medium hover:bg-lash-accent hover:text-lash-surface transition-colors">
+            Reservar Cabina
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- High-Fashion Magazine Hero with Fine Corner Hairline Framing -->
+      <section class="border-b border-lash-border">
+        <div class="max-w-template mx-auto px-14 py-16 grid grid-cols-12 gap-14 items-center">
+          <!-- Left Editorial Typography (6 cols) -->
+          <div class="col-span-6 flex flex-col gap-8">
+            <div class="flex items-center gap-4">
+              <span class="font-mono text-xs uppercase tracking-widest text-lash-accent">Ã‰DITION NÂº 03 Â· MIRADA</span>
+              <span class="flex-1 h-px bg-lash-border"></span>
+            </div>
+
+            <h1 class="font-lash-display text-7xl leading-none font-normal text-lash-ink text-balance">
+              Arquitectura sutil de la <em class="italic font-normal text-lash-accent">mirada</em>.
+            </h1>
+
+            <p class="text-base leading-relaxed text-lash-muted max-w-prose text-pretty">
+              Especialistas en diseÃ±o de cejas, lifting con queratina suiza y extensiones de seda ultrafinas diseÃ±adas para respetar la curvatura natural del ojo. Cabinas individuales, silencio y precisiÃ³n milimÃ©trica.
+            </p>
+
+            <div class="pt-4 border-t border-lash-border grid grid-cols-3 gap-6">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase tracking-widest text-lash-muted">Cabinas</span>
+                <span class="text-sm text-lash-ink">3 Suites Privadas</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase tracking-widest text-lash-muted">Pigmentos</span>
+                <span class="text-sm text-lash-ink">HipoalergÃ©nicos</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase tracking-widest text-lash-muted">Disponibilidad</span>
+                <span class="font-mono text-sm text-lash-accent tabular-nums">HOY Â· 17:00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Portrait Studio Framing with Fine Corner Hairlines (6 cols) -->
+          <div class="col-span-6">
+            <div class="relative p-5 border border-lash-border bg-lash-surface">
+              <!-- Fine corner hairline brackets -->
+              <span class="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-lash-accent"></span>
+              <span class="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-lash-accent"></span>
+              <span class="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-lash-accent"></span>
+              <span class="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-lash-accent"></span>
+
+              <img src="../../images/lash_hero.jpg" alt="Retrato editorial de belleza en estudio con mirada natural definida" class="w-full h-[560px] object-cover">
+              <div class="pt-4 flex items-center justify-between font-mono text-xs text-lash-muted">
+                <span>RETOQUE NATURAL Â· SEDA 0.05 MM</span>
+                <span class="text-lash-accent">MADRID Â· CLAUDIO COELLO</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Numbered Editorial Treatment List + Instant Reservation Panel -->
+      <section id="tratamientos" class="border-b border-lash-border">
+        <div class="max-w-template mx-auto px-14 py-20 grid grid-cols-12 gap-16 items-start">
+          <!-- Numbered Editorial List (7 cols) -->
+          <div class="col-span-7 flex flex-col gap-8">
+            <div class="flex items-baseline justify-between border-b border-lash-ink pb-4">
+              <h2 class="font-lash-display text-4xl font-normal text-lash-ink">Carta Editorial</h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-lash-muted">01 â€” 04</span>
+            </div>
+
+            <div class="flex flex-col divide-y divide-lash-border border-b border-lash-border">
+              <button type="button" data-treatment="01 Â· Lifting de PestaÃ±as Keratina & Tinte" data-duration="55 MIN" data-price="65 â‚¬" class="lash-row text-left py-7 px-4 -mx-4 bg-lash-surface border-l-2 border-lash-accent transition-colors flex items-start gap-8">
+                <span class="font-lash-display text-3xl text-lash-accent tabular-nums">01</span>
+                <div class="flex-1 flex flex-col gap-1.5">
+                  <h3 class="font-lash-display text-2xl text-lash-ink">Lifting de PestaÃ±as Keratina &amp; Tinte</h3>
+                  <p class="text-sm text-lash-muted">ElevaciÃ³n desde la raÃ­z con complejo proteico suizo y tinte negro profundo de duraciÃ³n hasta 8 semanas.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-lash-accent tabular-nums">65 â‚¬</span>
+                  <span class="font-mono text-xs text-lash-muted tabular-nums">55 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-treatment="02 Â· Extensiones Pelo a Pelo Seda Natural" data-duration="90 MIN" data-price="110 â‚¬" class="lash-row text-left py-7 px-4 -mx-4 hover:bg-lash-surface border-l-2 border-transparent transition-colors flex items-start gap-8">
+                <span class="font-lash-display text-3xl text-lash-muted tabular-nums">02</span>
+                <div class="flex-1 flex flex-col gap-1.5">
+                  <h3 class="font-lash-display text-2xl text-lash-ink">Extensiones Pelo a Pelo Seda Natural</h3>
+                  <p class="text-sm text-lash-muted">ColocaciÃ³n individual diseÃ±ada segÃºn la distancia ocular para un efecto mÃ¡scara limpio e imperceptible.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-lash-ink tabular-nums">110 â‚¬</span>
+                  <span class="font-mono text-xs text-lash-muted tabular-nums">90 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-treatment="03 Â· DiseÃ±o & Laminado de Cejas de Autor" data-duration="45 MIN" data-price="55 â‚¬" class="lash-row text-left py-7 px-4 -mx-4 hover:bg-lash-surface border-l-2 border-transparent transition-colors flex items-start gap-8">
+                <span class="font-lash-display text-3xl text-lash-muted tabular-nums">03</span>
+                <div class="flex-1 flex flex-col gap-1.5">
+                  <h3 class="font-lash-display text-2xl text-lash-ink">DiseÃ±o &amp; Laminado de Cejas de Autor</h3>
+                  <p class="text-sm text-lash-muted">Visagismo facial, depilaciÃ³n con hilo de seda orgÃ¡nica, laminado estructurado y nutriciÃ³n con argÃ¡n.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-lash-ink tabular-nums">55 â‚¬</span>
+                  <span class="font-mono text-xs text-lash-muted tabular-nums">45 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-treatment="04 Â· Mirada Atelier Completa" data-duration="120 MIN" data-price="145 â‚¬" class="lash-row text-left py-7 px-4 -mx-4 hover:bg-lash-surface border-l-2 border-transparent transition-colors flex items-start gap-8">
+                <span class="font-lash-display text-3xl text-lash-muted tabular-nums">04</span>
+                <div class="flex-1 flex flex-col gap-1.5">
+                  <h3 class="font-lash-display text-2xl text-lash-ink">Mirada Atelier Completa</h3>
+                  <p class="text-sm text-lash-muted">CombinaciÃ³n integral de lifting de queratina, laminado de cejas con diseÃ±o a medida y contorno frÃ­o.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-lash-ink tabular-nums">145 â‚¬</span>
+                  <span class="font-mono text-xs text-lash-muted tabular-nums">120 MIN</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Instant Reservation Panel (5 cols) -->
+          <aside id="reserva" class="col-span-5 relative p-8 bg-lash-surface border border-lash-border flex flex-col gap-7">
+            <span class="absolute top-0 left-0 w-4 h-4 border-t border-l border-lash-accent"></span>
+            <span class="absolute top-0 right-0 w-4 h-4 border-t border-r border-lash-accent"></span>
+            <span class="absolute bottom-0 left-0 w-4 h-4 border-b border-l border-lash-accent"></span>
+            <span class="absolute bottom-0 right-0 w-4 h-4 border-b border-r border-lash-accent"></span>
+
+            <div class="flex flex-col gap-1 border-b border-lash-border pb-5">
+              <span class="font-mono text-xs uppercase tracking-[0.2em] text-lash-accent">Reserva en Cabina</span>
+              <h3 class="font-lash-display text-3xl text-lash-ink">Tu cita de hoy</h3>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <span class="font-mono text-xs uppercase tracking-widest text-lash-muted">Tratamiento seleccionado</span>
+              <div class="p-4 bg-lash-bg border border-lash-border flex items-center justify-between gap-4">
+                <span id="lash-chosen-name" class="text-sm font-medium text-lash-ink">01 Â· Lifting de PestaÃ±as Keratina &amp; Tinte</span>
+                <span id="lash-chosen-meta" class="font-mono text-sm text-lash-accent tabular-nums shrink-0">65 â‚¬ Â· 55 MIN</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <span class="font-mono text-xs uppercase tracking-widest text-lash-muted">Franja horaria Â· Jueves 24 Dic</span>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" data-time="16:00" class="lash-slot font-mono text-xs py-3 border border-lash-border text-lash-ink hover:border-lash-accent tabular-nums">16:00</button>
+                <button type="button" data-time="17:00" class="lash-slot font-mono text-xs py-3 border border-lash-accent bg-lash-accent text-lash-surface tabular-nums">17:00</button>
+                <button type="button" data-time="18:15" class="lash-slot font-mono text-xs py-3 border border-lash-border text-lash-ink hover:border-lash-accent tabular-nums">18:15</button>
+                <button type="button" data-time="19:00" class="lash-slot font-mono text-xs py-3 border border-lash-border text-lash-ink hover:border-lash-accent tabular-nums">19:00</button>
+                <button type="button" data-time="19:45" class="lash-slot font-mono text-xs py-3 border border-lash-border text-lash-ink hover:border-lash-accent tabular-nums">19:45</button>
+                <button type="button" data-time="20:15" class="lash-slot font-mono text-xs py-3 border border-lash-border text-lash-ink hover:border-lash-accent tabular-nums">20:15</button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3 pt-2">
+              <button id="lash-confirm-btn" type="button" class="w-full bg-lash-ink text-lash-surface py-4 text-xs uppercase tracking-[0.2em] font-medium hover:bg-lash-accent transition-colors">
+                Reservar Tratamiento
+              </button>
+              <p id="lash-confirm-msg" class="font-mono text-xs text-lash-accent text-center hidden">
+                Cabina confirmada para las <span id="lash-confirm-time">17:00</span>. Te enviamos recordatorio.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer id="filosofia" class="bg-lash-bg">
+      <div class="max-w-template mx-auto px-14 py-8 flex items-center justify-between font-mono text-xs text-lash-muted">
+        <span>LASH ATELIER Â· MADRID</span>
+        <span>C/ CLAUDIO COELLO 68 Â· +34 910 318 420</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let chosenSlot = '17:00';
+      const chosenName = document.getElementById('lash-chosen-name');
+      const chosenMeta = document.getElementById('lash-chosen-meta');
+      const confirmMsg = document.getElementById('lash-confirm-msg');
+      const confirmTime = document.getElementById('lash-confirm-time');
+
+      document.querySelectorAll('.lash-row').forEach((row) => {
+        row.addEventListener('click', () => {
+          document.querySelectorAll('.lash-row').forEach((r) => {
+            r.classList.remove('bg-lash-surface', 'border-lash-accent');
+            r.classList.add('border-transparent');
+          });
+          row.classList.add('bg-lash-surface', 'border-lash-accent');
+          row.classList.remove('border-transparent');
+          chosenName.textContent = row.dataset.treatment;
+          chosenMeta.textContent = `${row.dataset.price} Â· ${row.dataset.duration}`;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.lash-slot').forEach((slot) => {
+        slot.addEventListener('click', () => {
+          document.querySelectorAll('.lash-slot').forEach((s) => {
+            s.classList.remove('border-lash-accent', 'bg-lash-accent', 'text-lash-surface');
+            s.classList.add('border-lash-border', 'text-lash-ink');
+          });
+          slot.classList.add('border-lash-accent', 'bg-lash-accent', 'text-lash-surface');
+          slot.classList.remove('border-lash-border', 'text-lash-ink');
+          chosenSlot = slot.dataset.time;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('lash-confirm-btn').addEventListener('click', () => {
+        confirmTime.textContent = chosenSlot;
+        confirmMsg.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
+

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 import type {
   AppLanguage,
   ChatChannel,
@@ -7,6 +8,7 @@ import type {
   ChatSenderRole,
 } from '../types';
 import {
+  type ChatAuthContext,
   markChatThreadRead,
   sendChatMessage,
   subscribeChatMessages,
@@ -79,29 +81,51 @@ export function ChatThreadView({
   onMessageSent,
 }: ChatThreadViewProps) {
   const isPt = language === 'pt-BR';
+  const { business: activeBusiness, systemToken } = useApp();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
+  const chatAuth = useMemo<ChatAuthContext>(() => {
+    if (currentRole === 'super_admin') {
+      return { systemToken, businessId };
+    }
+    if (currentRole === 'owner') {
+      const ownerPin = activeBusiness.id === businessId ? activeBusiness.pin : undefined;
+      return {
+        businessId,
+        businessPin: ownerPin,
+        systemToken,
+      };
+    }
+    return {
+      appointmentToken,
+    };
+  }, [currentRole, systemToken, businessId, activeBusiness.id, activeBusiness.pin, appointmentToken]);
+
   useEffect(() => {
     if (!threadId) return;
-    const unsub = subscribeChatMessages(threadId, (nextMsgs) => {
-      setMessages(nextMsgs);
-    });
-    void markChatThreadRead(threadId, currentRole);
+    const unsub = subscribeChatMessages(
+      threadId,
+      (nextMsgs) => {
+        setMessages(nextMsgs);
+      },
+      chatAuth
+    );
+    void markChatThreadRead(threadId, currentRole, chatAuth);
     return unsub;
-  }, [threadId, currentRole]);
+  }, [threadId, currentRole, chatAuth]);
 
   // Keep read state cleared whenever new incoming messages arrive while thread is open
   useEffect(() => {
     if (!threadId || messages.length === 0) return;
     const last = messages[messages.length - 1];
     if (last && last.senderRole !== currentRole) {
-      void markChatThreadRead(threadId, currentRole);
+      void markChatThreadRead(threadId, currentRole, chatAuth);
     }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [messages.length, threadId, currentRole]);
+  }, [messages.length, threadId, currentRole, chatAuth]);
 
   const handleSend = async (overrideText?: string) => {
     const content = (overrideText ?? draft).trim();
@@ -123,6 +147,7 @@ export function ChatThreadView({
         senderRole: currentRole,
         senderName: currentSenderName,
         text: content,
+        auth: chatAuth,
       });
       if (sent && onMessageSent) {
         onMessageSent(sent);

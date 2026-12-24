@@ -1,0 +1,262 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kinetix Movement Lab â€” Pilates Reformer &amp; Entrenamiento</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-kinetix-bg text-kinetix-ink font-sans-clean antialiased selection:bg-kinetix-accent selection:text-kinetix-bg">
+  <div class="min-h-screen flex flex-col">
+    <!-- Architectural Athletic Header -->
+    <header class="border-b border-kinetix-border bg-kinetix-bg sticky top-0 z-30">
+      <div class="max-w-template mx-auto px-12 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-6">
+          <a href="#" class="font-kinetix-display text-2xl font-bold tracking-wider uppercase text-kinetix-ink">
+            KINETIX MOVEMENT LAB
+          </a>
+          <span class="h-4 w-px bg-kinetix-border"></span>
+          <span class="font-mono text-xs uppercase tracking-widest text-kinetix-muted">Poble Nou Â· Barcelona</span>
+        </div>
+
+        <nav class="flex items-center gap-10">
+          <a href="#sesiones" class="text-xs uppercase tracking-widest text-kinetix-muted hover:text-kinetix-ink transition-colors">Sesiones</a>
+          <a href="#coaches" class="text-xs uppercase tracking-widest text-kinetix-muted hover:text-kinetix-ink transition-colors">Coaches</a>
+          <a href="#reserva" class="bg-kinetix-accent text-kinetix-bg px-6 py-2.5 rounded-kinetix font-kinetix-display text-base uppercase tracking-wider font-semibold hover:opacity-90 transition-opacity">
+            Reservar Plaza
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- High-Contrast Architectural Studio Hero -->
+      <section class="border-b border-kinetix-border">
+        <div class="max-w-template mx-auto px-12 py-14 grid grid-cols-12 gap-12 items-center">
+          <div class="col-span-5 flex flex-col gap-6">
+            <span class="font-mono text-xs uppercase tracking-widest text-kinetix-accent">BIOMECÃNICA Â· REFORMER Â· FUERZA</span>
+
+            <h1 class="font-kinetix-display text-7xl leading-none uppercase font-bold tracking-tight text-kinetix-ink text-balance">
+              Control.<br>
+              <span class="text-kinetix-accent">Potencia</span> estructural.
+            </h1>
+
+            <p class="text-base leading-relaxed text-kinetix-muted max-w-prose text-pretty">
+              Laboratorio de movimiento en grupos ultra reducidos de mÃ¡ximo 6 mÃ¡quinas Reformer y entrenamiento personal 1-a-1 basado en biomecÃ¡nica articular.
+            </p>
+
+            <div class="pt-4 border-t border-kinetix-border grid grid-cols-3 gap-6">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-kinetix-muted">Aforo MÃ¡x.</span>
+                <span class="font-mono text-sm text-kinetix-ink tabular-nums">6 REFORMERS</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-kinetix-muted">DuraciÃ³n</span>
+                <span class="font-mono text-sm text-kinetix-ink tabular-nums">55 MIN</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-kinetix-muted">PrÃ³xima Clase</span>
+                <span class="font-mono text-sm text-kinetix-accent tabular-nums">18:00 Â· 2 PLAZAS</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-7">
+            <div class="border border-kinetix-border rounded-kinetix overflow-hidden bg-kinetix-surface">
+              <img src="../../images/kinetix_hero.jpg" alt="Estudio arquitectÃ³nico Kinetix Movement Lab con mÃ¡quinas Pilates Reformer" class="w-full h-[460px] object-cover">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Structured 1-on-1 & Pilates Reformer Session Cards + Coach Strip -->
+      <section id="sesiones" class="border-b border-kinetix-border">
+        <div class="max-w-template mx-auto px-12 py-16 grid grid-cols-12 gap-12">
+          <!-- Session Cards (7 cols) -->
+          <div class="col-span-7 flex flex-col gap-6">
+            <div class="flex items-baseline justify-between border-b border-kinetix-border pb-4">
+              <h2 class="font-kinetix-display text-4xl uppercase font-semibold tracking-wide text-kinetix-ink">Programas de SesiÃ³n</h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-kinetix-muted">Selecciona formato</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <button type="button" data-session="Reformer Athletic Core" data-meta="28 â‚¬ Â· 55 MIN Â· MÃX 6" class="kinetix-session text-left p-6 rounded-kinetix bg-kinetix-surface-elevated border border-kinetix-accent flex flex-col justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-2">
+                  <span class="font-mono text-xs uppercase text-kinetix-accent tabular-nums">GRUPO REDUCIDO Â· 06 PLAZAS</span>
+                  <h3 class="font-kinetix-display text-2xl uppercase text-kinetix-ink">Reformer Athletic Core</h3>
+                  <p class="text-xs leading-relaxed text-kinetix-muted">Resistencia progresiva con muelles de alta tensiÃ³n, control escapular y estabilidad pÃ©lvica.</p>
+                </div>
+                <div class="pt-4 border-t border-kinetix-border flex items-center justify-between font-mono text-sm">
+                  <span class="text-kinetix-muted tabular-nums">55 MIN</span>
+                  <span class="text-kinetix-accent tabular-nums">28 â‚¬</span>
+                </div>
+              </button>
+
+              <button type="button" data-session="Entrenamiento 1-on-1 Lab" data-meta="75 â‚¬ Â· 60 MIN Â· PRIVADO" class="kinetix-session text-left p-6 rounded-kinetix bg-kinetix-surface border border-kinetix-border hover:border-kinetix-accent flex flex-col justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-2">
+                  <span class="font-mono text-xs uppercase text-kinetix-muted tabular-nums">PRIVADO Â· 01 PLAZA</span>
+                  <h3 class="font-kinetix-display text-2xl uppercase text-kinetix-ink">Entrenamiento 1-on-1 Lab</h3>
+                  <p class="text-xs leading-relaxed text-kinetix-muted">ValoraciÃ³n funcional individual, fuerza estructural y correcciÃ³n tÃ©cnica en tiempo real.</p>
+                </div>
+                <div class="pt-4 border-t border-kinetix-border flex items-center justify-between font-mono text-sm">
+                  <span class="text-kinetix-muted tabular-nums">60 MIN</span>
+                  <span class="text-kinetix-ink tabular-nums">75 â‚¬</span>
+                </div>
+              </button>
+
+              <button type="button" data-session="Reformer Mobility & Spine" data-meta="26 â‚¬ Â· 55 MIN Â· MÃX 6" class="kinetix-session text-left p-6 rounded-kinetix bg-kinetix-surface border border-kinetix-border hover:border-kinetix-accent flex flex-col justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-2">
+                  <span class="font-mono text-xs uppercase text-kinetix-muted tabular-nums">GRUPO REDUCIDO Â· 06 PLAZAS</span>
+                  <h3 class="font-kinetix-display text-2xl uppercase text-kinetix-ink">Reformer Mobility &amp; Spine</h3>
+                  <p class="text-xs leading-relaxed text-kinetix-muted">DescompresiÃ³n vertebral, movilidad torÃ¡cica y elongaciÃ³n excÃ©ntrica controlada.</p>
+                </div>
+                <div class="pt-4 border-t border-kinetix-border flex items-center justify-between font-mono text-sm">
+                  <span class="text-kinetix-muted tabular-nums">55 MIN</span>
+                  <span class="text-kinetix-ink tabular-nums">26 â‚¬</span>
+                </div>
+              </button>
+
+              <button type="button" data-session="DÃºo Privado Reformer" data-meta="90 â‚¬ Â· 55 MIN Â· 2 PERS." class="kinetix-session text-left p-6 rounded-kinetix bg-kinetix-surface border border-kinetix-border hover:border-kinetix-accent flex flex-col justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-2">
+                  <span class="font-mono text-xs uppercase text-kinetix-muted tabular-nums">SEMIPRIVADO Â· 02 PLAZAS</span>
+                  <h3 class="font-kinetix-display text-2xl uppercase text-kinetix-ink">DÃºo Privado Reformer</h3>
+                  <p class="text-xs leading-relaxed text-kinetix-muted">SesiÃ³n personalizada para dos personas con programaciÃ³n adaptada a objetivos compartidos.</p>
+                </div>
+                <div class="pt-4 border-t border-kinetix-border flex items-center justify-between font-mono text-sm">
+                  <span class="text-kinetix-muted tabular-nums">55 MIN</span>
+                  <span class="text-kinetix-ink tabular-nums">90 â‚¬</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Coach Strip (5 cols) -->
+          <div id="coaches" class="col-span-5 flex flex-col gap-6">
+            <div class="flex items-baseline justify-between border-b border-kinetix-border pb-4">
+              <h2 class="font-kinetix-display text-4xl uppercase font-semibold tracking-wide text-kinetix-ink">Coaches</h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-kinetix-muted">DirecciÃ³n tÃ©cnica</span>
+            </div>
+
+            <div class="flex flex-col gap-4">
+              <button type="button" data-coach="Marta Puig" class="kinetix-coach text-left p-5 rounded-kinetix bg-kinetix-surface-elevated border border-kinetix-accent flex items-center gap-5 transition-colors">
+                <img src="../../images/kinetix_coach_1.jpg" alt="Marta Puig, Lead Pilates Coach" class="w-20 h-20 rounded-kinetix object-cover border border-kinetix-border shrink-0">
+                <div class="flex flex-col gap-1">
+                  <span class="font-mono text-xs uppercase text-kinetix-accent">Lead Pilates Coach</span>
+                  <h3 class="font-kinetix-display text-2xl uppercase text-kinetix-ink">Marta Puig</h3>
+                  <p class="text-xs text-kinetix-muted">Especialista en Reformer atlÃ©tico y biomecÃ¡nica de columna.</p>
+                </div>
+              </button>
+
+              <button type="button" data-coach="Marc Soler" class="kinetix-coach text-left p-5 rounded-kinetix bg-kinetix-surface border border-kinetix-border hover:border-kinetix-accent flex items-center gap-5 transition-colors">
+                <img src="../../images/kinetix_coach_2.jpg" alt="Marc Soler, Strength & Conditioning Coach" class="w-20 h-20 rounded-kinetix object-cover border border-kinetix-border shrink-0">
+                <div class="flex flex-col gap-1">
+                  <span class="font-mono text-xs uppercase text-kinetix-muted">Strength &amp; Conditioning</span>
+                  <h3 class="font-kinetix-display text-2xl uppercase text-kinetix-ink">Marc Soler</h3>
+                  <p class="text-xs text-kinetix-muted">CAFyD Â· ReadaptaciÃ³n deportiva y entrenamiento de fuerza 1-on-1.</p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instant Slot Booking Bar -->
+      <section id="reserva" class="bg-kinetix-surface border-b border-kinetix-border">
+        <div class="max-w-template mx-auto px-12 py-10 flex items-center justify-between gap-10">
+          <div class="flex flex-col gap-1">
+            <span class="font-mono text-xs uppercase tracking-widest text-kinetix-accent">Reserva InstantÃ¡nea Â· Hoy</span>
+            <div class="flex items-baseline gap-4">
+              <span id="kinetix-sum-session" class="font-kinetix-display text-3xl uppercase text-kinetix-ink">Reformer Athletic Core</span>
+              <span id="kinetix-sum-meta" class="font-mono text-sm text-kinetix-accent tabular-nums">28 â‚¬ Â· 55 MIN Â· MÃX 6</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button type="button" data-time="18:00" class="kinetix-slot font-mono text-sm px-5 py-3 rounded-kinetix border border-kinetix-accent bg-kinetix-accent text-kinetix-bg font-medium tabular-nums">18:00</button>
+            <button type="button" data-time="19:00" class="kinetix-slot font-mono text-sm px-5 py-3 rounded-kinetix border border-kinetix-border bg-kinetix-bg text-kinetix-ink hover:border-kinetix-accent tabular-nums">19:00</button>
+            <button type="button" data-time="20:00" class="kinetix-slot font-mono text-sm px-5 py-3 rounded-kinetix border border-kinetix-border bg-kinetix-bg text-kinetix-ink hover:border-kinetix-accent tabular-nums">20:00</button>
+          </div>
+
+          <div class="flex items-center gap-4 shrink-0">
+            <span id="kinetix-confirm-msg" class="font-mono text-xs text-kinetix-accent hidden">Plaza bloqueada Â· <span id="kinetix-confirm-time">18:00</span></span>
+            <button id="kinetix-confirm-btn" type="button" class="bg-kinetix-accent text-kinetix-bg px-8 py-3.5 rounded-kinetix font-kinetix-display text-lg uppercase tracking-wider font-semibold hover:opacity-90 transition-opacity">
+              Reservar Plaza
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-kinetix-bg">
+      <div class="max-w-template mx-auto px-12 py-8 flex items-center justify-between font-mono text-xs text-kinetix-muted">
+        <span>KINETIX MOVEMENT LAB Â· BARCELONA</span>
+        <span>C/ PUJADES 118, POBLENOU Â· +34 932 810 490</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let chosenSlot = '18:00';
+      const sumSession = document.getElementById('kinetix-sum-session');
+      const sumMeta = document.getElementById('kinetix-sum-meta');
+      const confirmMsg = document.getElementById('kinetix-confirm-msg');
+      const confirmTime = document.getElementById('kinetix-confirm-time');
+
+      document.querySelectorAll('.kinetix-session').forEach((card) => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.kinetix-session').forEach((c) => {
+            c.classList.remove('bg-kinetix-surface-elevated', 'border-kinetix-accent');
+            c.classList.add('bg-kinetix-surface', 'border-kinetix-border');
+          });
+          card.classList.add('bg-kinetix-surface-elevated', 'border-kinetix-accent');
+          card.classList.remove('bg-kinetix-surface', 'border-kinetix-border');
+          sumSession.textContent = card.dataset.session;
+          sumMeta.textContent = card.dataset.meta;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.kinetix-coach').forEach((card) => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.kinetix-coach').forEach((c) => {
+            c.classList.remove('bg-kinetix-surface-elevated', 'border-kinetix-accent');
+            c.classList.add('bg-kinetix-surface', 'border-kinetix-border');
+          });
+          card.classList.add('bg-kinetix-surface-elevated', 'border-kinetix-accent');
+          card.classList.remove('bg-kinetix-surface', 'border-kinetix-border');
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.kinetix-slot').forEach((slot) => {
+        slot.addEventListener('click', () => {
+          document.querySelectorAll('.kinetix-slot').forEach((s) => {
+            s.classList.remove('border-kinetix-accent', 'bg-kinetix-accent', 'text-kinetix-bg', 'font-medium');
+            s.classList.add('border-kinetix-border', 'bg-kinetix-bg', 'text-kinetix-ink');
+          });
+          slot.classList.add('border-kinetix-accent', 'bg-kinetix-accent', 'text-kinetix-bg', 'font-medium');
+          slot.classList.remove('border-kinetix-border', 'bg-kinetix-bg', 'text-kinetix-ink');
+          chosenSlot = slot.dataset.time;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('kinetix-confirm-btn').addEventListener('click', () => {
+        confirmTime.textContent = chosenSlot;
+        confirmMsg.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
+

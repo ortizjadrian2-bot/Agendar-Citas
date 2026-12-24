@@ -1,13 +1,40 @@
-import { CalendarDays, Lock, Shield, Sparkles, Ticket } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarDays, Lock, Shield, Sparkles, Ticket, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function DemoFloatingBar() {
   const { route, navigate, business, lastMagicToken, currentPath, t, language } = useApp();
+  const [minimized, setMinimized] = useState(false);
 
-  // Keep /sistema clean as a dedicated desktop/mobile operational workspace
-  if (route.screen === 'sistema') {
+  // Only show the demo switcher bar in development, when explicitly enabled via env,
+  // or when visiting with ?demo=1 (useful for live sales demos).
+  const envFlag = import.meta.env.VITE_ENABLE_DEMO_BAR;
+  const urlDemoParam =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('demo') === '1';
+  if (urlDemoParam) {
+    try {
+      window.sessionStorage.setItem('turno_demo_bar_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+  }
+  let sessionDemo = false;
+  try {
+    sessionDemo = typeof window !== 'undefined' && window.sessionStorage.getItem('turno_demo_bar_v1') === '1';
+  } catch {
+    sessionDemo = false;
+  }
+  const showDemoBar =
+    envFlag === 'true' || urlDemoParam || sessionDemo || (import.meta.env.DEV && envFlag !== 'false');
+
+  // Keep /sistema clean and hide the demo bar in production for real customers
+  if (!showDemoBar || route.screen === 'sistema') {
     return null;
   }
+
+  // Only expose the /sistema shortcut in local dev or when explicitly enabled via env
+  const showSistemaShortcut = import.meta.env.DEV || envFlag === 'true';
 
   const items = [
     {
@@ -38,14 +65,31 @@ export function DemoFloatingBar() {
       icon: Ticket,
       onClick: () => navigate({ screen: 'magic', token: lastMagicToken }),
     },
-    {
-      id: 'sistema',
-      label: 'Sistema',
-      active: false,
-      icon: Shield,
-      onClick: () => navigate({ screen: 'sistema' }),
-    },
+    ...(showSistemaShortcut
+      ? [
+          {
+            id: 'sistema',
+            label: 'Sistema',
+            active: false,
+            icon: Shield,
+            onClick: () => navigate({ screen: 'sistema' }),
+          },
+        ]
+      : []),
   ];
+
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        onClick={() => setMinimized(false)}
+        className="fixed bottom-3 right-3 z-40 h-9 px-3 rounded-full glass-surface-strong border border-[#E5B96F]/40 text-xs font-semibold text-[#E5B96F] shadow-lg flex items-center gap-1.5 cursor-pointer"
+      >
+        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Demo</span>
+      </button>
+    );
+  }
 
   return (
     <nav
@@ -59,7 +103,7 @@ export function DemoFloatingBar() {
           </span>
         </div>
 
-        <div className="grid grid-cols-5 flex-1 gap-1">
+        <div className={`grid ${showSistemaShortcut ? 'grid-cols-5' : 'grid-cols-4'} flex-1 gap-1`}>
           {items.map((item) => {
             const Icon = item.icon;
             return (
@@ -79,6 +123,16 @@ export function DemoFloatingBar() {
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMinimized(true)}
+          aria-label="Minimizar barra demo"
+          title="Minimizar barra demo"
+          className="h-9 w-8 rounded-xl text-zinc-400 hover:text-white hover:bg-white/[0.06] flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
       </div>
     </nav>
   );

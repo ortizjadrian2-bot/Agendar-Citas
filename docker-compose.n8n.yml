@@ -1,0 +1,28 @@
+# Levanta una instancia centralizada de n8n en tu VPS para los flujos ON/OFF de Turno 2.
+# Uso:
+#   docker compose -f docker-compose.n8n.yml up -d
+# Luego importa los archivos JSON de la carpeta ./n8n-workflows/ dentro de n8n
+# y agrega en el .env de Turno 2:
+#   N8N_WEBHOOK_BASE_URL=http://127.0.0.1:5678/webhook
+#   N8N_SHARED_SECRET=tu-secreto-compartido-largo
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: turno-n8n-engine
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - WEBHOOK_URL=${N8N_PUBLIC_URL:-http://127.0.0.1:5678/}
+      - GENERIC_TIMEZONE=${TZ:-America/Mexico_City}
+      - TURNO_SHARED_SECRET=${N8N_SHARED_SECRET:-}
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+    restart: unless-stopped
+
+volumes:
+  n8n_data:

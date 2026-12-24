@@ -1,9 +1,83 @@
-import type { ProductImageFitMode } from '../types';
+import { LANDING_PHOTO_TARGETS, type ProductImageFitMode } from '../types';
 
 /**
- * Reads an uploaded image file and resizes/compresses it to a compact JPEG data URL
- * so service profile thumbnails load instantly and stay light in local storage.
+ * Re-encodes an image until the data URL fits the shared landing photo cap.
+ * Photos with a lot of detail shrink in quality and, if needed, in dimensions.
  */
+function compressToTarget(
+  rawDataUrl: string,
+  maxDimension: number,
+  startQuality: number,
+  maxLength: number
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const initialScale = Math.min(
+        1,
+        maxDimension / Math.max(img.width, img.height)
+      );
+      let width = Math.max(1, Math.round(img.width * initialScale));
+      let height = Math.max(1, Math.round(img.height * initialScale));
+      let quality = startQuality;
+
+      const draw = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return rawDataUrl;
+        ctx.fillStyle = '#0a0a0a';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        return canvas.toDataURL('image/jpeg', quality);
+      };
+
+      let data = draw();
+      for (let attempt = 0; attempt < 18 && data.length > maxLength; attempt += 1) {
+        if (quality > 0.52) {
+          quality = Math.max(0.52, quality - 0.07);
+        } else {
+          width = Math.max(1, Math.round(width * 0.82));
+          height = Math.max(1, Math.round(height * 0.82));
+        }
+        data = draw();
+      }
+      resolve(data);
+    };
+    img.onerror = () => reject(new Error('INVALID_IMAGE'));
+    img.src = rawDataUrl;
+  });
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('READ_ERROR'));
+    reader.onload = () => {
+      const raw = typeof reader.result === 'string' ? reader.result : '';
+      if (!raw) {
+        reject(new Error('EMPTY_RESULT'));
+        return;
+      }
+      resolve(raw);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Landing hero: max 1600px and the shared hero cap. */
+export async function readAndOptimizeHeroImage(file: File): Promise<string> {
+  const raw = await readFileAsDataUrl(file);
+  return compressToTarget(raw, 1600, 0.86, LANDING_PHOTO_TARGETS.heroImage);
+}
+
+/** Landing gallery: max 1200px and one third of the shared gallery total. */
+export async function readAndOptimizeLandingGalleryImage(file: File): Promise<string> {
+  const raw = await readFileAsDataUrl(file);
+  return compressToTarget(raw, 1200, 0.82, LANDING_PHOTO_TARGETS.galleryImage);
+}
+
 export function readAndOptimizeImage(file: File, maxDimension = 560, quality = 0.82): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

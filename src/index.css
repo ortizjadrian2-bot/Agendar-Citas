@@ -10,8 +10,8 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #090A0F;
-    color: #F5F5F7;
+    background-color: #0B0C0E;
+    color: #F4F4F5;
     color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
   }
@@ -19,31 +19,28 @@
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
+    letter-spacing: -0.02em;
   }
 
   body {
     min-height: 100dvh;
-    background-color: #090A0F;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -12%, rgba(229, 185, 111, 0.10), transparent 65%),
-      radial-gradient(ellipse 60% 45% at 92% 88%, rgba(120, 130, 165, 0.06), transparent 65%);
-    background-attachment: fixed;
-    letter-spacing: 0.01em;
+    background-color: #0B0C0E;
+    background-image: none;
+    letter-spacing: 0.005em;
   }
 }
 
+/* Architectural solid surfaces — zero muddy glassmorphism */
 .glass-surface {
-  background: rgba(255, 255, 255, 0.045);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #121418;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
 .glass-surface-strong {
-  background: rgba(16, 18, 26, 0.84);
-  backdrop-filter: blur(26px);
-  -webkit-backdrop-filter: blur(26px);
+  background: #14171D;
   border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.72);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -90,235 +87,224 @@
   background-color: var(--niche-bg);
   color: var(--niche-text);
   font-family: var(--niche-font-body);
-  background-image:
-    radial-gradient(ellipse 85% 48% at 50% -10%, var(--niche-glow), transparent 65%),
-    radial-gradient(ellipse 60% 42% at 92% 90%, rgba(255, 255, 255, 0.025), transparent 65%);
-  transition: background-color 280ms ease, color 220ms ease;
+  background-image: none;
+  transition: background-color 240ms ease, color 200ms ease;
 }
 
 /* 1. BARBERIA — Dark Industrial Heritage (Obsidian + Brushed Brass + Sharp) */
 .niche-canvas[data-niche="barberia"] {
   color-scheme: dark;
-  --niche-accent: #E2B565;
-  --niche-accent-hover: #ECC37B;
-  --niche-accent-fg: #0B0A09;
-  --niche-accent-soft: rgba(226, 181, 101, 0.11);
-  --niche-accent-soft-strong: rgba(226, 181, 101, 0.18);
-  --niche-accent-border: rgba(226, 181, 101, 0.58);
-  --niche-accent-border-subtle: rgba(226, 181, 101, 0.28);
-  --niche-accent-shadow: rgba(226, 181, 101, 0.28);
-  --niche-bg: #0B0A09;
-  --niche-surface: #151311;
-  --niche-surface-hover: #1D1A17;
-  --niche-surface-subtle: #100E0C;
-  --niche-surface-strong: #171411;
-  --niche-text: #F7F3EB;
-  --niche-text-secondary: #D4CEC2;
-  --niche-text-muted: #9E9687;
-  --niche-border: rgba(226, 181, 101, 0.15);
-  --niche-border-strong: rgba(226, 181, 101, 0.30);
-  --niche-glow: rgba(226, 181, 101, 0.16);
-  --niche-shadow-card: 0 16px 36px -22px rgba(0, 0, 0, 0.85);
+  --niche-accent: #C9A25B;
+  --niche-accent-hover: #D6B26E;
+  --niche-accent-fg: #0B0C0E;
+  --niche-accent-soft: rgba(201, 162, 91, 0.10);
+  --niche-accent-soft-strong: rgba(201, 162, 91, 0.16);
+  --niche-accent-border: rgba(201, 162, 91, 0.50);
+  --niche-accent-border-subtle: rgba(201, 162, 91, 0.24);
+  --niche-accent-shadow: rgba(0, 0, 0, 0.35);
+  --niche-bg: #0C0B0A;
+  --niche-surface: #141311;
+  --niche-surface-hover: #1C1A17;
+  --niche-surface-subtle: #100F0D;
+  --niche-surface-strong: #171513;
+  --niche-text: #F5F2EC;
+  --niche-text-secondary: #CEC8BD;
+  --niche-text-muted: #938C80;
+  --niche-border: rgba(255, 255, 255, 0.09);
+  --niche-border-strong: rgba(201, 162, 91, 0.28);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32);
   --niche-font-display: "Oswald", system-ui, sans-serif;
   --niche-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --niche-radius-card: 0.625rem;
-  --niche-radius-inner: 0.45rem;
-  --niche-radius-btn: 0.5rem;
-  --niche-radius-slot: 0.45rem;
+  --niche-radius-card: 0.5rem;
+  --niche-radius-inner: 0.375rem;
+  --niche-radius-btn: 0.375rem;
+  --niche-radius-slot: 0.375rem;
 }
 
-/* 2. SALON DE UNAS — Light Luminous Gloss Studio (Porcelain Pearl + Berry Rose + Sculpted Soft) */
+/* 2. SALON DE UNAS — Light Editorial Porcelain (Warm Porcelain + Deep Berry) */
 .niche-canvas[data-niche="salon_unas"] {
   color-scheme: light;
-  --niche-accent: #C2356E;
-  --niche-accent-hover: #A9295D;
+  --niche-accent: #A83260;
+  --niche-accent-hover: #8F2850;
   --niche-accent-fg: #FFFFFF;
-  --niche-accent-soft: rgba(194, 53, 110, 0.08);
-  --niche-accent-soft-strong: rgba(194, 53, 110, 0.14);
-  --niche-accent-border: rgba(194, 53, 110, 0.48);
-  --niche-accent-border-subtle: rgba(194, 53, 110, 0.22);
-  --niche-accent-shadow: rgba(194, 53, 110, 0.24);
-  --niche-bg: #FDF8FA;
+  --niche-accent-soft: rgba(168, 50, 96, 0.07);
+  --niche-accent-soft-strong: rgba(168, 50, 96, 0.13);
+  --niche-accent-border: rgba(168, 50, 96, 0.42);
+  --niche-accent-border-subtle: rgba(168, 50, 96, 0.20);
+  --niche-accent-shadow: rgba(168, 50, 96, 0.14);
+  --niche-bg: #FBF7F8;
   --niche-surface: #FFFFFF;
-  --niche-surface-hover: #FFF5F8;
-  --niche-surface-subtle: #F9EEF2;
+  --niche-surface-hover: #FAF2F4;
+  --niche-surface-subtle: #F4EAEE;
   --niche-surface-strong: #FFFFFF;
-  --niche-text: #25151E;
-  --niche-text-secondary: #4D3241;
-  --niche-text-muted: #7C5C6D;
-  --niche-border: rgba(194, 53, 110, 0.13);
-  --niche-border-strong: rgba(194, 53, 110, 0.26);
-  --niche-glow: rgba(232, 132, 173, 0.20);
-  --niche-shadow-card: 0 12px 30px -18px rgba(143, 38, 82, 0.18);
+  --niche-text: #1F141A;
+  --niche-text-secondary: #4C3742;
+  --niche-text-muted: #76606B;
+  --niche-border: rgba(31, 20, 26, 0.09);
+  --niche-border-strong: rgba(168, 50, 96, 0.24);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 3px rgba(31, 20, 26, 0.05);
   --niche-font-display: "Cormorant Garamond", Georgia, serif;
   --niche-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --niche-radius-card: 1.5rem;
-  --niche-radius-inner: 1rem;
+  --niche-radius-card: 1rem;
+  --niche-radius-inner: 0.75rem;
   --niche-radius-btn: 9999px;
-  --niche-radius-slot: 1rem;
-  background-image:
-    radial-gradient(ellipse 75% 42% at 85% -8%, rgba(242, 179, 206, 0.34), transparent 62%),
-    radial-gradient(ellipse 65% 45% at 8% 92%, rgba(247, 212, 226, 0.35), transparent 65%);
+  --niche-radius-slot: 0.75rem;
+  background-image: none;
 }
 
 /* 3. ESTETICA & PESTANAS — Light Champagne Atelier (Warm Ivory Linen + Burnished Bronze) */
 .niche-canvas[data-niche="estetica_pestanas"] {
   color-scheme: light;
-  --niche-accent: #9A6838;
-  --niche-accent-hover: #81552B;
+  --niche-accent: #8C633B;
+  --niche-accent-hover: #73502E;
   --niche-accent-fg: #FFFFFF;
-  --niche-accent-soft: rgba(154, 104, 56, 0.08);
-  --niche-accent-soft-strong: rgba(154, 104, 56, 0.14);
-  --niche-accent-border: rgba(154, 104, 56, 0.48);
-  --niche-accent-border-subtle: rgba(154, 104, 56, 0.22);
-  --niche-accent-shadow: rgba(154, 104, 56, 0.22);
-  --niche-bg: #FAF6F0;
+  --niche-accent-soft: rgba(140, 99, 59, 0.07);
+  --niche-accent-soft-strong: rgba(140, 99, 59, 0.13);
+  --niche-accent-border: rgba(140, 99, 59, 0.42);
+  --niche-accent-border-subtle: rgba(140, 99, 59, 0.20);
+  --niche-accent-shadow: rgba(140, 99, 59, 0.14);
+  --niche-bg: #FAF7F2;
   --niche-surface: #FFFFFF;
-  --niche-surface-hover: #FBF8F4;
-  --niche-surface-subtle: #F3ECE2;
+  --niche-surface-hover: #F7F2EA;
+  --niche-surface-subtle: #F2EBE0;
   --niche-surface-strong: #FFFFFF;
-  --niche-text: #1F1A15;
-  --niche-text-secondary: #483F36;
-  --niche-text-muted: #76685B;
-  --niche-border: rgba(154, 104, 56, 0.16);
-  --niche-border-strong: rgba(154, 104, 56, 0.30);
-  --niche-glow: rgba(212, 169, 122, 0.22);
-  --niche-shadow-card: 0 10px 28px -18px rgba(84, 55, 25, 0.15);
+  --niche-text: #1E1914;
+  --niche-text-secondary: #4A4037;
+  --niche-text-muted: #75685C;
+  --niche-border: rgba(30, 25, 20, 0.09);
+  --niche-border-strong: rgba(140, 99, 59, 0.26);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 3px rgba(30, 25, 20, 0.05);
   --niche-font-display: "Bodoni Moda", Georgia, serif;
   --niche-font-body: "DM Sans", system-ui, sans-serif;
-  --niche-radius-card: 1rem;
-  --niche-radius-inner: 0.75rem;
-  --niche-radius-btn: 0.75rem;
-  --niche-radius-slot: 0.75rem;
-  background-image:
-    radial-gradient(ellipse 75% 40% at 20% -6%, rgba(229, 203, 172, 0.35), transparent 60%),
-    radial-gradient(ellipse 65% 42% at 92% 88%, rgba(235, 217, 195, 0.30), transparent 65%);
+  --niche-radius-card: 0.75rem;
+  --niche-radius-inner: 0.5rem;
+  --niche-radius-btn: 0.5rem;
+  --niche-radius-slot: 0.5rem;
+  background-image: none;
 }
 
-/* 4. SALON DE BELLEZA — Light Editorial Maison (Rose Alabaster + Deep Plum) */
+/* 4. SALON DE BELLEZA — Light Editorial Maison (Alabaster Linen + Deep Plum) */
 .niche-canvas[data-niche="salon_belleza"] {
   color-scheme: light;
-  --niche-accent: #8A2B54;
-  --niche-accent-hover: #722144;
+  --niche-accent: #7D294D;
+  --niche-accent-hover: #65203E;
   --niche-accent-fg: #FFFFFF;
-  --niche-accent-soft: rgba(138, 43, 84, 0.08);
-  --niche-accent-soft-strong: rgba(138, 43, 84, 0.14);
-  --niche-accent-border: rgba(138, 43, 84, 0.46);
-  --niche-accent-border-subtle: rgba(138, 43, 84, 0.22);
-  --niche-accent-shadow: rgba(138, 43, 84, 0.22);
-  --niche-bg: #FBF7F8;
+  --niche-accent-soft: rgba(125, 41, 77, 0.07);
+  --niche-accent-soft-strong: rgba(125, 41, 77, 0.13);
+  --niche-accent-border: rgba(125, 41, 77, 0.42);
+  --niche-accent-border-subtle: rgba(125, 41, 77, 0.20);
+  --niche-accent-shadow: rgba(125, 41, 77, 0.14);
+  --niche-bg: #F9F7F6;
   --niche-surface: #FFFFFF;
-  --niche-surface-hover: #FCF7F9;
-  --niche-surface-subtle: #F4EBEE;
+  --niche-surface-hover: #F5F1F2;
+  --niche-surface-subtle: #EFEAE9;
   --niche-surface-strong: #FFFFFF;
-  --niche-text: #23141C;
-  --niche-text-secondary: #4A313D;
-  --niche-text-muted: #745B66;
-  --niche-border: rgba(138, 43, 84, 0.14);
-  --niche-border-strong: rgba(138, 43, 84, 0.28);
-  --niche-glow: rgba(196, 128, 157, 0.22);
-  --niche-shadow-card: 0 12px 30px -18px rgba(96, 28, 59, 0.16);
+  --niche-text: #1F151A;
+  --niche-text-secondary: #4A3740;
+  --niche-text-muted: #735E67;
+  --niche-border: rgba(31, 21, 26, 0.09);
+  --niche-border-strong: rgba(125, 41, 77, 0.24);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 3px rgba(31, 21, 26, 0.05);
   --niche-font-display: "Playfair Display", Georgia, serif;
   --niche-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --niche-radius-card: 1.125rem;
-  --niche-radius-inner: 0.875rem;
-  --niche-radius-btn: 0.875rem;
-  --niche-radius-slot: 0.75rem;
-  background-image:
-    radial-gradient(ellipse 80% 42% at 50% -10%, rgba(226, 179, 198, 0.30), transparent 62%),
-    radial-gradient(ellipse 55% 40% at 90% 90%, rgba(235, 206, 218, 0.28), transparent 65%);
-}
-
-/* 5. SPA & BIENESTAR — Light Botanical Sanctuary (Stone Linen + Deep Eucalyptus + Organic) */
-.niche-canvas[data-niche="spa_estetica"] {
-  color-scheme: light;
-  --niche-accent: #2A684C;
-  --niche-accent-hover: #21533C;
-  --niche-accent-fg: #FFFFFF;
-  --niche-accent-soft: rgba(42, 104, 76, 0.08);
-  --niche-accent-soft-strong: rgba(42, 104, 76, 0.15);
-  --niche-accent-border: rgba(42, 104, 76, 0.45);
-  --niche-accent-border-subtle: rgba(42, 104, 76, 0.22);
-  --niche-accent-shadow: rgba(42, 104, 76, 0.20);
-  --niche-bg: #F2F5F1;
-  --niche-surface: #FAFBF9;
-  --niche-surface-hover: #FFFFFF;
-  --niche-surface-subtle: #E7EEE6;
-  --niche-surface-strong: #FAFBF9;
-  --niche-text: #16241C;
-  --niche-text-secondary: #374D40;
-  --niche-text-muted: #596E61;
-  --niche-border: rgba(42, 104, 76, 0.14);
-  --niche-border-strong: rgba(42, 104, 76, 0.28);
-  --niche-glow: rgba(134, 197, 167, 0.26);
-  --niche-shadow-card: 0 12px 32px -20px rgba(22, 62, 42, 0.16);
-  --niche-font-display: "Fraunces", Georgia, serif;
-  --niche-font-body: "DM Sans", system-ui, sans-serif;
-  --niche-radius-card: 1.75rem;
-  --niche-radius-inner: 1.25rem;
-  --niche-radius-btn: 9999px;
-  --niche-radius-slot: 1.125rem;
-  background-image:
-    radial-gradient(ellipse 80% 44% at 85% -10%, rgba(164, 212, 188, 0.30), transparent 64%),
-    radial-gradient(ellipse 65% 45% at 10% 90%, rgba(196, 224, 206, 0.30), transparent 65%);
-}
-
-/* 6. CLINICA & SALUD — Light Precision Clinical (Sterile Snow + Clinical Cobalt + Swiss Grid) */
-.niche-canvas[data-niche="clinica_salud"] {
-  color-scheme: light;
-  --niche-accent: #0F62FE;
-  --niche-accent-hover: #0353E9;
-  --niche-accent-fg: #FFFFFF;
-  --niche-accent-soft: rgba(15, 98, 254, 0.08);
-  --niche-accent-soft-strong: rgba(15, 98, 254, 0.14);
-  --niche-accent-border: rgba(15, 98, 254, 0.48);
-  --niche-accent-border-subtle: rgba(15, 98, 254, 0.22);
-  --niche-accent-shadow: rgba(15, 98, 254, 0.22);
-  --niche-bg: #F4F8FC;
-  --niche-surface: #FFFFFF;
-  --niche-surface-hover: #F8FBFF;
-  --niche-surface-subtle: #EBF2FA;
-  --niche-surface-strong: #FFFFFF;
-  --niche-text: #0F1B2D;
-  --niche-text-secondary: #334763;
-  --niche-text-muted: #556982;
-  --niche-border: rgba(15, 43, 88, 0.11);
-  --niche-border-strong: rgba(15, 98, 254, 0.28);
-  --niche-glow: rgba(124, 196, 250, 0.25);
-  --niche-shadow-card: 0 8px 24px -16px rgba(15, 43, 88, 0.16);
-  --niche-font-display: "Manrope", system-ui, sans-serif;
-  --niche-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --niche-radius-card: 0.75rem;
+  --niche-radius-card: 0.875rem;
   --niche-radius-inner: 0.625rem;
   --niche-radius-btn: 0.625rem;
-  --niche-radius-slot: 0.5rem;
-  background-image:
-    radial-gradient(ellipse 75% 42% at 50% -12%, rgba(147, 197, 253, 0.24), transparent 62%);
+  --niche-radius-slot: 0.625rem;
+  background-image: none;
 }
 
-/* 7. FITNESS & PILATES — Dark Kinetic Performance (Carbon Asphalt + Electric Volt + Hard Angular) */
+/* 5. SPA & BIENESTAR — Light Botanical Sanctuary (Stone Linen + Deep Eucalyptus) */
+.niche-canvas[data-niche="spa_estetica"] {
+  color-scheme: light;
+  --niche-accent: #2D5C46;
+  --niche-accent-hover: #234937;
+  --niche-accent-fg: #FFFFFF;
+  --niche-accent-soft: rgba(45, 92, 70, 0.07);
+  --niche-accent-soft-strong: rgba(45, 92, 70, 0.13);
+  --niche-accent-border: rgba(45, 92, 70, 0.40);
+  --niche-accent-border-subtle: rgba(45, 92, 70, 0.20);
+  --niche-accent-shadow: rgba(45, 92, 70, 0.14);
+  --niche-bg: #F3F5F2;
+  --niche-surface: #FAFBF9;
+  --niche-surface-hover: #FFFFFF;
+  --niche-surface-subtle: #E9EFE8;
+  --niche-surface-strong: #FAFBF9;
+  --niche-text: #16221B;
+  --niche-text-secondary: #394C41;
+  --niche-text-muted: #5C6E63;
+  --niche-border: rgba(22, 34, 27, 0.09);
+  --niche-border-strong: rgba(45, 92, 70, 0.24);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 3px rgba(22, 34, 27, 0.05);
+  --niche-font-display: "Fraunces", Georgia, serif;
+  --niche-font-body: "DM Sans", system-ui, sans-serif;
+  --niche-radius-card: 1.25rem;
+  --niche-radius-inner: 0.875rem;
+  --niche-radius-btn: 9999px;
+  --niche-radius-slot: 0.875rem;
+  background-image: none;
+}
+
+/* 6. CLINICA & SALUD — Light Swiss Clinical (Crisp Snow + Slate Cobalt) */
+.niche-canvas[data-niche="clinica_salud"] {
+  color-scheme: light;
+  --niche-accent: #1A4D73;
+  --niche-accent-hover: #143C5A;
+  --niche-accent-fg: #FFFFFF;
+  --niche-accent-soft: rgba(26, 77, 115, 0.07);
+  --niche-accent-soft-strong: rgba(26, 77, 115, 0.13);
+  --niche-accent-border: rgba(26, 77, 115, 0.42);
+  --niche-accent-border-subtle: rgba(26, 77, 115, 0.20);
+  --niche-accent-shadow: rgba(26, 77, 115, 0.14);
+  --niche-bg: #F6F8FA;
+  --niche-surface: #FFFFFF;
+  --niche-surface-hover: #F8FAFC;
+  --niche-surface-subtle: #EDF1F5;
+  --niche-surface-strong: #FFFFFF;
+  --niche-text: #0F172A;
+  --niche-text-secondary: #334155;
+  --niche-text-muted: #64748B;
+  --niche-border: rgba(15, 23, 42, 0.09);
+  --niche-border-strong: rgba(26, 77, 115, 0.26);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --niche-font-display: "Manrope", system-ui, sans-serif;
+  --niche-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --niche-radius-card: 0.625rem;
+  --niche-radius-inner: 0.5rem;
+  --niche-radius-btn: 0.5rem;
+  --niche-radius-slot: 0.375rem;
+  background-image: none;
+}
+
+/* 7. FITNESS & PILATES — Dark Architectural Athletic (Matte Asphalt + Terracotta Ember) */
 .niche-canvas[data-niche="fitness_entrenamiento"] {
   color-scheme: dark;
-  --niche-accent: #C8F135;
-  --niche-accent-hover: #D6F85C;
-  --niche-accent-fg: #0A0D05;
-  --niche-accent-soft: rgba(200, 241, 53, 0.10);
-  --niche-accent-soft-strong: rgba(200, 241, 53, 0.18);
-  --niche-accent-border: rgba(200, 241, 53, 0.56);
-  --niche-accent-border-subtle: rgba(200, 241, 53, 0.28);
-  --niche-accent-shadow: rgba(200, 241, 53, 0.24);
-  --niche-bg: #0B0D0F;
-  --niche-surface: #14171B;
-  --niche-surface-hover: #1B2026;
-  --niche-surface-subtle: #0F1215;
-  --niche-surface-strong: #15191E;
-  --niche-text: #F5F7FA;
-  --niche-text-secondary: #CCD4DE;
-  --niche-text-muted: #8E99A8;
-  --niche-border: rgba(255, 255, 255, 0.10);
-  --niche-border-strong: rgba(200, 241, 53, 0.34);
-  --niche-glow: rgba(200, 241, 53, 0.14);
-  --niche-shadow-card: 0 16px 36px -22px rgba(0, 0, 0, 0.85);
+  --niche-accent: #D95D39;
+  --niche-accent-hover: #E56E4B;
+  --niche-accent-fg: #FFFFFF;
+  --niche-accent-soft: rgba(217, 93, 57, 0.11);
+  --niche-accent-soft-strong: rgba(217, 93, 57, 0.18);
+  --niche-accent-border: rgba(217, 93, 57, 0.50);
+  --niche-accent-border-subtle: rgba(217, 93, 57, 0.26);
+  --niche-accent-shadow: rgba(0, 0, 0, 0.35);
+  --niche-bg: #0D0E10;
+  --niche-surface: #15171A;
+  --niche-surface-hover: #1C1F24;
+  --niche-surface-subtle: #111316;
+  --niche-surface-strong: #171A1E;
+  --niche-text: #F4F5F6;
+  --niche-text-secondary: #C8CDD4;
+  --niche-text-muted: #8C939E;
+  --niche-border: rgba(255, 255, 255, 0.09);
+  --niche-border-strong: rgba(217, 93, 57, 0.32);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
   --niche-font-display: "Barlow Condensed", system-ui, sans-serif;
   --niche-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
   --niche-radius-card: 0.375rem;
@@ -327,35 +313,35 @@
   --niche-radius-slot: 0.25rem;
 }
 
-/* 8. TATUAJES & ARTE — Dark Underground Gallery (Matte Ink + Vermilion + Brutalist Square) */
+/* 8. TATUAJES & ARTE — Dark Monochrome Gallery (Gallery Charcoal + Raw Vermilion) */
 .niche-canvas[data-niche="tatuajes_arte"] {
   color-scheme: dark;
-  --niche-accent: #E85D4A;
-  --niche-accent-hover: #F27361;
+  --niche-accent: #C94D3B;
+  --niche-accent-hover: #D85E4C;
   --niche-accent-fg: #FFFFFF;
-  --niche-accent-soft: rgba(232, 93, 74, 0.11);
-  --niche-accent-soft-strong: rgba(232, 93, 74, 0.20);
-  --niche-accent-border: rgba(232, 93, 74, 0.58);
-  --niche-accent-border-subtle: rgba(232, 93, 74, 0.28);
-  --niche-accent-shadow: rgba(232, 93, 74, 0.26);
-  --niche-bg: #08080A;
-  --niche-surface: #121216;
-  --niche-surface-hover: #1A1A20;
-  --niche-surface-subtle: #0D0D10;
-  --niche-surface-strong: #141419;
-  --niche-text: #F3EFEA;
-  --niche-text-secondary: #D4CEC6;
-  --niche-text-muted: #98918B;
-  --niche-border: rgba(243, 239, 234, 0.12);
-  --niche-border-strong: rgba(232, 93, 74, 0.35);
-  --niche-glow: rgba(232, 93, 74, 0.15);
-  --niche-shadow-card: 0 18px 38px -22px rgba(0, 0, 0, 0.9);
+  --niche-accent-soft: rgba(201, 77, 59, 0.11);
+  --niche-accent-soft-strong: rgba(201, 77, 59, 0.18);
+  --niche-accent-border: rgba(201, 77, 59, 0.50);
+  --niche-accent-border-subtle: rgba(201, 77, 59, 0.26);
+  --niche-accent-shadow: rgba(0, 0, 0, 0.38);
+  --niche-bg: #0B0B0C;
+  --niche-surface: #131315;
+  --niche-surface-hover: #1B1B1F;
+  --niche-surface-subtle: #0F0F11;
+  --niche-surface-strong: #151518;
+  --niche-text: #F2EFEA;
+  --niche-text-secondary: #CCC7BF;
+  --niche-text-muted: #8F8A82;
+  --niche-border: rgba(242, 239, 234, 0.10);
+  --niche-border-strong: rgba(201, 77, 59, 0.32);
+  --niche-glow: transparent;
+  --niche-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
   --niche-font-display: "Bricolage Grotesque", system-ui, sans-serif;
   --niche-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --niche-radius-card: 0.15rem;
-  --niche-radius-inner: 0.15rem;
-  --niche-radius-btn: 0.15rem;
-  --niche-radius-slot: 0.15rem;
+  --niche-radius-card: 0.25rem;
+  --niche-radius-inner: 0.1875rem;
+  --niche-radius-btn: 0.25rem;
+  --niche-radius-slot: 0.1875rem;
 }
 
 .niche-canvas h1,
@@ -408,24 +394,22 @@
   );
 }
 
-/* Keeps owner/staff control-room panels dark while adopting each niche's signature accent & display font */
+/* Keeps owner/staff control-room panels dark, solid, and architectural (Linear/Cal.com craft) */
 .niche-canvas.niche-admin-dark {
   color-scheme: dark;
-  --niche-bg: #090B10;
-  --niche-surface: rgba(255, 255, 255, 0.045);
-  --niche-surface-hover: rgba(255, 255, 255, 0.08);
-  --niche-surface-subtle: rgba(0, 0, 0, 0.35);
-  --niche-surface-strong: rgba(16, 19, 28, 0.96);
-  --niche-text: #F4F5F7;
-  --niche-text-secondary: #D4D4D8;
-  --niche-text-muted: #A1A1AA;
-  --niche-border: rgba(255, 255, 255, 0.09);
-  --niche-border-strong: rgba(255, 255, 255, 0.16);
-  background-color: #090B10;
-  color: #F4F5F7;
-  background-image:
-    radial-gradient(ellipse 85% 48% at 50% -10%, var(--niche-glow), transparent 65%),
-    radial-gradient(ellipse 60% 42% at 92% 90%, rgba(255, 255, 255, 0.025), transparent 65%);
+  --niche-bg: #0B0C0E;
+  --niche-surface: #121418;
+  --niche-surface-hover: #181B21;
+  --niche-surface-subtle: #0F1115;
+  --niche-surface-strong: #15181E;
+  --niche-text: #F4F4F5;
+  --niche-text-secondary: #C8CDD5;
+  --niche-text-muted: #8E94A0;
+  --niche-border: rgba(255, 255, 255, 0.08);
+  --niche-border-strong: rgba(255, 255, 255, 0.15);
+  background-color: #0B0C0E;
+  color: #F4F4F5;
+  background-image: none;
 }
 
 .niche-canvas.niche-admin-dark[data-niche="salon_unas"] {
@@ -748,275 +732,181 @@
   will-change: transform, opacity;
 }
 
-/* Specular sweep on primary niche CTA buttons */
+/* Clean tactile CTA buttons — no specular sweep or neon glow */
 .niche-cta-btn {
   position: relative;
-  overflow: hidden;
-  box-shadow: 0 10px 28px -10px var(--niche-accent-shadow);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, opacity 150ms ease;
 }
 
-.niche-cta-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  transform: translate3d(-160%, 0, 0) skewX(-20deg);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.34),
-    transparent
-  );
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
+.niche-cta-btn:active {
+  transform: translateY(1px);
 }
 
-.niche-cta-btn:hover::after {
-  transform: translate3d(340%, 0, 0) skewX(-20deg);
-}
-
-/* Subtle niche glow on interactive slot buttons */
+/* Clean interactive slot buttons */
 .niche-slot-btn {
   position: relative;
-  overflow: hidden;
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
     color 150ms ease,
-    box-shadow 180ms ease;
+    transform 140ms ease;
 }
 
-.niche-slot-btn:hover {
-  box-shadow: 0 8px 22px -10px var(--niche-accent-shadow);
+.niche-slot-btn:active {
+  transform: scale(0.985);
 }
 
-/* --- Futuristic Commercial Landing Motion System (compositor-only) --- */
-
-@keyframes landingBeamSpin {
-  0% {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
-@keyframes landingLineSweep {
-  0% {
-    transform: translate3d(-120%, 0, 0);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(220%, 0, 0);
-    opacity: 0;
-  }
-}
-
-@keyframes landingOrbFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.22;
-  }
-  50% {
-    transform: translate3d(28px, -18px, 0) scale(1.09);
-    opacity: 0.34;
-  }
-}
-
-@keyframes landingOrbFloatReverse {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.14;
-  }
-  50% {
-    transform: translate3d(-24px, 16px, 0) scale(1.12);
-    opacity: 0.24;
-  }
-}
-
-@keyframes landingTextShimmer {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-@keyframes landingButtonSheen {
-  0% {
-    transform: translate3d(-150%, 0, 0) skewX(-22deg);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.75;
-  }
-  38% {
-    transform: translate3d(340%, 0, 0) skewX(-22deg);
-    opacity: 0;
-  }
-  100% {
-    transform: translate3d(340%, 0, 0) skewX(-22deg);
-    opacity: 0;
-  }
-}
-
-@keyframes landingLaserScan {
-  0% {
-    transform: translate3d(0, -10%, 0);
-    opacity: 0.2;
-  }
-  15% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(0, 420%, 0);
-    opacity: 0.2;
-  }
-}
-
-@keyframes landingGridDrift {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, 48px, 0);
-  }
-}
-
+/* --- Restrained Architectural Landing Primitives (Zero AI Clichés) --- */
 .landing-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 48px 48px;
-  animation: landingGridDrift 9s linear infinite;
-  will-change: transform;
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 64px 64px;
 }
 
-.landing-orb-primary {
-  animation: landingOrbFloat 11s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.landing-orb-secondary {
-  animation: landingOrbFloatReverse 14s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.landing-line-sweep {
-  animation: landingLineSweep 6.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  will-change: transform, opacity;
+.landing-orb-primary,
+.landing-orb-secondary,
+.landing-line-sweep,
+.landing-laser-beam,
+.landing-beam-rotor {
+  display: none !important;
 }
 
 .landing-shimmer-text {
-  background: linear-gradient(
-    110deg,
-    #F3D59B 0%,
-    #E5B96F 32%,
-    #FFF6E3 50%,
-    #D6A24C 68%,
-    #F3D59B 100%
-  );
-  background-size: 220% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: landingTextShimmer 6.5s ease-in-out infinite;
+  color: #C9A25B;
 }
 
 .landing-cta-futuristic {
   position: relative;
-  overflow: hidden;
-  box-shadow:
-    0 0 0 1px rgba(255, 241, 209, 0.24) inset,
-    0 14px 36px -12px rgba(229, 185, 111, 0.45);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease;
 }
 
-.landing-cta-futuristic::after {
+.landing-cta-futuristic:active {
+  transform: translateY(1px);
+}
+
+.landing-beam-shell {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: #121418;
+}
+
+/* Architectural elevated card — clean hairline border hover, no cursor spotlight */
+.spotlight-card {
+  position: relative;
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spotlight-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Tactile GPU-only micro-interactions (buttons, nav items, interactive cards) */
+.turno-pressable {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.turno-pressable:hover {
+  transform: translateY(-1px);
+}
+
+.turno-pressable:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.turno-nav-item {
+  position: relative;
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.turno-nav-item:active {
+  transform: scale(0.985);
+}
+
+/* Luxury WOW editorial hover & tactile micro-interactions (GPU-only, zero neon clutter) */
+.wow-card {
+  position: relative;
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wow-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--niche-border-strong, rgba(201, 162, 91, 0.34));
+  box-shadow: 0 18px 36px -22px rgba(0, 0, 0, 0.38);
+}
+
+.wow-card:active {
+  transform: translateY(-1px) scale(0.992);
+}
+
+.wow-media-frame {
+  overflow: hidden;
+}
+
+.wow-media-frame img {
+  transition: transform 720ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.wow-media-frame:hover img {
+  transform: scale(1.04);
+}
+
+.wow-cta {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    box-shadow 220ms ease;
+}
+
+.wow-cta::after {
   content: "";
   position: absolute;
   inset: 0;
-  width: 42%;
+  width: 38%;
+  transform: translate3d(-160%, 0, 0) skewX(-20deg);
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.48),
+    rgba(255, 255, 255, 0.22),
     transparent
   );
-  animation: landingButtonSheen 5.2s ease-in-out infinite;
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
 }
 
-/* Rotating precision border beam container (compositor transform only) */
-.landing-beam-shell {
-  position: relative;
-  overflow: hidden;
-  padding: 1px;
-  border-radius: 1.25rem;
-  background: rgba(255, 255, 255, 0.08);
+.wow-cta:hover::after {
+  transform: translate3d(340%, 0, 0) skewX(-20deg);
 }
 
-.landing-beam-rotor {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 190%;
-  aspect-ratio: 1 / 1;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    transparent 285deg,
-    rgba(229, 185, 111, 0.25) 315deg,
-    rgba(255, 243, 214, 0.92) 342deg,
-    rgba(229, 185, 111, 0.35) 356deg,
-    transparent 360deg
-  );
-  animation: landingBeamSpin 7.5s linear infinite;
-  will-change: transform;
-  pointer-events: none;
+.wow-cta:hover {
+  transform: translateY(-1.5px);
 }
 
-.landing-laser-beam {
-  animation: landingLaserScan 2.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform, opacity;
+.wow-cta:active {
+  transform: translateY(0) scale(0.98);
 }
 
-/* Interactive cursor-tracked spotlight card */
-.spotlight-card {
-  position: relative;
-  overflow: hidden;
-}
-
-.spotlight-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    420px circle at var(--spot-x, -260px) var(--spot-y, -260px),
-    rgba(229, 185, 111, 0.14),
-    rgba(229, 185, 111, 0.03) 45%,
-    transparent 70%
-  );
-  opacity: 0;
-  transition: opacity 220ms ease;
-  pointer-events: none;
-}
-
-.spotlight-card:hover::before {
-  opacity: 1;
+.niche-slot-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--niche-accent-border);
 }
 
 @media (prefers-reduced-motion: reduce) {

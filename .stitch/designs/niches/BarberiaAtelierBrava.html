@@ -1,0 +1,316 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atelier Brava â€” BarberÃ­a de Autor en Madrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Oswald:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-barber-bg text-barber-ink font-jakarta antialiased selection:bg-barber-accent selection:text-barber-bg">
+  <div class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="border-b border-barber-border bg-barber-bg sticky top-0 z-30">
+      <div class="max-w-template mx-auto px-12 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-6">
+          <a href="#" class="font-barber-display text-2xl tracking-[0.18em] uppercase text-barber-ink">
+            ATELIER BRAVA
+          </a>
+          <span class="h-4 w-px bg-barber-border"></span>
+          <span class="font-mono text-xs tracking-widest uppercase text-barber-muted">C/ Almirante 14 Â· Madrid</span>
+        </div>
+
+        <nav class="flex items-center gap-10">
+          <a href="#servicios" class="text-xs uppercase tracking-[0.16em] text-barber-muted hover:text-barber-ink transition-colors">Carta de Servicios</a>
+          <a href="#maestros" class="text-xs uppercase tracking-[0.16em] text-barber-muted hover:text-barber-ink transition-colors">Maestros</a>
+          <a href="#reserva" class="text-xs uppercase tracking-[0.16em] text-barber-muted hover:text-barber-ink transition-colors">Horarios</a>
+          <a href="#reserva" class="bg-barber-accent text-barber-bg px-6 py-2.5 rounded-barber font-barber-display text-sm uppercase tracking-[0.14em] font-medium hover:opacity-90 transition-opacity">
+            Reservar SillÃ³n
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Asymmetric Editorial Split Hero -->
+      <section class="border-b border-barber-border">
+        <div class="max-w-template mx-auto px-12 py-16 grid grid-cols-12 gap-12 items-stretch">
+          <!-- Left Editorial Column (7 cols) -->
+          <div class="col-span-7 flex flex-col justify-between py-4">
+            <div class="flex flex-col gap-6">
+              <div class="flex items-center gap-4">
+                <span class="font-mono text-xs uppercase tracking-widest text-barber-accent tabular-nums">EST. 2018 Â· JUSTICIA</span>
+                <span class="flex-1 h-px bg-barber-accent/40"></span>
+              </div>
+
+              <h1 class="font-barber-display text-7xl leading-none uppercase tracking-tight text-barber-ink text-balance">
+                Oficio clÃ¡sico.<br>
+                <span class="text-barber-accent">PrecisiÃ³n</span> a navaja.
+              </h1>
+
+              <p class="text-base leading-relaxed text-barber-muted max-w-prose text-pretty">
+                SastrerÃ­a capilar masculina en el corazÃ³n de Madrid. Trabajamos con toallas calientes de eucalipto, navaja japonesa de hoja intercambiable y aceites botÃ¡nicos prensados en frÃ­o, sin prisas ni turnos encadenados.
+              </p>
+            </div>
+
+            <!-- Brass Hairline Rule & Key Facts -->
+            <div class="pt-10 flex flex-col gap-8">
+              <div class="h-px w-full bg-barber-accent/45"></div>
+              <div class="grid grid-cols-3 gap-8">
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-mono text-xs uppercase tracking-widest text-barber-muted">Horario Continuo</span>
+                  <span class="font-mono text-sm text-barber-ink tabular-nums">MARâ€“SÃB Â· 10:00â€“21:00</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-mono text-xs uppercase tracking-widest text-barber-muted">PrÃ³ximo Hueco</span>
+                  <span class="font-mono text-sm text-barber-accent tabular-nums">HOY Â· 17:30 H</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-mono text-xs uppercase tracking-widest text-barber-muted">CortesÃ­a</span>
+                  <span class="text-sm text-barber-ink">Espresso o Bourbon</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Photography Column (5 cols) -->
+          <div class="col-span-5 relative">
+            <div class="border border-barber-border rounded-barber overflow-hidden bg-barber-surface h-full min-h-[540px] relative">
+              <img src="../../images/barber_hero.jpg" alt="Interior arquitectÃ³nico de Atelier Brava con sillÃ³n de cuero y latÃ³n cepillado" class="w-full h-full object-cover">
+              <div class="absolute inset-x-0 bottom-0 p-5 bg-barber-bg/90 border-t border-barber-border flex items-center justify-between">
+                <span class="font-mono text-xs uppercase tracking-widest text-barber-ink">SalÃ³n Principal Â· 4 Sillones</span>
+                <span class="font-mono text-xs text-barber-accent tabular-nums">40.4219Â° N</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Service Menu + Master Barber Selector Split -->
+      <section id="servicios" class="border-b border-barber-border">
+        <div class="max-w-template mx-auto px-12 py-20 grid grid-cols-12 gap-14">
+          <!-- Left: Clean Service Menu (7 cols) -->
+          <div class="col-span-7 flex flex-col gap-8">
+            <div class="flex items-baseline justify-between border-b border-barber-accent/40 pb-4">
+              <h2 class="font-barber-display text-4xl uppercase tracking-wide text-barber-ink">Carta de Servicios</h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-barber-muted">Selecciona un ritual</span>
+            </div>
+
+            <div id="service-list" class="flex flex-col divide-y divide-barber-border border-b border-barber-border">
+              <button type="button" data-service="Corte ClÃ¡sico & Navaja" data-duration="45 MIN" data-price="38 â‚¬" class="service-row text-left py-6 px-4 -mx-4 rounded-barber bg-barber-surface-elevated border border-barber-accent/50 transition-colors flex items-start justify-between gap-8">
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center gap-3">
+                    <span class="font-barber-display text-xl uppercase tracking-wide text-barber-ink">Corte ClÃ¡sico &amp; Navaja</span>
+                    <span class="font-mono text-[11px] uppercase tracking-widest px-2 py-0.5 rounded-barber border border-barber-accent text-barber-accent">Firma</span>
+                  </div>
+                  <p class="text-sm text-barber-muted max-w-lg">DiagnÃ³stico morfolÃ³gico, corte a tijera y mÃ¡quina, perfilado de contornos a navaja y lavado tonificante.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-barber-accent tabular-nums">38 â‚¬</span>
+                  <span class="font-mono text-xs text-barber-muted tabular-nums">45 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-service="Ritual de Barba & Toalla Caliente" data-duration="35 MIN" data-price="32 â‚¬" class="service-row text-left py-6 px-4 -mx-4 rounded-barber border border-transparent hover:bg-barber-surface transition-colors flex items-start justify-between gap-8">
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-barber-display text-xl uppercase tracking-wide text-barber-ink">Ritual de Barba &amp; Toalla Caliente</span>
+                  <p class="text-sm text-barber-muted max-w-lg">DiseÃ±o simÃ©trico, doble vaporizaciÃ³n con toalla de eucalipto, afeitado de pÃ³mulos y bÃ¡lsamo de cedro.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-barber-ink tabular-nums">32 â‚¬</span>
+                  <span class="font-mono text-xs text-barber-muted tabular-nums">35 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-service="Experiencia Brava Completa" data-duration="75 MIN" data-price="65 â‚¬" class="service-row text-left py-6 px-4 -mx-4 rounded-barber border border-transparent hover:bg-barber-surface transition-colors flex items-start justify-between gap-8">
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-barber-display text-xl uppercase tracking-wide text-barber-ink">Experiencia Brava Completa</span>
+                  <p class="text-sm text-barber-muted max-w-lg">Corte de autor mÃ¡s ritual completo de barba, exfoliaciÃ³n facial con carbÃ³n activo y masaje craneal.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-barber-ink tabular-nums">65 â‚¬</span>
+                  <span class="font-mono text-xs text-barber-muted tabular-nums">75 MIN</span>
+                </div>
+              </button>
+
+              <button type="button" data-service="Afeitado Tradicional Imperial" data-duration="40 MIN" data-price="34 â‚¬" class="service-row text-left py-6 px-4 -mx-4 rounded-barber border border-transparent hover:bg-barber-surface transition-colors flex items-start justify-between gap-8">
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-barber-display text-xl uppercase tracking-wide text-barber-ink">Afeitado Tradicional Imperial</span>
+                  <p class="text-sm text-barber-muted max-w-lg">Espuma batida en bol de cerÃ¡mica, doble pasada a contrapelo y piedra de alumbre con lociÃ³n frÃ­a.</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="font-mono text-lg text-barber-ink tabular-nums">34 â‚¬</span>
+                  <span class="font-mono text-xs text-barber-muted tabular-nums">40 MIN</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Master Barber Selector (5 cols) -->
+          <div id="maestros" class="col-span-5 flex flex-col gap-8">
+            <div class="flex items-baseline justify-between border-b border-barber-border pb-4">
+              <h2 class="font-barber-display text-4xl uppercase tracking-wide text-barber-ink">Maestros</h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-barber-muted">Elige sillÃ³n</span>
+            </div>
+
+            <div id="barber-list" class="flex flex-col gap-4">
+              <button type="button" data-barber="Mateo VÃ¡zquez" class="barber-card text-left p-4 rounded-barber bg-barber-surface-elevated border border-barber-accent transition-colors flex items-center gap-5">
+                <img src="../../images/barber_mateo.jpg" alt="Mateo VÃ¡zquez, Maestro Barbero Fundador" class="w-16 h-16 rounded-barber object-cover border border-barber-border shrink-0">
+                <div class="flex-1 flex flex-col gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-barber-display text-lg uppercase tracking-wide text-barber-ink">Mateo VÃ¡zquez</span>
+                    <span class="font-mono text-xs text-barber-accent tabular-nums">14 AÃ‘OS EXP.</span>
+                  </div>
+                  <span class="text-xs text-barber-muted">Fundador Â· Especialista en tijera clÃ¡sica y navaja</span>
+                </div>
+              </button>
+
+              <button type="button" data-barber="NicolÃ¡s Serrano" class="barber-card text-left p-4 rounded-barber bg-barber-surface border border-barber-border hover:border-barber-accent/60 transition-colors flex items-center gap-5">
+                <img src="../../images/barber_nicolas.jpg" alt="NicolÃ¡s Serrano, Maestro de Barba" class="w-16 h-16 rounded-barber object-cover border border-barber-border shrink-0">
+                <div class="flex-1 flex flex-col gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-barber-display text-lg uppercase tracking-wide text-barber-ink">NicolÃ¡s Serrano</span>
+                    <span class="font-mono text-xs text-barber-muted tabular-nums">11 AÃ‘OS EXP.</span>
+                  </div>
+                  <span class="text-xs text-barber-muted">Senior Barber Â· GeometrÃ­a de barba y afeitado</span>
+                </div>
+              </button>
+
+              <button type="button" data-barber="Rodrigo BeltrÃ¡n" class="barber-card text-left p-4 rounded-barber bg-barber-surface border border-barber-border hover:border-barber-accent/60 transition-colors flex items-center gap-5">
+                <img src="../../images/barber_rodrigo.jpg" alt="Rodrigo BeltrÃ¡n, Barbero Editorial" class="w-16 h-16 rounded-barber object-cover border border-barber-border shrink-0">
+                <div class="flex-1 flex flex-col gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-barber-display text-lg uppercase tracking-wide text-barber-ink">Rodrigo BeltrÃ¡n</span>
+                    <span class="font-mono text-xs text-barber-muted tabular-nums">7 AÃ‘OS EXP.</span>
+                  </div>
+                  <span class="text-xs text-barber-muted">Estilista Â· Textura contemporÃ¡nea y degradados</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instant Time-Slot Booking Bar -->
+      <section id="reserva" class="bg-barber-surface border-b border-barber-border">
+        <div class="max-w-template mx-auto px-12 py-12 flex flex-col gap-8">
+          <div class="flex items-center justify-between">
+            <div class="flex flex-col gap-1">
+              <span class="font-mono text-xs uppercase tracking-widest text-barber-accent">Reserva Directa Â· Jueves 24 Dic</span>
+              <h2 class="font-barber-display text-3xl uppercase tracking-wide text-barber-ink">Horas disponibles hoy</h2>
+            </div>
+            <div class="flex items-center gap-6 font-mono text-xs text-barber-muted">
+              <span>SERVICIO: <strong id="summary-service" class="text-barber-ink font-medium">Corte ClÃ¡sico &amp; Navaja</strong></span>
+              <span>MAESTRO: <strong id="summary-barber" class="text-barber-ink font-medium">Mateo VÃ¡zquez</strong></span>
+              <span>TOTAL: <strong id="summary-price" class="text-barber-accent font-medium tabular-nums">38 â‚¬ Â· 45 MIN</strong></span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-8 pt-2 border-t border-barber-border">
+            <div id="slot-list" class="flex items-center gap-3 flex-wrap pt-4">
+              <button type="button" data-slot="16:30" class="slot-btn font-mono text-sm px-5 py-3 rounded-barber border border-barber-border bg-barber-bg text-barber-ink hover:border-barber-accent transition-colors tabular-nums">16:30</button>
+              <button type="button" data-slot="17:30" class="slot-btn font-mono text-sm px-5 py-3 rounded-barber border border-barber-accent bg-barber-accent text-barber-bg font-medium transition-colors tabular-nums">17:30</button>
+              <button type="button" data-slot="18:15" class="slot-btn font-mono text-sm px-5 py-3 rounded-barber border border-barber-border bg-barber-bg text-barber-ink hover:border-barber-accent transition-colors tabular-nums">18:15</button>
+              <button type="button" data-slot="19:00" class="slot-btn font-mono text-sm px-5 py-3 rounded-barber border border-barber-border bg-barber-bg text-barber-ink hover:border-barber-accent transition-colors tabular-nums">19:00</button>
+              <button type="button" data-slot="19:45" class="slot-btn font-mono text-sm px-5 py-3 rounded-barber border border-barber-border bg-barber-bg text-barber-ink hover:border-barber-accent transition-colors tabular-nums">19:45</button>
+              <button type="button" data-slot="20:15" class="slot-btn font-mono text-sm px-5 py-3 rounded-barber border border-barber-border bg-barber-bg text-barber-ink hover:border-barber-accent transition-colors tabular-nums">20:15</button>
+            </div>
+
+            <div class="pt-4 flex items-center gap-4 shrink-0">
+              <span id="booking-confirm-msg" class="font-mono text-xs text-barber-accent hidden">SillÃ³n reservado a las <span id="confirmed-time">17:30</span>.</span>
+              <button id="confirm-booking-btn" type="button" class="bg-barber-accent text-barber-bg px-8 py-3.5 rounded-barber font-barber-display text-base uppercase tracking-[0.14em] font-medium hover:opacity-90 transition-opacity flex items-center gap-3">
+                <span>Confirmar Cita</span>
+                <span class="material-symbols-outlined text-lg">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-barber-bg">
+      <div class="max-w-template mx-auto px-12 py-8 flex items-center justify-between font-mono text-xs text-barber-muted">
+        <span>ATELIER BRAVA Â· MADRID</span>
+        <span>C/ ALMIRANTE 14, 28004 Â· +34 910 482 190</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let selectedService = 'Corte ClÃ¡sico & Navaja';
+      let selectedPrice = '38 â‚¬';
+      let selectedDuration = '45 MIN';
+      let selectedBarber = 'Mateo VÃ¡zquez';
+      let selectedSlot = '17:30';
+
+      const summaryService = document.getElementById('summary-service');
+      const summaryBarber = document.getElementById('summary-barber');
+      const summaryPrice = document.getElementById('summary-price');
+      const confirmMsg = document.getElementById('booking-confirm-msg');
+      const confirmedTime = document.getElementById('confirmed-time');
+
+      document.querySelectorAll('.service-row').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.service-row').forEach((el) => {
+            el.classList.remove('bg-barber-surface-elevated', 'border-barber-accent/50');
+            el.classList.add('border-transparent');
+          });
+          btn.classList.add('bg-barber-surface-elevated', 'border-barber-accent/50');
+          btn.classList.remove('border-transparent');
+
+          selectedService = btn.dataset.service;
+          selectedPrice = btn.dataset.price;
+          selectedDuration = btn.dataset.duration;
+          summaryService.textContent = selectedService;
+          summaryPrice.textContent = `${selectedPrice} Â· ${selectedDuration}`;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.barber-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.barber-card').forEach((el) => {
+            el.classList.remove('bg-barber-surface-elevated', 'border-barber-accent');
+            el.classList.add('bg-barber-surface', 'border-barber-border');
+          });
+          btn.classList.add('bg-barber-surface-elevated', 'border-barber-accent');
+          btn.classList.remove('bg-barber-surface', 'border-barber-border');
+
+          selectedBarber = btn.dataset.barber;
+          summaryBarber.textContent = selectedBarber;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.slot-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.slot-btn').forEach((el) => {
+            el.classList.remove('border-barber-accent', 'bg-barber-accent', 'text-barber-bg', 'font-medium');
+            el.classList.add('border-barber-border', 'bg-barber-bg', 'text-barber-ink');
+          });
+          btn.classList.add('border-barber-accent', 'bg-barber-accent', 'text-barber-bg', 'font-medium');
+          btn.classList.remove('border-barber-border', 'bg-barber-bg', 'text-barber-ink');
+
+          selectedSlot = btn.dataset.slot;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('confirm-booking-btn').addEventListener('click', () => {
+        confirmedTime.textContent = selectedSlot;
+        confirmMsg.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
+

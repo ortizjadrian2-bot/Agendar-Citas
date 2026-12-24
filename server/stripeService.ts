@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { PaymentVerificationError } from './paymentVerifierService';
+import { getServerState, scheduleStatePersist } from './stateStore';
 
 const STRIPE_API_BASE = 'https://api.stripe.com/v1';
 const STRIPE_REQUEST_TIMEOUT_MS = 18_000;
@@ -18,8 +19,10 @@ interface CachedStripeSessionRecord {
   metadata?: StripeSessionMetadata;
 }
 
-// Authoritative server-side cache updated by verified Stripe webhooks and direct Stripe API polling
-const stripeSessionCache = new Map<string, CachedStripeSessionRecord>();
+// Authoritative server-side cache updated by verified Stripe webhooks and direct Stripe API polling (persisted)
+const stripeSessionCache = new Map<string, CachedStripeSessionRecord>(
+  Object.entries(getServerState().stripeSessions) as unknown as [string, CachedStripeSessionRecord][]
+);
 const MAX_CACHED_SESSIONS = 2000;
 
 function getConfiguredEnv(name: string): string | null {
@@ -58,11 +61,17 @@ function resolveSafeReturnOrigin(fallbackOrigin?: string): string {
 }
 
 function cacheStripeRecord(record: CachedStripeSessionRecord): void {
+  const persisted = getServerState();
   if (stripeSessionCache.size >= MAX_CACHED_SESSIONS) {
     const oldest = stripeSessionCache.keys().next().value;
-    if (oldest) stripeSessionCache.delete(oldest);
+    if (oldest) {
+      stripeSessionCache.delete(oldest);
+      delete persisted.stripeSessions[oldest];
+    }
   }
   stripeSessionCache.set(record.sessionId, record);
+  persisted.stripeSessions[record.sessionId] = record as unknown as Record<string, unknown>;
+  scheduleStatePersist();
 }
 
 function formatGatewayRef(sessionId: string): string {

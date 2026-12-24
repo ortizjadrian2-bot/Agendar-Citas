@@ -1,0 +1,411 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turno â€” Panel de DueÃ±o (Agenda y Finanzas)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen antialiased">
+
+  <div class="flex min-h-screen">
+    <!-- Left 240px Sidebar -->
+    <aside class="w-sidebar shrink-0 bg-surface-container border-r border-outline min-h-screen flex flex-col justify-between">
+      <div class="flex flex-col">
+        <!-- Workspace Identity -->
+        <div class="h-16 px-5 border-b border-outline flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-xs bg-primary" aria-hidden="true"></span>
+            <div class="flex flex-col">
+              <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Atelier Brava</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Plan Estudio</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant text-body-lg" aria-hidden="true">unfold_more</span>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="MenÃº del negocio" class="p-3 flex flex-col gap-1">
+          <a href="#agenda" class="flex items-center justify-between px-3 py-2.5 rounded-sm bg-surface-container-high text-on-surface border border-outline">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">calendar_today</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Agenda</span>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">18</span>
+          </a>
+
+          <a href="#mensajes" class="flex items-center justify-between px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">chat_bubble_outline</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md">Mensajes</span>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">3</span>
+          </a>
+
+          <a href="#finanzas" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">payments</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Finanzas</span>
+          </a>
+
+          <a href="#clientes" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">group</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Clientes</span>
+          </a>
+
+          <a href="#equipo" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">badge</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Equipo</span>
+          </a>
+
+          <a href="#plantilla" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">web</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Plantilla Web</span>
+          </a>
+
+          <a href="#ajustes" class="flex items-center gap-2.5 px-3 py-2.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">settings</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Ajustes</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Owner Profile -->
+      <div class="p-4 border-t border-outline flex items-center gap-3">
+        <div class="w-8 h-8 rounded-sm bg-brass-tint border border-outline flex items-center justify-center text-primary font-mono text-mono-sm">MS</div>
+        <div class="flex flex-col">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Mateo Silva</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">DueÃ±o Â· Barbero</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Operational Header -->
+      <header class="h-16 px-6 border-b border-outline bg-surface flex items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Agenda del dÃ­a</h1>
+          <div class="flex items-center bg-surface-container border border-outline rounded-sm">
+            <button type="button" aria-label="DÃ­a anterior" class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface border-r border-outline">
+              <span class="material-symbols-outlined text-body-lg">chevron_left</span>
+            </button>
+            <span data-design-text-token="mono-sm" class="px-3.5 font-mono text-mono-sm text-on-surface tabular-nums">Jue, 24 Dic 2026</span>
+            <button type="button" aria-label="DÃ­a siguiente" class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface border-l border-outline">
+              <span class="material-symbols-outlined text-body-lg">chevron_right</span>
+            </button>
+          </div>
+          <button type="button" class="min-h-[36px] px-3 rounded-sm bg-surface-container-high border border-outline text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change">Hoy</button>
+        </div>
+
+        <button
+          data-component-id="button-with-icon"
+          data-component-type="button"
+          data-component-variant="with-icon"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-sm bg-primary text-on-primary hover:bg-primary-hover active:translate-y-px transition-colors duration-state-change"
+        >
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">+ Nueva cita</span>
+        </button>
+      </header>
+
+      <!-- 4-Column Hairline-Divided KPI Strip -->
+      <section aria-label="MÃ©tricas del dÃ­a" class="grid grid-cols-4 divide-x divide-outline bg-surface-container border-b border-outline">
+        <div class="px-6 py-4 flex flex-col gap-1">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Ingresos del dÃ­a</span>
+          <div class="flex items-center justify-between gap-2">
+            <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">R$ 1.840,00</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sage tabular-nums">+14%</span>
+          </div>
+        </div>
+        <div class="px-6 py-4 flex flex-col gap-1">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Citas confirmadas</span>
+          <div class="flex items-center justify-between gap-2">
+            <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">18 / 22</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">4 libres</span>
+          </div>
+        </div>
+        <div class="px-6 py-4 flex flex-col gap-1">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">SeÃ±ales validadas</span>
+          <div class="flex items-center justify-between gap-2">
+            <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">R$ 540,00</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage">Pix / Stripe</span>
+          </div>
+        </div>
+        <div class="px-6 py-4 flex flex-col gap-1">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">OcupaciÃ³n</span>
+          <div class="flex items-center justify-between gap-2">
+            <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-surface tabular-nums">84%</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">3 sillas</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Schedule Timeline + Right Detail Drawer -->
+      <div class="flex-1 flex min-h-0">
+        <!-- Daily Schedule Timeline -->
+        <main class="flex-1 p-6 overflow-x-auto">
+          <div class="bg-surface-container border border-outline rounded-md overflow-hidden">
+            <!-- Stylist Columns Header -->
+            <div class="grid grid-cols-[80px_1fr_1fr_1fr] bg-surface-container-high border-b border-outline">
+              <div class="px-3 py-3 border-r border-outline">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Hora</span>
+              </div>
+              <div class="px-4 py-3 border-r border-outline flex items-center justify-between">
+                <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Mateo Silva</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">7 citas</span>
+              </div>
+              <div class="px-4 py-3 border-r border-outline flex items-center justify-between">
+                <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Lucas Ferreira</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">6 citas</span>
+              </div>
+              <div class="px-4 py-3 flex items-center justify-between">
+                <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">SofÃ­a Mendes</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">5 citas</span>
+              </div>
+            </div>
+
+            <!-- Timeline Rows -->
+            <div class="divide-y divide-outline">
+              <!-- 09:00 Row -->
+              <div class="grid grid-cols-[80px_1fr_1fr_1fr] min-h-[108px]">
+                <div class="px-3 py-3 border-r border-outline">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">09:00</span>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs bg-surface-container-high border border-outline border-l-2 border-l-sage flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Thiago Almeida</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">09:00â€“09:45</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Corte ClÃ¡sico</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-sage-tint text-sage font-label text-label-sm">SeÃ±al Pix validada</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs bg-surface-container-high border border-outline border-l-2 border-l-sage flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Bruno Ribeiro</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">09:15â€“09:45</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Barba Tradicional</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-sage-tint text-sage font-label text-label-sm">SeÃ±al Pix validada</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-2">
+                  <div class="h-full p-3 rounded-xs border border-dashed border-outline flex items-center justify-center">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Disponible</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 10:00 Row (Active Selected Appointment) -->
+              <div class="grid grid-cols-[80px_1fr_1fr_1fr] min-h-[116px]">
+                <div class="px-3 py-3 border-r border-outline">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">10:00</span>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs bg-brass-tint border border-primary border-l-2 border-l-primary flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Rafael Costa</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">10:00â€“10:45</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Corte &amp; Perfilado</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-sage-tint text-sage font-label text-label-sm">SeÃ±al Pix validada</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs bg-surface-container-high border border-outline border-l-2 border-l-amber flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Diego Martins</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">10:00â€“10:45</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Corte Degradado</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-amber-tint text-amber font-label text-label-sm">RetenciÃ³n 10 min</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-2">
+                  <div class="h-full p-3 rounded-xs bg-surface-container-high border border-outline border-l-2 border-l-sage flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Valeria GÃ³mez</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">10:00â€“11:00</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">DiseÃ±o de Cejas</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-sage-tint text-sage font-label text-label-sm">Stripe pagado</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 11:00 Row -->
+              <div class="grid grid-cols-[80px_1fr_1fr_1fr] min-h-[108px]">
+                <div class="px-3 py-3 border-r border-outline">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">11:00</span>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs bg-surface-container-high border border-outline border-l-2 border-l-sage flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">AndrÃ© Oliveira</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">11:00â€“11:35</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Corte Tijera</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-sage-tint text-sage font-label text-label-sm">SeÃ±al Pix validada</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs border border-dashed border-outline flex items-center justify-center">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Disponible</span>
+                  </div>
+                </div>
+                <div class="p-2">
+                  <div class="h-full p-3 rounded-xs bg-surface-container-high border border-outline border-l-2 border-l-sage flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Juliana Pires</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">11:15â€“12:00</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">HidrataciÃ³n Capilar</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-sage-tint text-sage font-label text-label-sm">SeÃ±al Pix validada</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 12:00 Row -->
+              <div class="grid grid-cols-[80px_1fr_1fr_1fr] min-h-[108px]">
+                <div class="px-3 py-3 border-r border-outline">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">12:00</span>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs bg-input-fill border border-outline flex items-center justify-center">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Bloqueo almuerzo Â· 12:00â€“13:00</span>
+                  </div>
+                </div>
+                <div class="p-2 border-r border-outline">
+                  <div class="h-full p-3 rounded-xs bg-surface-container-high border border-outline border-l-2 border-l-sage flex flex-col justify-between gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <span data-design-text-token="title-md" class="font-body text-title-md text-on-surface">Felipe Souza</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">12:00â€“12:45</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Corte &amp; Barba</span>
+                      <span class="px-2 py-0.5 rounded-xs bg-sage-tint text-sage font-label text-label-sm">SeÃ±al Pix validada</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-2">
+                  <div class="h-full p-3 rounded-xs bg-input-fill border border-outline flex items-center justify-center">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Bloqueo almuerzo Â· 12:00â€“13:00</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <!-- Right Quick Detail Drawer -->
+        <aside aria-label="Detalle de cita seleccionada" class="w-[340px] shrink-0 bg-surface-container border-l border-outline p-6 flex flex-col justify-between gap-6">
+          <div class="flex flex-col gap-6">
+            <div class="flex items-start justify-between gap-3 pb-4 border-b border-outline">
+              <div class="flex flex-col gap-1">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Cita seleccionada</span>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Rafael Costa</h2>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">10:00 â€“ 10:45 Â· 45 min</span>
+              </div>
+              <button
+                data-component-id="button-icon"
+                data-component-type="button"
+                data-component-variant="icon"
+                type="button"
+                aria-label="Cerrar detalle"
+                class="w-8 h-8 rounded-sm bg-surface-container-high border border-outline flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+              >
+                <span class="material-symbols-outlined text-body-md">close</span>
+              </button>
+            </div>
+
+            <!-- Service & Staff Info -->
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Servicio</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Corte &amp; Perfilado</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Profesional</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Mateo Silva</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">WhatsApp</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">+55 11 98412-3309</span>
+              </div>
+            </div>
+
+            <!-- Deposit Verification Card -->
+            <div class="p-4 rounded-md bg-input-fill border border-outline flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span
+                  data-component-id="badge-success"
+                  data-component-type="badge"
+                  data-component-variant="success"
+                  role="status"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-sage-tint text-sage border border-outline"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full bg-sage" aria-hidden="true"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">SeÃ±al Pix validada</span>
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">#PX-98412</span>
+              </div>
+              <div class="pt-2 border-t border-outline flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">SeÃ±al pagada</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-sage tabular-nums">R$ 25,50</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Saldo en local</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">R$ 59,50</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Client Note -->
+            <div class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Nota del cliente</span>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant bg-input-fill border border-outline rounded-sm p-3">
+                Prefiere navaja tradicional en el contorno y sin bÃ¡lsamo con aroma fuerte.
+              </p>
+            </div>
+          </div>
+
+          <!-- Drawer Actions -->
+          <div class="flex flex-col gap-2.5 pt-4 border-t border-outline">
+            <button type="button" class="w-full min-h-[44px] rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Cobrar saldo R$ 59,50</span>
+            </button>
+            <button type="button" class="w-full min-h-[44px] rounded-sm bg-surface-container-high text-on-surface border border-outline hover:border-outline-strong font-label text-label-lg transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Reprogramar cita</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+

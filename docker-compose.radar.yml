@@ -1,0 +1,19 @@
+# Levanta gosom/google-maps-scraper como motor gratuito de alta velocidad para el Radar de Turno 2.
+# Uso:
+#   docker compose -f docker-compose.radar.yml up -d
+# Luego agrega en tu archivo .env:
+#   GOSOM_SCRAPER_URL=http://127.0.0.1:8080
+
+services:
+  gosom-maps-scraper:
+    image: gosom/google-maps-scraper:latest
+    container_name: turno-gosom-radar
+    ports:
+      - "8080:8080"
+    command: ["-web", "-data-folder", "/gmapsdata", "-addr", ":8080"]
+    volumes:
+      - gosom_data:/gmapsdata
+    restart: unless-stopped
+
+volumes:
+  gosom_data:

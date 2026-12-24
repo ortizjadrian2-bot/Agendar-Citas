@@ -1,0 +1,278 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Santuario Botanica â€” Spa &amp; Bienestar en Madrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-spa-bg text-spa-ink font-sans-clean antialiased selection:bg-spa-accent selection:text-spa-surface">
+  <div class="min-h-screen flex flex-col">
+    <!-- Botanical Header -->
+    <header class="border-b border-spa-border bg-spa-bg/95 sticky top-0 z-30">
+      <div class="max-w-template mx-auto px-16 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-6">
+          <a href="#" class="font-spa-display text-2xl font-normal tracking-tight text-spa-ink">
+            Santuario Botanica
+          </a>
+          <span class="h-4 w-px bg-spa-border"></span>
+          <span class="font-mono text-xs uppercase tracking-widest text-spa-muted">El Viso Â· Madrid</span>
+        </div>
+
+        <nav class="flex items-center gap-10">
+          <a href="#rituales" class="text-sm text-spa-muted hover:text-spa-ink transition-colors">Rituales</a>
+          <a href="#terapeutas" class="text-sm text-spa-muted hover:text-spa-ink transition-colors">Terapeutas</a>
+          <a href="#reserva" class="bg-spa-accent text-spa-surface px-7 py-2.5 rounded-full text-sm font-medium hover:opacity-90 transition-opacity">
+            Reservar Pausa
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Serene Botanical Spa Hero -->
+      <section class="border-b border-spa-border">
+        <div class="max-w-template mx-auto px-16 py-20 grid grid-cols-12 gap-16 items-center">
+          <div class="col-span-6 flex flex-col gap-8">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-px bg-spa-accent"></span>
+              <span class="font-mono text-xs uppercase tracking-widest text-spa-accent">Hidroterapia &amp; Fitoterapia</span>
+            </div>
+
+            <h1 class="font-spa-display text-6xl leading-none font-normal text-spa-ink text-balance">
+              Silencio mineral y <em class="italic text-spa-accent font-normal">calma botÃ¡nica</em>.
+            </h1>
+
+            <p class="text-base leading-relaxed text-spa-muted max-w-prose text-pretty">
+              Un refugio urbano de piedra travertino, vapor de eucalipto y masajes lentos con aceites esenciales destilados en frÃ­o. Sesiones espaciadas para que nunca coincidas con otro visitante en recepciÃ³n.
+            </p>
+
+            <div class="flex items-center gap-6 pt-2">
+              <a href="#reserva" class="bg-spa-accent text-spa-surface px-8 py-3.5 rounded-full text-sm font-medium hover:opacity-90 transition-opacity inline-flex items-center gap-2.5">
+                <span>Reservar Ritual</span>
+                <span class="material-symbols-outlined text-base">arrow_forward</span>
+              </a>
+              <a href="#rituales" class="border border-spa-border bg-spa-surface text-spa-ink px-7 py-3.5 rounded-full text-sm font-medium hover:border-spa-accent transition-colors">
+                Explorar Carta
+              </a>
+            </div>
+
+            <div class="pt-6 border-t border-spa-border grid grid-cols-3 gap-6">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-spa-muted">Circuito Termal</span>
+                <span class="text-sm text-spa-ink">Incluido 30 min</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-spa-muted">InfusiÃ³n</span>
+                <span class="text-sm text-spa-ink">TÃ© Blanco &amp; Salvia</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-spa-muted">PrÃ³xima SesiÃ³n</span>
+                <span class="font-mono text-sm text-spa-accent tabular-nums">HOY Â· 17:15</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-6">
+            <div class="rounded-spa overflow-hidden border border-spa-border bg-spa-surface p-3">
+              <img src="../../images/spa_hero.jpg" alt="Poza termal de piedra travertino con ramas de eucalipto y luz de maÃ±ana" class="w-full h-[540px] object-cover rounded-2xl">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tranquil Ritual Menu + Therapist Selector + Calm Reservation Card -->
+      <section id="rituales" class="border-b border-spa-border">
+        <div class="max-w-template mx-auto px-16 py-20 grid grid-cols-12 gap-14 items-start">
+          <!-- Left: Tranquil Ritual Menu & Therapists (7 cols) -->
+          <div class="col-span-7 flex flex-col gap-12">
+            <div class="flex flex-col gap-6">
+              <div class="flex items-baseline justify-between border-b border-spa-border pb-4">
+                <h2 class="font-spa-display text-4xl font-normal text-spa-ink">Carta de Rituales</h2>
+                <span class="font-mono text-xs uppercase tracking-widest text-spa-muted">DuraciÃ³n &amp; Tarifa</span>
+              </div>
+
+              <div class="flex flex-col gap-3">
+                <button type="button" data-ritual="InmersiÃ³n Eucalipto & Piedras Calientes" data-duration="75 MIN" data-price="115 â‚¬" class="spa-ritual text-left p-6 rounded-spa bg-spa-surface border border-spa-accent transition-colors flex items-start justify-between gap-8">
+                  <div class="flex flex-col gap-1.5">
+                    <h3 class="font-spa-display text-2xl text-spa-ink">InmersiÃ³n Eucalipto &amp; Piedras Calientes</h3>
+                    <p class="text-sm text-spa-muted">Masaje descontracturante lento con basalto volcÃ¡nico tibio y esencia pura de eucalipto azul.</p>
+                  </div>
+                  <div class="flex flex-col items-end gap-1 shrink-0">
+                    <span class="font-mono text-lg text-spa-accent tabular-nums">115 â‚¬</span>
+                    <span class="font-mono text-xs text-spa-muted tabular-nums">75 MIN</span>
+                  </div>
+                </button>
+
+                <button type="button" data-ritual="Drenaje BotÃ¡nico & OsteopatÃ­a Craneal" data-duration="60 MIN" data-price="95 â‚¬" class="spa-ritual text-left p-6 rounded-spa bg-spa-surface border border-spa-border hover:border-spa-accent transition-colors flex items-start justify-between gap-8">
+                  <div class="flex flex-col gap-1.5">
+                    <h3 class="font-spa-display text-2xl text-spa-ink">Drenaje BotÃ¡nico &amp; OsteopatÃ­a Craneal</h3>
+                    <p class="text-sm text-spa-muted">LiberaciÃ³n miofascial cervical y craneal combinada con drenaje linfÃ¡tico de rostro y cuello.</p>
+                  </div>
+                  <div class="flex flex-col items-end gap-1 shrink-0">
+                    <span class="font-mono text-lg text-spa-ink tabular-nums">95 â‚¬</span>
+                    <span class="font-mono text-xs text-spa-muted tabular-nums">60 MIN</span>
+                  </div>
+                </button>
+
+                <button type="button" data-ritual="Ritual Silencio Completo en Suite" data-duration="110 MIN" data-price="165 â‚¬" class="spa-ritual text-left p-6 rounded-spa bg-spa-surface border border-spa-border hover:border-spa-accent transition-colors flex items-start justify-between gap-8">
+                  <div class="flex flex-col gap-1.5">
+                    <h3 class="font-spa-display text-2xl text-spa-ink">Ritual Silencio Completo en Suite</h3>
+                    <p class="text-sm text-spa-muted">ExfoliaciÃ³n con sal marina de Ibiza, baÃ±o privado de inmersiÃ³n y masaje envolvente integral.</p>
+                  </div>
+                  <div class="flex flex-col items-end gap-1 shrink-0">
+                    <span class="font-mono text-lg text-spa-ink tabular-nums">165 â‚¬</span>
+                    <span class="font-mono text-xs text-spa-muted tabular-nums">110 MIN</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Therapist Selector -->
+            <div id="terapeutas" class="flex flex-col gap-5">
+              <div class="flex items-baseline justify-between border-b border-spa-border pb-3">
+                <h3 class="font-spa-display text-2xl text-spa-ink">Terapeuta</h3>
+                <span class="font-mono text-xs uppercase tracking-widest text-spa-muted">Elige especialista</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-5">
+                <button type="button" data-therapist="Elena Morales" class="spa-therapist text-left p-4 rounded-spa bg-spa-surface border border-spa-accent flex items-center gap-4 transition-colors">
+                  <img src="../../images/spa_therapist_1.jpg" alt="Elena Morales, Terapeuta HolÃ­stica" class="w-16 h-16 rounded-full object-cover border border-spa-border shrink-0">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-spa-display text-lg text-spa-ink">Elena Morales</span>
+                    <span class="text-xs text-spa-muted">Terapia holÃ­stica &amp; aromaterapia</span>
+                  </div>
+                </button>
+
+                <button type="button" data-therapist="Javier DomÃ­nguez" class="spa-therapist text-left p-4 rounded-spa bg-spa-surface border border-spa-border hover:border-spa-accent flex items-center gap-4 transition-colors">
+                  <img src="../../images/spa_therapist_2.jpg" alt="Javier DomÃ­nguez, OsteÃ³pata" class="w-16 h-16 rounded-full object-cover border border-spa-border shrink-0">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-spa-display text-lg text-spa-ink">Javier DomÃ­nguez</span>
+                    <span class="text-xs text-spa-muted">OsteopatÃ­a &amp; descarga profunda</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Calm Reservation Card (5 cols) -->
+          <aside id="reserva" class="col-span-5 bg-spa-surface border border-spa-border rounded-spa p-8 flex flex-col gap-6">
+            <div class="flex flex-col gap-1 border-b border-spa-border pb-4">
+              <span class="font-mono text-xs uppercase tracking-widest text-spa-accent">Tu Pausa Privada</span>
+              <h3 class="font-spa-display text-3xl text-spa-ink">Reserva tu sesiÃ³n</h3>
+            </div>
+
+            <div class="flex flex-col gap-3 text-sm">
+              <div class="flex items-center justify-between py-2 border-b border-spa-border">
+                <span class="text-spa-muted">Ritual</span>
+                <span id="spa-summary-ritual" class="font-medium text-spa-ink text-right">InmersiÃ³n Eucalipto &amp; Piedras</span>
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-spa-border">
+                <span class="text-spa-muted">Terapeuta</span>
+                <span id="spa-summary-therapist" class="font-medium text-spa-ink">Elena Morales</span>
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-spa-border">
+                <span class="text-spa-muted">DuraciÃ³n y tarifa</span>
+                <span id="spa-summary-meta" class="font-mono text-spa-accent tabular-nums">115 â‚¬ Â· 75 MIN</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <span class="font-mono text-xs uppercase tracking-widest text-spa-muted">Horarios disponibles Â· Hoy</span>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" data-time="17:15" class="spa-slot font-mono text-xs py-3 rounded-full border border-spa-accent bg-spa-accent text-spa-surface tabular-nums">17:15</button>
+                <button type="button" data-time="18:30" class="spa-slot font-mono text-xs py-3 rounded-full border border-spa-border text-spa-ink hover:border-spa-accent tabular-nums">18:30</button>
+                <button type="button" data-time="19:45" class="spa-slot font-mono text-xs py-3 rounded-full border border-spa-border text-spa-ink hover:border-spa-accent tabular-nums">19:45</button>
+              </div>
+            </div>
+
+            <button id="spa-confirm-btn" type="button" class="w-full bg-spa-accent text-spa-surface py-4 rounded-full text-sm font-medium hover:opacity-90 transition-opacity">
+              Confirmar Reserva
+            </button>
+            <p id="spa-confirm-msg" class="font-mono text-xs text-spa-accent text-center hidden">
+              Suite preparada para las <span id="spa-confirm-time">17:15</span> con <span id="spa-confirm-therapist">Elena Morales</span>.
+            </p>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-spa-bg">
+      <div class="max-w-template mx-auto px-16 py-8 flex items-center justify-between font-mono text-xs text-spa-muted">
+        <span>SANTUARIO BOTANICA Â· MADRID</span>
+        <span>C/ SERRANO 114, EL VISO Â· +34 910 622 410</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let chosenTherapist = 'Elena Morales';
+      let chosenTime = '17:15';
+      const sumRitual = document.getElementById('spa-summary-ritual');
+      const sumTherapist = document.getElementById('spa-summary-therapist');
+      const sumMeta = document.getElementById('spa-summary-meta');
+      const confirmMsg = document.getElementById('spa-confirm-msg');
+      const confirmTime = document.getElementById('spa-confirm-time');
+      const confirmTherapist = document.getElementById('spa-confirm-therapist');
+
+      document.querySelectorAll('.spa-ritual').forEach((card) => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.spa-ritual').forEach((c) => {
+            c.classList.remove('border-spa-accent');
+            c.classList.add('border-spa-border');
+          });
+          card.classList.add('border-spa-accent');
+          card.classList.remove('border-spa-border');
+          sumRitual.textContent = card.dataset.ritual;
+          sumMeta.textContent = `${card.dataset.price} Â· ${card.dataset.duration}`;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.spa-therapist').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.spa-therapist').forEach((b) => {
+            b.classList.remove('border-spa-accent');
+            b.classList.add('border-spa-border');
+          });
+          btn.classList.add('border-spa-accent');
+          btn.classList.remove('border-spa-border');
+          chosenTherapist = btn.dataset.therapist;
+          sumTherapist.textContent = chosenTherapist;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.spa-slot').forEach((slot) => {
+        slot.addEventListener('click', () => {
+          document.querySelectorAll('.spa-slot').forEach((s) => {
+            s.classList.remove('border-spa-accent', 'bg-spa-accent', 'text-spa-surface');
+            s.classList.add('border-spa-border', 'text-spa-ink');
+          });
+          slot.classList.add('border-spa-accent', 'bg-spa-accent', 'text-spa-surface');
+          slot.classList.remove('border-spa-border', 'text-spa-ink');
+          chosenTime = slot.dataset.time;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('spa-confirm-btn').addEventListener('click', () => {
+        confirmTime.textContent = chosenTime;
+        confirmTherapist.textContent = chosenTherapist;
+        confirmMsg.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
+

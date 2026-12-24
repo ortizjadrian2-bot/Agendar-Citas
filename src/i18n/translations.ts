@@ -162,7 +162,7 @@ export const PAYMENT_POLICY_META: Record<
     percent_deposit: {
       title: 'Porcentagem do total',
       desc: 'Cobra uma porcentagem do valor total dos serviços escolhidos para confirmar.',
-      short: '% de sinal',
+      short: 'Sinal %',
     },
   },
 };
@@ -719,6 +719,8 @@ export const TRANSLATIONS = {
         queueTitle: (count: number) =>
           count === 1 ? '1 pago pendiente de revisión' : `${count} pagos pendientes de revisión`,
         queueSubtitle: 'La IA analizó el comprobante y reservó el espacio hasta que confirmes.',
+        queueSubtitleUnpaid:
+          'El cliente guardó el horario y todavía no pagó el anticipo. Acuerda el pago por WhatsApp y confirma.',
         approveBtn: 'Aprobar pago y confirmar',
         rejectBtn: 'Rechazar y liberar',
         viewReceiptBtn: 'Ver comprobante',
@@ -769,6 +771,11 @@ export const TRANSLATIONS = {
       paymentDueNowNoShow: 'Garantía No-Show (solo si no asistes)',
       paymentBalanceAtVenue: 'Resto a pagar en el local',
       choosePaymentMethod: 'Elige tu método de pago',
+      paymentMissingConfigTitle: 'Pago en línea todavía no configurado',
+      paymentMissingConfigDesc:
+        'Este negocio todavía no cargó su cuenta o clave para recibir el anticipo. Escríbele por WhatsApp para acordar el pago.',
+      paymentMissingConfigWhatsapp: 'Escribir al negocio por WhatsApp',
+      paymentMissingConfigSaveBtn: 'Guardar mi cita y pagar después',
       payAndLockBtn: (amount: string) => `Pagar ${amount} y bloquear cita`,
       authorizeAndLockBtn: (amount: string) => `Autorizar ${amount} y bloquear cita`,
       processingPayment: 'Validando pago y bloqueando horario...',
@@ -827,6 +834,9 @@ export const TRANSLATIONS = {
         copiedMagicBtn: '¡Link Mágico copiado!',
         backToBooking: 'Volver a la página de reservas',
         pendingKicker: 'Comprobante enviado · Horario apartado',
+        pendingPaymentKicker: 'Cita guardada · Pago pendiente',
+        pendingPaymentBanner:
+          'Tu horario quedó reservado. El negocio te contactará por WhatsApp para coordinar el pago del anticipo.',
         pendingGreeting: (firstName: string) => `¡Gracias, ${firstName}!`,
         pendingBanner:
           'Tu comprobante fue recibido y tu horario quedó apartado mientras el negocio confirma el pago en 1 toque.',
@@ -984,7 +994,7 @@ export const TRANSLATIONS = {
     nav: {
       ariaLabel: 'Navegação rápida de teste',
       create: 'Criar',
-      admin: 'Chefe',
+      admin: 'Painel',
       booking: 'Agendar',
       magic: 'Meu Horário',
     },
@@ -1027,7 +1037,7 @@ export const TRANSLATIONS = {
       whatsappLabel: 'WhatsApp do negócio',
       whatsappCountryAria: 'Código do país',
       whatsappNumberPlaceholder: '11 98765-4321',
-      pinLabel: 'PIN do Chefe (4 dígitos)',
+      pinLabel: 'PIN do Dono (4 dígitos)',
       categoryLabel: 'Ramo ou especialidade',
       categoryPlaceholder: 'Barbearia, Unhas, Fisioterapia...',
       addressLabel: 'Endereço curto (opcional)',
@@ -1075,7 +1085,7 @@ export const TRANSLATIONS = {
       errors: {
         nameRequired: 'Digite o nome do seu negócio para continuar.',
         whatsappRequired: 'Informe um número de WhatsApp válido (mínimo 8 dígitos).',
-        pinRequired: 'Seu PIN do chefe deve ter exatamente 4 números.',
+        pinRequired: 'Seu PIN do dono deve ter exatamente 4 números.',
         professionalRequired: 'Adicione pelo menos um nome de profissional ou desative a opção.',
         serviceNameRequired: 'Digite o nome do serviço.',
         priceInvalid: 'Informe um valor válido.',
@@ -1090,7 +1100,7 @@ export const TRANSLATIONS = {
         title: (name: string) => `${name} já está recebendo agendamentos`,
         summary: (pin: string, hours: number) =>
           `Guarde seus dois acessos. Seu PIN de administrador é ${pin} e sua política permite cancelar até ${hours} horas antes.`,
-        adminTitle: 'Painel do Chefe',
+        adminTitle: 'Painel do Dono',
         adminHint: 'Apenas para você',
         openAdmin: 'Abrir painel',
         clientTitle: 'Link para Clientes',
@@ -1106,9 +1116,9 @@ export const TRANSLATIONS = {
     },
     admin: {
       title: 'Painel de Acesso',
-      enterPinSubtitle: 'Digite seu PIN de chefe ou profissional',
+      enterPinSubtitle: 'Digite seu PIN de dono ou profissional',
       pinWrong: 'PIN incorreto. Tente novamente.',
-      pinDemoHint: 'Chefe:',
+      pinDemoHint: 'Dono:',
       clearPin: 'Limpar',
       backspaceAria: 'Apagar dígito',
       viewPublic: 'Ver página',
@@ -1157,7 +1167,7 @@ export const TRANSLATIONS = {
             ? `${pros} ${pros === 1 ? 'profissional ativo' : 'profissionais ativos'} · Comissões e PIN`
             : 'Ative profissionais, comissões e PIN',
         settingsTitle: 'Estilo, capa e PIN',
-        settingsSub: 'Capa, dados do negócio e PIN do chefe',
+        settingsSub: 'Capa, dados do negócio e PIN do dono',
         notificationsTitle: 'Notificações e som',
         notificationsSubActive: (toneLabel: string, vib: boolean) =>
           `Som ativo (${toneLabel})${vib ? ' · Vibração' : ''}`,
@@ -1266,7 +1276,7 @@ export const TRANSLATIONS = {
         prefix: 'Agendou:',
         client: 'Cliente (link de agendamento)',
         clientShort: 'Cliente (link)',
-        owner: 'Chefe',
+        owner: 'Dono',
         professional: (name: string) => `${name} (profissional)`,
         professionalShort: (name: string) => name,
       },
@@ -1447,7 +1457,7 @@ export const TRANSLATIONS = {
       settingsProfileTitle: 'Dados do negócio e PIN',
       settingsProfileDesc: 'Atualize o nome exibido, endereço curto, fuso horário ou seu PIN de 4 dígitos.',
       settingsTimezoneLabel: 'Fuso horário do negócio',
-      settingsPinLabel: 'PIN do Chefe (4 dígitos)',
+      settingsPinLabel: 'PIN do Dono (4 dígitos)',
       settingsSaveProfileBtn: 'Salvar alterações',
       settingsPinInvalid: 'O PIN deve ter exatamente 4 números.',
       newServiceTitle: 'Novo serviço',
@@ -1512,6 +1522,8 @@ export const TRANSLATIONS = {
         queueTitle: (count: number) =>
           count === 1 ? '1 pagamento aguardando revisão' : `${count} pagamentos aguardando revisão`,
         queueSubtitle: 'A IA auditou o comprovante e segurou o horário até sua confirmação.',
+        queueSubtitleUnpaid:
+          'O cliente guardou o horário e ainda não pagou o sinal. Combine o pagamento pelo WhatsApp e confirme.',
         approveBtn: 'Aprovar pagamento e confirmar',
         rejectBtn: 'Recusar e liberar',
         viewReceiptBtn: 'Ver comprovante',
@@ -1562,6 +1574,11 @@ export const TRANSLATIONS = {
       paymentDueNowNoShow: 'Garantia No-Show (só em caso de falta)',
       paymentBalanceAtVenue: 'Restante a pagar no local',
       choosePaymentMethod: 'Escolha a forma de pagamento',
+      paymentMissingConfigTitle: 'Pagamento online ainda não configurado',
+      paymentMissingConfigDesc:
+        'Este negócio ainda não cadastrou a conta ou a chave para receber o sinal. Fale com o negócio pelo WhatsApp para combinar o pagamento.',
+      paymentMissingConfigWhatsapp: 'Falar com o negócio pelo WhatsApp',
+      paymentMissingConfigSaveBtn: 'Guardar meu horário e pagar depois',
       payAndLockBtn: (amount: string) => `Pagar ${amount} e bloquear horário`,
       authorizeAndLockBtn: (amount: string) => `Autorizar ${amount} e bloquear horário`,
       processingPayment: 'Validando pagamento e bloqueando horário...',
@@ -1621,6 +1638,9 @@ export const TRANSLATIONS = {
         copiedMagicBtn: 'Link Mágico copiado!',
         backToBooking: 'Voltar para a página de agendamento',
         pendingKicker: 'Comprovante enviado · Horário reservado',
+        pendingPaymentKicker: 'Horário guardado · Pagamento pendente',
+        pendingPaymentBanner:
+          'Seu horário ficou reservado. O negócio vai falar com você pelo WhatsApp para combinar o pagamento do sinal.',
         pendingGreeting: (firstName: string) => `Obrigado, ${firstName}!`,
         pendingBanner:
           'Recebemos seu comprovante e seguramos seu horário enquanto o negócio confirma o pagamento em 1 toque.',

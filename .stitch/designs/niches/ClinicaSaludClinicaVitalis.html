@@ -1,0 +1,298 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClÃ­nica Vitalis â€” Medicina Preventiva &amp; Especialidades</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-clinica-bg text-clinica-ink font-sans-clean antialiased selection:bg-clinica-accent selection:text-clinica-surface">
+  <div class="min-h-screen flex flex-col">
+    <!-- Swiss Clinical Header -->
+    <header class="border-b border-clinica-border bg-clinica-surface sticky top-0 z-30">
+      <div class="max-w-template mx-auto px-12 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-6">
+          <a href="#" class="font-clinica-display text-xl font-bold tracking-tight text-clinica-ink uppercase">
+            ClÃ­nica Vitalis
+          </a>
+          <span class="h-4 w-px bg-clinica-border"></span>
+          <span class="font-mono text-xs uppercase tracking-widest text-clinica-muted">Centro MÃ©dico Â· Madrid</span>
+        </div>
+
+        <nav class="flex items-center gap-8">
+          <a href="#equipo" class="text-sm text-clinica-muted hover:text-clinica-ink transition-colors">Cuadro MÃ©dico</a>
+          <a href="#consultas" class="text-sm text-clinica-muted hover:text-clinica-ink transition-colors">Especialidades</a>
+          <a href="#cita" class="bg-clinica-accent text-clinica-surface px-6 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity">
+            Pedir Cita Online
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- High-Trust Swiss Grid Hero -->
+      <section class="border-b border-clinica-border bg-clinica-surface">
+        <div class="max-w-template mx-auto grid grid-cols-12">
+          <!-- Left Clinical Column (6 cols) -->
+          <div class="col-span-6 p-12 border-r border-clinica-border flex flex-col justify-between gap-10">
+            <div class="flex flex-col gap-6">
+              <div class="flex items-center justify-between border-b border-clinica-border pb-3">
+                <span class="font-mono text-xs uppercase tracking-widest text-clinica-accent">REG. SANITARIO CS-14820</span>
+                <span class="font-mono text-xs text-clinica-muted tabular-nums">DIAGNÃ“STICO INTEGRAL</span>
+              </div>
+
+              <h1 class="font-clinica-display text-5xl leading-tight font-semibold tracking-tight text-clinica-ink text-balance">
+                Medicina de precisiÃ³n con tiempo real para cada paciente.
+              </h1>
+
+              <p class="text-base leading-relaxed text-clinica-muted max-w-prose text-pretty">
+                Consultas mÃ©dicas de 40 minutos sin listas de espera, ecografÃ­a clÃ­nica en el acto y coordinaciÃ³n directa entre medicina interna, cardiologÃ­a preventiva y fisioterapia avanzada.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-3 border-t border-clinica-border pt-6 gap-6">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-clinica-muted">Tiempo Consulta</span>
+                <span class="font-mono text-sm font-medium text-clinica-ink tabular-nums">40 MIN MÃN.</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-clinica-muted">Informes</span>
+                <span class="font-mono text-sm font-medium text-clinica-ink tabular-nums">&lt; 24 HORAS</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-xs uppercase text-clinica-muted">PrÃ³xima Cita</span>
+                <span class="font-mono text-sm font-medium text-clinica-accent tabular-nums">HOY Â· 16:20</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Architectural Daylight Photo (6 cols) -->
+          <div class="col-span-6 p-12 flex items-center">
+            <div class="w-full border border-clinica-border overflow-hidden">
+              <img src="../../images/clinica_hero.jpg" alt="RecepciÃ³n arquitectÃ³nica de ClÃ­nica Vitalis con luz natural y madera clara" class="w-full h-[440px] object-cover">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Specialty & Doctor Credentials Strip -->
+      <section id="equipo" class="border-b border-clinica-border bg-clinica-bg">
+        <div class="max-w-template mx-auto px-12 py-12 flex flex-col gap-6">
+          <div class="flex items-center justify-between">
+            <h2 class="font-clinica-display text-2xl font-semibold text-clinica-ink">Cuadro MÃ©dico Titular</h2>
+            <span class="font-mono text-xs uppercase tracking-widest text-clinica-muted">Selecciona facultativo</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-6">
+            <button type="button" data-doctor="Dra. Carmen Vallejo" class="clinica-doc text-left bg-clinica-surface border border-clinica-accent p-6 flex items-center gap-6 transition-colors">
+              <img src="../../images/clinica_doc_1.jpg" alt="Dra. Carmen Vallejo, Medicina Interna" class="w-20 h-20 object-cover border border-clinica-border shrink-0">
+              <div class="flex-1 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-4">
+                  <h3 class="font-clinica-display text-lg font-semibold text-clinica-ink">Dra. Carmen Vallejo</h3>
+                  <span class="font-mono text-xs text-clinica-accent tabular-nums">COL. 28/49102</span>
+                </div>
+                <span class="text-sm text-clinica-muted">Medicina Interna &amp; CardiologÃ­a Preventiva</span>
+                <span class="font-mono text-xs text-clinica-muted pt-1">Hospital Universitario La Paz Â· 16 aÃ±os exp.</span>
+              </div>
+            </button>
+
+            <button type="button" data-doctor="Dr. Miguel Ãngel Prieto" class="clinica-doc text-left bg-clinica-surface border border-clinica-border hover:border-clinica-accent p-6 flex items-center gap-6 transition-colors">
+              <img src="../../images/clinica_doc_2.jpg" alt="Dr. Miguel Ãngel Prieto, TraumatologÃ­a" class="w-20 h-20 object-cover border border-clinica-border shrink-0">
+              <div class="flex-1 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-4">
+                  <h3 class="font-clinica-display text-lg font-semibold text-clinica-ink">Dr. Miguel Ãngel Prieto</h3>
+                  <span class="font-mono text-xs text-clinica-muted tabular-nums">COL. 28/53819</span>
+                </div>
+                <span class="text-sm text-clinica-muted">TraumatologÃ­a Deportiva &amp; EcografÃ­a MusculoesquelÃ©tica</span>
+                <span class="font-mono text-xs text-clinica-muted pt-1">ClÃ­nica Universidad de Navarra Â· 14 aÃ±os exp.</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Structured Consultation List + Instant Slot Picker -->
+      <section id="consultas" class="border-b border-clinica-border bg-clinica-surface">
+        <div class="max-w-template mx-auto grid grid-cols-12">
+          <!-- Consultation Table List (7 cols) -->
+          <div class="col-span-7 p-12 border-r border-clinica-border flex flex-col gap-6">
+            <div class="flex items-baseline justify-between border-b border-clinica-border pb-4">
+              <h2 class="font-clinica-display text-2xl font-semibold text-clinica-ink">Consultas y Pruebas</h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-clinica-muted">Tarifas Transparentes</span>
+            </div>
+
+            <div class="flex flex-col divide-y divide-clinica-border border-b border-clinica-border">
+              <button type="button" data-consult="Primera Consulta Medicina Interna" data-duration="45 MIN" data-fee="110 â‚¬" class="clinica-consult text-left py-5 px-4 -mx-4 bg-clinica-surface-tint border-l-2 border-clinica-accent flex items-center justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-1">
+                  <span class="font-clinica-display text-base font-semibold text-clinica-ink">Primera Consulta Medicina Interna</span>
+                  <span class="text-xs text-clinica-muted">Historia clÃ­nica completa, exploraciÃ³n y electrocardiograma basal.</span>
+                </div>
+                <div class="flex items-center gap-6 shrink-0">
+                  <span class="font-mono text-xs text-clinica-muted tabular-nums">45 MIN</span>
+                  <span class="font-mono text-base font-medium text-clinica-accent tabular-nums">110 â‚¬</span>
+                </div>
+              </button>
+
+              <button type="button" data-consult="Chequeo Preventivo CardiometabÃ³lico" data-duration="60 MIN" data-fee="185 â‚¬" class="clinica-consult text-left py-5 px-4 -mx-4 hover:bg-clinica-bg border-l-2 border-transparent flex items-center justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-1">
+                  <span class="font-clinica-display text-base font-semibold text-clinica-ink">Chequeo Preventivo CardiometabÃ³lico</span>
+                  <span class="text-xs text-clinica-muted">AnalÃ­tica avanzada, ecocardiograma Doppler y plan nutricional clÃ­nico.</span>
+                </div>
+                <div class="flex items-center gap-6 shrink-0">
+                  <span class="font-mono text-xs text-clinica-muted tabular-nums">60 MIN</span>
+                  <span class="font-mono text-base font-medium text-clinica-ink tabular-nums">185 â‚¬</span>
+                </div>
+              </button>
+
+              <button type="button" data-consult="Consulta TraumatologÃ­a + EcografÃ­a" data-duration="40 MIN" data-fee="125 â‚¬" class="clinica-consult text-left py-5 px-4 -mx-4 hover:bg-clinica-bg border-l-2 border-transparent flex items-center justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-1">
+                  <span class="font-clinica-display text-base font-semibold text-clinica-ink">Consulta TraumatologÃ­a + EcografÃ­a</span>
+                  <span class="text-xs text-clinica-muted">ValoraciÃ³n articular y estudio ecogrÃ¡fico dinÃ¡mico en la misma visita.</span>
+                </div>
+                <div class="flex items-center gap-6 shrink-0">
+                  <span class="font-mono text-xs text-clinica-muted tabular-nums">40 MIN</span>
+                  <span class="font-mono text-base font-medium text-clinica-ink tabular-nums">125 â‚¬</span>
+                </div>
+              </button>
+
+              <button type="button" data-consult="Fisioterapia Invasiva & ReadaptaciÃ³n" data-duration="50 MIN" data-fee="75 â‚¬" class="clinica-consult text-left py-5 px-4 -mx-4 hover:bg-clinica-bg border-l-2 border-transparent flex items-center justify-between gap-6 transition-colors">
+                <div class="flex flex-col gap-1">
+                  <span class="font-clinica-display text-base font-semibold text-clinica-ink">Fisioterapia Invasiva &amp; ReadaptaciÃ³n</span>
+                  <span class="text-xs text-clinica-muted">Tratamiento ecoguiado de tendinopatÃ­as y pauta de carga progresiva.</span>
+                </div>
+                <div class="flex items-center gap-6 shrink-0">
+                  <span class="font-mono text-xs text-clinica-muted tabular-nums">50 MIN</span>
+                  <span class="font-mono text-base font-medium text-clinica-ink tabular-nums">75 â‚¬</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Instant Appointment Slot Picker (5 cols) -->
+          <aside id="cita" class="col-span-5 p-12 bg-clinica-bg flex flex-col justify-between gap-6">
+            <div class="flex flex-col gap-5">
+              <div class="flex flex-col gap-1 border-b border-clinica-border pb-4">
+                <span class="font-mono text-xs uppercase tracking-widest text-clinica-accent">Cita Directa Â· Hoy 24 Dic</span>
+                <h3 class="font-clinica-display text-2xl font-semibold text-clinica-ink">Confirmar Consulta</h3>
+              </div>
+
+              <div class="bg-clinica-surface border border-clinica-border p-4 flex flex-col gap-2 text-sm">
+                <div class="flex justify-between">
+                  <span class="text-clinica-muted">Facultativo</span>
+                  <span id="clinica-sum-doc" class="font-medium text-clinica-ink">Dra. Carmen Vallejo</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-clinica-muted">Consulta</span>
+                  <span id="clinica-sum-consult" class="font-medium text-clinica-ink text-right">Primera Consulta Medicina Interna</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-clinica-muted">Honorarios</span>
+                  <span id="clinica-sum-fee" class="font-mono text-clinica-accent tabular-nums">110 â‚¬ Â· 45 MIN</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2.5">
+                <span class="font-mono text-xs uppercase tracking-widest text-clinica-muted">Horarios disponibles</span>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" data-time="16:20" class="clinica-slot font-mono text-xs py-2.5 border border-clinica-accent bg-clinica-accent text-clinica-surface tabular-nums">16:20</button>
+                  <button type="button" data-time="17:10" class="clinica-slot font-mono text-xs py-2.5 border border-clinica-border bg-clinica-surface text-clinica-ink hover:border-clinica-accent tabular-nums">17:10</button>
+                  <button type="button" data-time="18:00" class="clinica-slot font-mono text-xs py-2.5 border border-clinica-border bg-clinica-surface text-clinica-ink hover:border-clinica-accent tabular-nums">18:00</button>
+                  <button type="button" data-time="18:50" class="clinica-slot font-mono text-xs py-2.5 border border-clinica-border bg-clinica-surface text-clinica-ink hover:border-clinica-accent tabular-nums">18:50</button>
+                  <button type="button" data-time="19:30" class="clinica-slot font-mono text-xs py-2.5 border border-clinica-border bg-clinica-surface text-clinica-ink hover:border-clinica-accent tabular-nums">19:30</button>
+                  <button type="button" data-time="20:10" class="clinica-slot font-mono text-xs py-2.5 border border-clinica-border bg-clinica-surface text-clinica-ink hover:border-clinica-accent tabular-nums">20:10</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <button id="clinica-confirm-btn" type="button" class="w-full bg-clinica-accent text-clinica-surface py-3.5 text-sm font-medium hover:opacity-90 transition-opacity">
+                Confirmar Cita MÃ©dica
+              </button>
+              <p id="clinica-confirm-msg" class="font-mono text-xs text-clinica-accent text-center hidden">
+                Cita confirmada a las <span id="clinica-confirm-time">16:20</span> con <span id="clinica-confirm-doc">Dra. Carmen Vallejo</span>.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-clinica-bg">
+      <div class="max-w-template mx-auto px-12 py-8 flex items-center justify-between font-mono text-xs text-clinica-muted">
+        <span>CLÃNICA VITALIS Â· MADRID</span>
+        <span>P.Âº DE LA CASTELLANA 92 Â· +34 910 740 300</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let chosenDoc = 'Dra. Carmen Vallejo';
+      let chosenTime = '16:20';
+      const sumDoc = document.getElementById('clinica-sum-doc');
+      const sumConsult = document.getElementById('clinica-sum-consult');
+      const sumFee = document.getElementById('clinica-sum-fee');
+      const confirmMsg = document.getElementById('clinica-confirm-msg');
+      const confirmTime = document.getElementById('clinica-confirm-time');
+      const confirmDoc = document.getElementById('clinica-confirm-doc');
+
+      document.querySelectorAll('.clinica-doc').forEach((card) => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.clinica-doc').forEach((c) => {
+            c.classList.remove('border-clinica-accent');
+            c.classList.add('border-clinica-border');
+          });
+          card.classList.add('border-clinica-accent');
+          card.classList.remove('border-clinica-border');
+          chosenDoc = card.dataset.doctor;
+          sumDoc.textContent = chosenDoc;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.clinica-consult').forEach((row) => {
+        row.addEventListener('click', () => {
+          document.querySelectorAll('.clinica-consult').forEach((r) => {
+            r.classList.remove('bg-clinica-surface-tint', 'border-clinica-accent');
+            r.classList.add('border-transparent');
+          });
+          row.classList.add('bg-clinica-surface-tint', 'border-clinica-accent');
+          row.classList.remove('border-transparent');
+          sumConsult.textContent = row.dataset.consult;
+          sumFee.textContent = `${row.dataset.fee} Â· ${row.dataset.duration}`;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.querySelectorAll('.clinica-slot').forEach((slot) => {
+        slot.addEventListener('click', () => {
+          document.querySelectorAll('.clinica-slot').forEach((s) => {
+            s.classList.remove('border-clinica-accent', 'bg-clinica-accent', 'text-clinica-surface');
+            s.classList.add('border-clinica-border', 'bg-clinica-surface', 'text-clinica-ink');
+          });
+          slot.classList.add('border-clinica-accent', 'bg-clinica-accent', 'text-clinica-surface');
+          slot.classList.remove('border-clinica-border', 'bg-clinica-surface', 'text-clinica-ink');
+          chosenTime = slot.dataset.time;
+          confirmMsg.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('clinica-confirm-btn').addEventListener('click', () => {
+        confirmTime.textContent = chosenTime;
+        confirmDoc.textContent = chosenDoc;
+        confirmMsg.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
+

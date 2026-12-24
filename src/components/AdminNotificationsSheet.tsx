@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   Bell,
   CalendarPlus,
@@ -46,6 +47,15 @@ export function AdminNotificationsSheet({
     sendTestNotification,
   } = useApp();
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const n = t.admin.notifications;
@@ -79,7 +89,7 @@ export function AdminNotificationsSheet({
             <button
               type="button"
               onClick={onClose}
-              aria-label={t.common.cancel}
+              aria-label={language === 'pt-BR' ? 'Fechar' : 'Cerrar'}
               className="min-h-[38px] min-w-[38px] -mr-1.5 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/[0.08]"
             >
               <X className="h-5 w-5" />

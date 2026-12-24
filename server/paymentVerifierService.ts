@@ -1,24 +1,59 @@
 import crypto from 'crypto';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { AppLanguage, PaymentMethodId, ReceiptVerificationResult, ReceiptVerdict } from '../src/types';
+import { auditReceiptWithTesseractOcr } from './ocrFallbackService';
+import { getServerState, scheduleStatePersist } from './stateStore';
 
-const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
-const GEMINI_LITE_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-3.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite',
+] as const;
 const GROQ_VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
 const MISTRAL_VISION_MODEL = 'pixtral-12b-2409';
+const NVIDIA_VISION_MODELS = [
+  'nvidia/nemotron-3.5-super-vl-120b-a12b',
+  'google/gemma-3-12b-it',
+] as const;
 const OPENROUTER_VISION_MODELS = [
-  'qwen/qwen2.5-vl-72b-instruct:free',
-  'meta-llama/llama-3.2-11b-vision-instruct:free',
+  'google/gemma-4-31b-it:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'nvidia/nemotron-3.5-super-vl:free',
 ] as const;
 
-const EXTERNAL_PROVIDER_TIMEOUT_MS = 22_000;
+const GEMINI_TIMEOUT_MS = 18_000;
+const EXTERNAL_PROVIDER_TIMEOUT_MS = 18_000;
+const PROVIDER_COOLDOWN_MS = 60_000;
+const providerCooldownUntil = new Map<string, number>();
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label}_TIMEOUT`)), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 const MAX_IMAGE_BYTES = 1_800_000; // ~1.8 MB decoded binary cap
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 
-// In-memory server-side duplicate receipt & Brazilian Pix E2E ID registry
-const usedReceiptHashes = new Map<string, number>();
-const usedPixE2eIds = new Map<string, number>();
-const MAX_TRACKED_HASHES = 2000;
+// Persistent server-side duplicate receipt & Brazilian Pix E2E ID registry
+const initialReceiptState = getServerState();
+const usedReceiptHashes = new Map<string, number>(
+  Object.entries(initialReceiptState.usedReceiptHashes)
+);
+const usedPixE2eIds = new Map<string, number>(
+  Object.entries(initialReceiptState.usedPixE2eIds)
+);
+const MAX_TRACKED_HASHES = 5000;
 const PIX_E2E_REGEX = /\b(E\d{8}\d{12}[A-Za-z0-9]{11})\b/i;
 
 export function normalizePixE2eId(raw?: string | null): string | null {
@@ -53,6 +88,42 @@ function getConfiguredEnvKey(envName: string): string | null {
   return raw;
 }
 
+function getConfiguredKeyPool(singleEnvNames: string[], listEnvName: string): string[] {
+  const keys: string[] = [];
+  const addKey = (candidate: string | null | undefined) => {
+    const clean = candidate?.trim();
+    if (!clean) return;
+    if (clean.startsWith('MY_') && clean.endsWith('_KEY')) return;
+    if (!keys.includes(clean)) keys.push(clean);
+  };
+  for (const name of singleEnvNames) {
+    addKey(process.env[name]);
+  }
+  const rawList = process.env[listEnvName];
+  if (rawList) {
+    for (const part of rawList.split(/[\s,;]+/)) {
+      addKey(part);
+    }
+  }
+  return keys;
+}
+
+const providerRotationCursor = new Map<string, number>();
+
+function rotatePool(providerName: string, keys: string[]): Array<{ key: string; slot: number }> {
+  if (keys.length <= 1) {
+    return keys.map((key, idx) => ({ key, slot: idx + 1 }));
+  }
+  const start = (providerRotationCursor.get(providerName) ?? 0) % keys.length;
+  providerRotationCursor.set(providerName, (start + 1) % keys.length);
+  const rotated: Array<{ key: string; slot: number }> = [];
+  for (let i = 0; i < keys.length; i += 1) {
+    const idx = (start + i) % keys.length;
+    rotated.push({ key: keys[idx], slot: idx + 1 });
+  }
+  return rotated;
+}
+
 function getGeminiClientForKey(apiKey: string): GoogleGenAI {
   let client = cachedGeminiClients.get(apiKey);
   if (!client) {
@@ -84,21 +155,86 @@ export interface VerifyReceiptInput {
   clientKnownE2eIds?: string[];
 }
 
+export function getConfiguredAiProvidersSummary(): {
+  providers: string[];
+  keyCounts: Record<string, number>;
+  totalModels: number;
+  rotationEnabled: boolean;
+} {
+  const providers: string[] = [];
+  const keyCounts: Record<string, number> = {};
+  let totalModels = 0;
+
+  const geminiKeys = getConfiguredKeyPool(['GEMINI_API_KEY', 'GEMINI_API_KEY_BACKUP'], 'GEMINI_API_KEYS');
+  if (geminiKeys.length > 0) {
+    providers.push('gemini');
+    keyCounts.gemini = geminiKeys.length;
+    totalModels += geminiKeys.length * GEMINI_MODELS.length;
+  }
+
+  const groqKeys = getConfiguredKeyPool(['GROQ_API_KEY'], 'GROQ_API_KEYS');
+  if (groqKeys.length > 0) {
+    providers.push('groq');
+    keyCounts.groq = groqKeys.length;
+    totalModels += groqKeys.length;
+  }
+
+  const mistralKeys = getConfiguredKeyPool(['MISTRAL_API_KEY'], 'MISTRAL_API_KEYS');
+  if (mistralKeys.length > 0) {
+    providers.push('mistral');
+    keyCounts.mistral = mistralKeys.length;
+    totalModels += mistralKeys.length;
+  }
+
+  const nvidiaKeys = getConfiguredKeyPool(['NVIDIA_API_KEY'], 'NVIDIA_API_KEYS');
+  if (nvidiaKeys.length > 0) {
+    providers.push('nvidia');
+    keyCounts.nvidia = nvidiaKeys.length;
+    totalModels += nvidiaKeys.length * NVIDIA_VISION_MODELS.length;
+  }
+
+  const openRouterKeys = getConfiguredKeyPool(['OPENROUTER_API_KEY'], 'OPENROUTER_API_KEYS');
+  if (openRouterKeys.length > 0) {
+    providers.push('openrouter');
+    keyCounts.openrouter = openRouterKeys.length;
+    totalModels += openRouterKeys.length * OPENROUTER_VISION_MODELS.length;
+  }
+
+  return { providers, keyCounts, totalModels, rotationEnabled: true };
+}
+
 export function registerUsedReceiptHash(hash: string, pixEndToEndId?: string | null): void {
+  const persisted = getServerState();
+  let mutated = false;
   if (hash && /^[a-f0-9]{64}$/.test(hash)) {
     if (usedReceiptHashes.size >= MAX_TRACKED_HASHES) {
       const oldestKey = usedReceiptHashes.keys().next().value;
-      if (oldestKey) usedReceiptHashes.delete(oldestKey);
+      if (oldestKey) {
+        usedReceiptHashes.delete(oldestKey);
+        delete persisted.usedReceiptHashes[oldestKey];
+      }
     }
-    usedReceiptHashes.set(hash, Date.now());
+    const now = Date.now();
+    usedReceiptHashes.set(hash, now);
+    persisted.usedReceiptHashes[hash] = now;
+    mutated = true;
   }
   const normalizedE2e = normalizePixE2eId(pixEndToEndId);
   if (normalizedE2e) {
     if (usedPixE2eIds.size >= MAX_TRACKED_HASHES) {
       const oldestE2e = usedPixE2eIds.keys().next().value;
-      if (oldestE2e) usedPixE2eIds.delete(oldestE2e);
+      if (oldestE2e) {
+        usedPixE2eIds.delete(oldestE2e);
+        delete persisted.usedPixE2eIds[oldestE2e];
+      }
     }
-    usedPixE2eIds.set(normalizedE2e, Date.now());
+    const now = Date.now();
+    usedPixE2eIds.set(normalizedE2e, now);
+    persisted.usedPixE2eIds[normalizedE2e] = now;
+    mutated = true;
+  }
+  if (mutated) {
+    scheduleStatePersist();
   }
 }
 
@@ -214,28 +350,34 @@ async function runGeminiVisionAudit(params: {
   promptContext: string;
 }): Promise<RawGeminiReceiptAudit> {
   const ai = getGeminiClientForKey(params.apiKey);
-  const response = await ai.models.generateContent({
-    model: params.model,
-    contents: {
-      parts: [
-        {
-          inlineData: {
-            mimeType: params.mimeType,
-            data: params.base64Data,
+  const isGemini3Plus = params.model.startsWith('gemini-3');
+  const response = await withTimeout(
+    ai.models.generateContent({
+      model: params.model,
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType: params.mimeType,
+              data: params.base64Data,
+            },
           },
-        },
-        {
-          text: `Audit this uploaded payment receipt screenshot against the expected booking deposit:\n${params.promptContext}`,
-        },
-      ],
-    },
-    config: {
-      systemInstruction: params.systemInstruction,
-      thinkingConfig: {
-        thinkingLevel: params.useLiteThinking ? ThinkingLevel.MINIMAL : ThinkingLevel.MEDIUM,
+          {
+            text: `Audit this uploaded payment receipt screenshot against the expected booking deposit:\n${params.promptContext}`,
+          },
+        ],
       },
-      responseMimeType: 'application/json',
-      responseSchema: {
+      config: {
+        systemInstruction: params.systemInstruction,
+        ...(isGemini3Plus
+          ? {
+              thinkingConfig: {
+                thinkingLevel: params.useLiteThinking ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW,
+              },
+            }
+          : {}),
+        responseMimeType: 'application/json',
+        responseSchema: {
         type: Type.OBJECT,
         properties: {
           isPaymentReceipt: {
@@ -319,7 +461,10 @@ async function runGeminiVisionAudit(params: {
         ],
       },
     },
-  });
+  }),
+    GEMINI_TIMEOUT_MS,
+    `GEMINI_${params.model}`
+  );
 
   const responseText = (response.text ?? '').trim();
   return extractJsonObject(responseText);
@@ -329,6 +474,7 @@ async function runOpenAICompatibleVisionAudit(params: {
   endpointUrl:
     | 'https://api.groq.com/openai/v1/chat/completions'
     | 'https://api.mistral.ai/v1/chat/completions'
+    | 'https://integrate.api.nvidia.com/v1/chat/completions'
     | 'https://openrouter.ai/api/v1/chat/completions';
   apiKey: string;
   model: string;
@@ -337,6 +483,7 @@ async function runOpenAICompatibleVisionAudit(params: {
   systemInstruction: string;
   promptContext: string;
   extraHeaders?: Record<string, string>;
+  useResponseFormatJson?: boolean;
 }): Promise<RawGeminiReceiptAudit> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), EXTERNAL_PROVIDER_TIMEOUT_MS);
@@ -354,7 +501,7 @@ async function runOpenAICompatibleVisionAudit(params: {
         model: params.model,
         temperature: 0.1,
         max_tokens: 700,
-        response_format: { type: 'json_object' },
+        ...(params.useResponseFormatJson ? { response_format: { type: 'json_object' } } : {}),
         messages: [
           {
             role: 'system',
@@ -417,96 +564,79 @@ function buildFreeVisionProviderChain(params: {
 }): VisionProviderAttempt[] {
   const attempts: VisionProviderAttempt[] = [];
 
-  const geminiKey = getConfiguredEnvKey('GEMINI_API_KEY');
-  if (geminiKey) {
-    attempts.push({
-      label: 'gemini-primary',
-      run: () =>
-        runGeminiVisionAudit({
-          apiKey: geminiKey,
-          model: GEMINI_PRIMARY_MODEL,
-          useLiteThinking: false,
-          mimeType: params.mimeType,
-          base64Data: params.base64Data,
-          systemInstruction: params.systemInstruction,
-          promptContext: params.promptContext,
-        }),
-    });
-    attempts.push({
-      label: 'gemini-lite-fallback',
-      run: () =>
-        runGeminiVisionAudit({
-          apiKey: geminiKey,
-          model: GEMINI_LITE_MODEL,
-          useLiteThinking: true,
-          mimeType: params.mimeType,
-          base64Data: params.base64Data,
-          systemInstruction: params.systemInstruction,
-          promptContext: params.promptContext,
-        }),
-    });
+  // Round-robin key rotation across all configured Gemini keys:
+  // tries primary model across all keys before stepping down to secondary/lite models.
+  const geminiKeys = rotatePool(
+    'gemini',
+    getConfiguredKeyPool(['GEMINI_API_KEY', 'GEMINI_API_KEY_BACKUP'], 'GEMINI_API_KEYS')
+  );
+  for (const model of GEMINI_MODELS) {
+    for (const { key, slot } of geminiKeys) {
+      attempts.push({
+        label: `gemini-k${slot}-${model}`,
+        run: () =>
+          runGeminiVisionAudit({
+            apiKey: key,
+            model,
+            useLiteThinking: model.includes('lite'),
+            mimeType: params.mimeType,
+            base64Data: params.base64Data,
+            systemInstruction: params.systemInstruction,
+            promptContext: params.promptContext,
+          }),
+      });
+    }
   }
 
-  const geminiBackupKey = getConfiguredEnvKey('GEMINI_API_KEY_BACKUP');
-  if (geminiBackupKey && geminiBackupKey !== geminiKey) {
+  const mistralKeys = rotatePool('mistral', getConfiguredKeyPool(['MISTRAL_API_KEY'], 'MISTRAL_API_KEYS'));
+  for (const { key, slot } of mistralKeys) {
     attempts.push({
-      label: 'gemini-backup-key',
-      run: () =>
-        runGeminiVisionAudit({
-          apiKey: geminiBackupKey,
-          model: GEMINI_PRIMARY_MODEL,
-          useLiteThinking: false,
-          mimeType: params.mimeType,
-          base64Data: params.base64Data,
-          systemInstruction: params.systemInstruction,
-          promptContext: params.promptContext,
-        }),
-    });
-  }
-
-  const groqKey = getConfiguredEnvKey('GROQ_API_KEY');
-  if (groqKey) {
-    attempts.push({
-      label: 'groq-vision-free',
-      run: () =>
-        runOpenAICompatibleVisionAudit({
-          endpointUrl: 'https://api.groq.com/openai/v1/chat/completions',
-          apiKey: groqKey,
-          model: GROQ_VISION_MODEL,
-          mimeType: params.mimeType,
-          base64Data: params.base64Data,
-          systemInstruction: params.systemInstruction,
-          promptContext: params.promptContext,
-        }),
-    });
-  }
-
-  const mistralKey = getConfiguredEnvKey('MISTRAL_API_KEY');
-  if (mistralKey) {
-    attempts.push({
-      label: 'mistral-pixtral-free',
+      label: `mistral-k${slot}-pixtral`,
       run: () =>
         runOpenAICompatibleVisionAudit({
           endpointUrl: 'https://api.mistral.ai/v1/chat/completions',
-          apiKey: mistralKey,
+          apiKey: key,
           model: MISTRAL_VISION_MODEL,
           mimeType: params.mimeType,
           base64Data: params.base64Data,
           systemInstruction: params.systemInstruction,
           promptContext: params.promptContext,
+          useResponseFormatJson: true,
         }),
     });
   }
 
-  const openRouterKey = getConfiguredEnvKey('OPENROUTER_API_KEY');
-  if (openRouterKey) {
-    for (const model of OPENROUTER_VISION_MODELS) {
+  const nvidiaKeys = rotatePool('nvidia', getConfiguredKeyPool(['NVIDIA_API_KEY'], 'NVIDIA_API_KEYS'));
+  for (const model of NVIDIA_VISION_MODELS) {
+    for (const { key, slot } of nvidiaKeys) {
       attempts.push({
-        label: `openrouter-free-${model}`,
+        label: `nvidia-k${slot}-${model}`,
+        run: () =>
+          runOpenAICompatibleVisionAudit({
+            endpointUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
+            apiKey: key,
+            model,
+            mimeType: params.mimeType,
+            base64Data: params.base64Data,
+            systemInstruction: params.systemInstruction,
+            promptContext: params.promptContext,
+          }),
+      });
+    }
+  }
+
+  const openRouterKeys = rotatePool(
+    'openrouter',
+    getConfiguredKeyPool(['OPENROUTER_API_KEY'], 'OPENROUTER_API_KEYS')
+  );
+  for (const model of OPENROUTER_VISION_MODELS) {
+    for (const { key, slot } of openRouterKeys) {
+      attempts.push({
+        label: `openrouter-k${slot}-${model}`,
         run: () =>
           runOpenAICompatibleVisionAudit({
             endpointUrl: 'https://openrouter.ai/api/v1/chat/completions',
-            apiKey: openRouterKey,
+            apiKey: key,
             model,
             mimeType: params.mimeType,
             base64Data: params.base64Data,
@@ -518,6 +648,24 @@ function buildFreeVisionProviderChain(params: {
           }),
       });
     }
+  }
+
+  const groqKeys = rotatePool('groq', getConfiguredKeyPool(['GROQ_API_KEY'], 'GROQ_API_KEYS'));
+  for (const { key, slot } of groqKeys) {
+    attempts.push({
+      label: `groq-k${slot}-vision`,
+      run: () =>
+        runOpenAICompatibleVisionAudit({
+          endpointUrl: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: key,
+          model: GROQ_VISION_MODEL,
+          mimeType: params.mimeType,
+          base64Data: params.base64Data,
+          systemInstruction: params.systemInstruction,
+          promptContext: params.promptContext,
+          useResponseFormatJson: true,
+        }),
+    });
   }
 
   return attempts;
@@ -615,55 +763,95 @@ Analiza la imagen enviada y responde SOLO en el formato JSON exigido, en españo
     promptContext,
   });
 
-  if (providerChain.length === 0) {
-    throw new PaymentVerificationError(
-      'MISSING_API_KEY',
-      isPt
-        ? 'Nenhuma chave de IA configurada no servidor. Adicione suas chaves em Settings > Secrets.'
-        : 'No hay ninguna llave de IA configurada en el servidor. Agrégalas en Settings > Secrets.',
-      503
-    );
-  }
-
   let parsed: RawGeminiReceiptAudit | null = null;
   let lastErrorMsg = '';
+  const nowMs = Date.now();
 
-  for (const attempt of providerChain) {
+  // Prefer healthy providers first; fall back to cooling-down providers only if all healthy ones fail
+  const healthyAttempts = providerChain.filter(
+    (a) => (providerCooldownUntil.get(a.label) ?? 0) <= nowMs
+  );
+  const coolingAttempts = providerChain.filter(
+    (a) => (providerCooldownUntil.get(a.label) ?? 0) > nowMs
+  );
+  const orderedAttempts = [...healthyAttempts, ...coolingAttempts];
+
+  for (const attempt of orderedAttempts) {
+    const started = Date.now();
     try {
       parsed = await attempt.run();
+      providerCooldownUntil.delete(attempt.label);
+      console.log(`[receipt-ai] OK via ${attempt.label} (${Date.now() - started}ms)`);
       break;
     } catch (err: unknown) {
       lastErrorMsg = err instanceof Error ? err.message : String(err);
-      // Automatically fall through to the next configured free vision AI provider
+      if (
+        lastErrorMsg.includes('429') ||
+        lastErrorMsg.includes('RESOURCE_EXHAUSTED') ||
+        lastErrorMsg.includes('404') ||
+        lastErrorMsg.includes('NOT_FOUND')
+      ) {
+        providerCooldownUntil.set(attempt.label, Date.now() + PROVIDER_COOLDOWN_MS);
+      }
+      console.warn(
+        `[receipt-ai] ${attempt.label} failed (${Date.now() - started}ms): ${lastErrorMsg.slice(0, 140)}`
+      );
+    }
+  }
+
+  // Last-resort local OCR fallback via Tesseract.js (Apache 2.0, zero external API cost)
+  if (!parsed) {
+    try {
+      const ocrStarted = Date.now();
+      const ocrAudit = await auditReceiptWithTesseractOcr(base64Data, {
+        expectedAmount: input.expectedAmount,
+        currencySymbol: input.currencySymbol,
+        businessName: input.businessName,
+        accountHolder: input.accountHolder,
+        accountIdentifier: input.accountIdentifier,
+        bankName: input.bankName,
+        language: input.language,
+      });
+      parsed = ocrAudit;
+      console.log(
+        `[receipt-ocr] Fallback Tesseract.js OK (${Date.now() - ocrStarted}ms, verdict=${ocrAudit.verdict}, conf=${ocrAudit.confidence})`
+      );
+    } catch (ocrErr: unknown) {
+      console.warn(
+        `[receipt-ocr] Tesseract.js fallback failed: ${ocrErr instanceof Error ? ocrErr.message : String(ocrErr)}`
+      );
     }
   }
 
   if (!parsed) {
-    if (lastErrorMsg.includes('API_KEY_INVALID') || lastErrorMsg.includes('PERMISSION_DENIED') || lastErrorMsg.includes('403') || lastErrorMsg.includes('401')) {
-      throw new PaymentVerificationError(
-        'API_KEY_INVALID',
+    // Graceful degradation: NEVER crash or lose a paying customer's booking if all AI clouds hiccup;
+    // preserve the receipt safely for 1-tap owner approval instead of returning 502.
+    console.error(`[receipt-ai] All ${orderedAttempts.length} providers failed. Falling back to needs_review. Last error: ${lastErrorMsg.slice(0, 180)}`);
+    return {
+      verdict: 'needs_review',
+      isPaymentReceipt: true,
+      paymentCompleted: false,
+      amountMatches: false,
+      recipientMatches: !hasRecipientConfig,
+      confidence: 0,
+      detectedAmount: null,
+      detectedCurrency: null,
+      detectedBankOrApp: null,
+      detectedRecipient: null,
+      detectedReference: null,
+      pixEndToEndId: null,
+      detectedDateText: null,
+      reason: isPt
+        ? 'Comprovante recebido com segurança! A verificação automática está instável agora, mas sua vaga foi registrada para confirmação rápida em 1 toque.'
+        : '¡Comprobante recibido con seguridad! La verificación automática está ocupada en este momento; tu cita quedó registrada para confirmación rápida en 1 toque.',
+      redFlags: [
         isPt
-          ? 'As chaves de IA configuradas estão inválidas ou sem permissão. Verifique em Settings > Secrets.'
-          : 'Las llaves de IA configuradas son inválidas o no tienen permisos. Revisa Settings > Secrets.',
-        403
-      );
-    }
-    if (lastErrorMsg.includes('RESOURCE_EXHAUSTED') || lastErrorMsg.includes('429')) {
-      throw new PaymentVerificationError(
-        'QUOTA_EXCEEDED',
-        isPt
-          ? 'Todos os modelos de IA gratuitos atingiram o limite temporário. Tente novamente em instantes.'
-          : 'Todos los modelos gratuitos de IA alcanzaron su límite temporal. Intenta de nuevo en unos segundos.',
-        429
-      );
-    }
-    throw new PaymentVerificationError(
-      'AI_UPSTREAM_ERROR',
-      isPt
-        ? 'Não foi possível validar o comprovante agora. Tente novamente com uma imagem nítida.'
-        : 'No pudimos analizar el comprobante en este momento. Intenta de nuevo con una imagen nítida.',
-      502
-    );
+          ? 'Validação automática indisponível temporariamente — revisar comprovante no painel.'
+          : 'Validación automática temporalmente ocupada — revisar comprobante en el panel.',
+      ],
+      receiptHash: hash,
+      checkedAt,
+    };
   }
 
   const isPaymentReceipt = Boolean(parsed.isPaymentReceipt);
@@ -813,6 +1001,18 @@ export function confirmGatewayPayment(input: {
   const liveKeyConfigured = isPt
     ? Boolean(getConfiguredEnvKey('MERCADOPAGO_ACCESS_TOKEN'))
     : Boolean(getConfiguredEnvKey('STRIPE_SECRET_KEY'));
+
+  // Block simulated payment confirmations in production or whenever live gateway keys are configured
+  const allowSimulated = process.env.ALLOW_SIMULATED_PAYMENTS === 'true';
+  if ((process.env.NODE_ENV === 'production' || liveKeyConfigured) && !allowSimulated) {
+    throw new PaymentVerificationError(
+      'SIMULATED_PAYMENT_DISABLED',
+      isPt
+        ? 'Confirmação simulada desativada em produção. Conclua o pagamento pela plataforma de pagamento oficial.'
+        : 'Confirmación simulada desactivada en producción. Completa el pago a través de la pasarela oficial.',
+      403
+    );
+  }
 
   const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
   return {

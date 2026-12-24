@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -40,6 +40,7 @@ import {
   TIMEZONE_GROUPS,
 } from '../config/timezones';
 import { DEFAULT_HOURS, useApp } from '../context/AppContext';
+import { usePreviewMorph, useViewTransition } from '../hooks/useTurnoMotion';
 import {
   COUNTRY_CODES,
   DAY_LABELS,
@@ -137,7 +138,9 @@ export function CreateBusinessScreen({
   const [selectedBillingCycle, setSelectedBillingCycle] = useState<BillingCycleId>(
     initialPlan ?? 'annual'
   );
-  const [enteredWizard, setEnteredWizard] = useState<boolean>(() => Boolean(skipIntro));
+  const [enteredWizard, setEnteredWizard] = useState<boolean>(
+    () => Boolean(skipIntro) || !inviteToken
+  );
 
   useEffect(() => {
     if (initialPlan) {
@@ -147,7 +150,11 @@ export function CreateBusinessScreen({
 
   // Order: 1 = Business, 2 = Services, 3 = Hours, 4 = Payments
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const wizardStepRef = useRef<HTMLElement | null>(null);
+  const previewCardRef = useRef<HTMLDivElement | null>(null);
+  useViewTransition(wizardStepRef, step, { scrollTop: false, staggerChildren: true, slideX: 16 });
   const [selectedNiche, setSelectedNiche] = useState<BusinessNiche>('barberia');
+  usePreviewMorph(previewCardRef, `${selectedNiche}`);
   const [servicesCustomized, setServicesCustomized] = useState(false);
   const [name, setName] = useState('');
   const [category, setCategory] = useState(() => getNicheConfig('barberia').category[language]);
@@ -319,6 +326,14 @@ export function CreateBusinessScreen({
   const addProfessional = () => {
     const clean = newProName.trim();
     if (!clean) return;
+    if (professionals.some((p) => p.name.trim().toLowerCase() === clean.toLowerCase())) {
+      setErrorMsg(
+        language === 'pt-BR'
+          ? 'Já existe um profissional com esse nome. Diferencie com sobrenome (ex.: Carlos Silva).'
+          : 'Ya existe un profesional con ese nombre. Diferéncialo con apellido (ej.: Carlos Silva).'
+      );
+      return;
+    }
     setProfessionals((prev) => [
       ...prev,
       {
@@ -357,6 +372,14 @@ export function CreateBusinessScreen({
         return;
       }
       if (pending) {
+        if (professionals.some((p) => p.name.trim().toLowerCase() === pending.toLowerCase())) {
+          setErrorMsg(
+            language === 'pt-BR'
+              ? 'Já existe um profissional com esse nome. Diferencie com sobrenome.'
+              : 'Ya existe un profesional con ese nombre. Diferéncialo con apellido.'
+          );
+          return;
+        }
         setProfessionals((prev) => [
           ...prev,
           {
@@ -544,6 +567,19 @@ export function CreateBusinessScreen({
       setErrorMsg(t.create.errors.paymentMethodRequired);
       return;
     }
+    if (
+      paymentPolicy !== 'none' &&
+      (digitalMethods.includes('pix') || digitalMethods.includes('transfer')) &&
+      verificationMode !== 'gateway_auto' &&
+      !bankDetails.accountIdentifier.trim()
+    ) {
+      setErrorMsg(
+        language === 'pt-BR'
+          ? 'Informe sua Chave Pix ou conta bancária para receber os sinais.'
+          : 'Ingresa tu cuenta bancaria o identificador para recibir los anticipos.'
+      );
+      return;
+    }
 
     const sanitizedBreaks = hasBreak
       ? breaks.map((b) => ({
@@ -653,10 +689,10 @@ export function CreateBusinessScreen({
       setVerificationMode('hybrid');
       setAiAutoApprove(true);
       setBankDetails({
-        bankName: 'Pix / Nubank',
-        accountHolder: cfg.sampleName['pt-BR'],
-        accountIdentifier: 'pix@meuestudio.com.br',
-        instructions: 'Coloque seu nome na descrição do Pix.',
+        bankName: 'Pix',
+        accountHolder: '',
+        accountIdentifier: '',
+        instructions: '',
       });
     } else {
       setPaymentPolicy('fixed_deposit');
@@ -665,10 +701,10 @@ export function CreateBusinessScreen({
       setVerificationMode('hybrid');
       setAiAutoApprove(true);
       setBankDetails({
-        bankName: 'Zelle / Transferencia Bancaria',
-        accountHolder: cfg.sampleName.es,
-        accountIdentifier: 'pagos@miestudio.com · Cuenta 0121-8000',
-        instructions: 'Incluye tu nombre en el concepto.',
+        bankName: 'Transferencia bancaria',
+        accountHolder: '',
+        accountIdentifier: '',
+        instructions: '',
       });
     }
     setServices(getPresetServicesForNiche(selectedNiche, language));
@@ -905,7 +941,7 @@ export function CreateBusinessScreen({
               onClick={() => navigate({ screen: 'landing' })}
               className="text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
             >
-              {language === 'pt-BR' ? 'Voltar à portada' : 'Volver a portada'}
+              {language === 'pt-BR' ? 'Voltar ao início' : 'Volver a portada'}
             </button>
             {systemToken && (
               <button
@@ -1020,8 +1056,9 @@ export function CreateBusinessScreen({
 
             {/* Live preview card (desktop) authentically showing Light/Dark niche theme, typography, corners & copy */}
             <div
+              ref={previewCardRef}
               data-niche={selectedNiche}
-              className="hidden lg:block niche-canvas niche-card-radius border border-[var(--niche-border)] overflow-hidden transition-all duration-300 shadow-[0_22px_54px_-26px_rgba(0,0,0,0.75)]"
+              className="wow-media-frame hidden lg:block niche-canvas niche-card-radius border border-[var(--niche-border)] overflow-hidden shadow-[0_22px_54px_-26px_rgba(0,0,0,0.75)]"
             >
               <div className="relative h-32 w-full overflow-hidden bg-[var(--niche-surface)]">
                 {!previewImgFailed ? (
@@ -1106,7 +1143,10 @@ export function CreateBusinessScreen({
           </section>
 
           {/* Right column: Interactive Wizard Card */}
-          <section className="lg:col-span-7 glass-surface rounded-3xl p-5 sm:p-7">
+          <section
+            ref={wizardStepRef}
+            className="lg:col-span-7 glass-surface rounded-2xl p-5 sm:p-7"
+          >
             {errorMsg && (
               <div
                 role="alert"
@@ -1419,7 +1459,7 @@ export function CreateBusinessScreen({
                               <button
                                 type="button"
                                 onClick={() => removeProfessional(pro.id)}
-                                aria-label={`Eliminar ${pro.name}`}
+                                aria-label={`${language === 'pt-BR' ? 'Excluir' : 'Eliminar'} ${pro.name}`}
                                 className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10"
                               >
                                 <X className="h-4 w-4" />
@@ -1497,7 +1537,7 @@ export function CreateBusinessScreen({
                           <button
                             type="button"
                             onClick={() => removeService(srv.id)}
-                            aria-label={`Eliminar ${srv.name}`}
+                            aria-label={`${language === 'pt-BR' ? 'Excluir' : 'Eliminar'} ${srv.name}`}
                             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1769,7 +1809,7 @@ export function CreateBusinessScreen({
                             <button
                               type="button"
                               onClick={() => removeBreak(brk.id)}
-                              aria-label={`Eliminar ${brk.label}`}
+                              aria-label={`${language === 'pt-BR' ? 'Excluir' : 'Eliminar'} ${brk.label}`}
                               className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10"
                             >
                               <Trash2 className="h-4 w-4" />

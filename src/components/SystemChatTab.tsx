@@ -19,7 +19,7 @@ interface SystemChatTabProps {
 }
 
 export function SystemChatTab({ onUnreadCountChange }: SystemChatTabProps) {
-  const { businesses } = useApp();
+  const { businesses, systemToken } = useApp();
 
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [search, setSearch] = useState('');
@@ -27,11 +27,15 @@ export function SystemChatTab({ onUnreadCountChange }: SystemChatTabProps) {
   const [mobileShowThread, setMobileShowThread] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeSuperAdminSupportThreads((nextThreads) => {
-      setThreads(nextThreads);
-    });
+    if (!systemToken) return;
+    const unsub = subscribeSuperAdminSupportThreads(
+      (nextThreads) => {
+        setThreads(nextThreads);
+      },
+      { systemToken }
+    );
     return unsub;
-  }, []);
+  }, [systemToken]);
 
   const threadByBizId = useMemo(() => {
     const map = new Map<string, ChatThread>();
@@ -46,9 +50,9 @@ export function SystemChatTab({ onUnreadCountChange }: SystemChatTabProps) {
     const list = businesses.filter((b) => {
       if (!q) return true;
       return (
-        b.name.toLowerCase().includes(q) ||
-        b.slug.toLowerCase().includes(q) ||
-        b.whatsapp.toLowerCase().includes(q)
+        (b.name || '').toLowerCase().includes(q) ||
+        (b.slug || '').toLowerCase().includes(q) ||
+        (b.whatsapp || '').toLowerCase().includes(q)
       );
     });
 
@@ -61,7 +65,7 @@ export function SystemChatTab({ onUnreadCountChange }: SystemChatTabProps) {
       const la = ta?.lastMessageAt ?? '';
       const lb = tb?.lastMessageAt ?? '';
       if (la !== lb) return lb.localeCompare(la);
-      return a.name.localeCompare(b.name);
+      return (a.name || '').localeCompare(b.name || '');
     });
   }, [businesses, search, threadByBizId]);
 

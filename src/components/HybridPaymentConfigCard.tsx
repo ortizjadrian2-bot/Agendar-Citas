@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { PAYMENT_VERIFICATION_META } from '../i18n/translations';
 import { PaymentBankDetails, PaymentVerificationMode } from '../types';
 import { detectPixKeyTypeLabel } from '../utils/pixBrCode';
+import { isBrazilBusiness } from '../utils/scheduling';
 import {
   parseValidStripeConnectAccountId,
   parseValidStripePaymentLink,
@@ -32,13 +33,14 @@ export function HybridPaymentConfigCard({
   onBankDetailsChange,
   onSaveAccounts,
 }: HybridPaymentConfigCardProps) {
-  const { language, t } = useApp();
+  const { language, t, business } = useApp();
   const pv = t.admin.paymentVerify;
   const isPt = language === 'pt-BR';
+  const showBrazilPix = isPt || isBrazilBusiness(business);
   const usesReceipts = verificationMode === 'hybrid' || verificationMode === 'ai_receipt';
   const usesCardGateway = verificationMode === 'hybrid' || verificationMode === 'gateway_auto';
   const detectedPixType =
-    isPt ? detectPixKeyTypeLabel(bankDetails.accountIdentifier) : null;
+    showBrazilPix ? detectPixKeyTypeLabel(bankDetails.accountIdentifier) : null;
 
   const [stripeServerLive, setStripeServerLive] = useState(false);
 
@@ -230,7 +232,7 @@ export function HybridPaymentConfigCard({
                 placeholder={pv.accountIdPlaceholder}
                 className={`w-full min-h-[44px] rounded-xl bg-black/45 border border-white/12 px-3 font-mono text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none ${focusBorder}`}
               />
-              {language === 'pt-BR' && (
+              {showBrazilPix && (
                 <div className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed">
                   <QrCode
                     className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${
@@ -240,8 +242,12 @@ export function HybridPaymentConfigCard({
                   />
                   <span className={detectedPixType ? 'text-emerald-300/90' : 'text-zinc-400'}>
                     {detectedPixType
-                      ? `${detectedPixType} detectada — QR Code Pix (Banco Central) com valor exato e validação antifraude de ID E2E ativados.`
-                      : 'Informe CPF, CNPJ, e-mail, celular (+55) ou chave aleatória para gerar o QR Code Pix automático.'}
+                      ? isPt
+                        ? `${detectedPixType} detectada — QR Code Pix (Banco Central) com valor exato e validação antifraude de ID E2E ativados.`
+                        : `${detectedPixType} detectada — Código QR Pix (Banco Central) con monto exacto y validación antifraude de ID E2E activados.`
+                      : isPt
+                        ? 'Informe CPF, CNPJ, e-mail, celular (+55) ou chave aleatória para gerar o QR Code Pix automático.'
+                        : 'Ingresa CPF, CNPJ, correo, celular (+55) o clave aleatoria para generar el código QR Pix automático.'}
                   </span>
                 </div>
               )}
@@ -381,15 +387,19 @@ export function HybridPaymentConfigCard({
       )}
 
       {/* Brazil Mercado Pago Automatic Pix readiness note */}
-      {isPt && usesCardGateway && (
+      {showBrazilPix && usesCardGateway && (
         <div className="rounded-2xl bg-emerald-500/[0.06] border border-emerald-400/20 p-3.5 flex items-start gap-2.5 text-xs text-emerald-200/90 leading-relaxed">
           <Zap className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <p className="font-semibold text-emerald-100">
-              Pix Dinâmico Automático (Mercado Pago) + Plano B Inteligente
+              {isPt
+                ? 'Pix Dinâmico Automático (Mercado Pago) + Plano B Inteligente'
+                : 'Pix Dinámico Automático (Mercado Pago) + Plan B Inteligente'}
             </p>
             <p className="text-[11px] text-emerald-200/75 mt-0.5">
-              Quando conectado no servidor, o Pix confirma a reserva sozinho via webhook em segundos. Sem gateway ativo, o cliente paga pelo QR Code da sua Chave Pix com auditoria IA e bloqueio de comprovante duplicado.
+              {isPt
+                ? 'Quando conectado no servidor, o Pix confirma a reserva sozinho via webhook em segundos. Sem gateway ativo, o cliente paga pelo QR Code da sua Chave Pix com auditoria IA e bloqueio de comprovante duplicado.'
+                : 'Cuando está conectado en el servidor, Pix confirma la cita solo vía webhook en segundos. Sin pasarela activa, el cliente paga con el QR de tu Clave Pix con auditoría IA y bloqueo de comprobante duplicado.'}
             </p>
           </div>
         </div>

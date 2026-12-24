@@ -35,12 +35,15 @@ import {
   NicheCardSheen,
   NicheConfirmationBurst,
 } from '../components/NicheAtmosphereEffects';
+import { BusinessLandingPage } from '../components/BusinessLandingPage';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { NicheBookingHero } from '../components/NicheBookingHero';
 import { PixQrCodeBox } from '../components/PixQrCodeBox';
 import { ProductMediaReel } from '../components/ProductMediaReel';
 import { StripeCardMode, StripeCheckoutBox } from '../components/StripeCheckoutBox';
 import { getNicheConfig } from '../config/niches';
 import { useApp } from '../context/AppContext';
+import { useShowcaseChoreography, useStaggerEntrance } from '../hooks/useTurnoMotion';
 import {
   COUNTRY_CODES,
   getDefaultCountryCodeForLanguage,
@@ -69,11 +72,13 @@ import {
   formatTimeRange,
   getLocalDateISO,
   getTimeSlotsForDay,
+  isBrazilBusiness,
   TimeSlotOption,
 } from '../utils/scheduling';
 
 interface BookingLandingScreenProps {
   rescheduleToken?: string;
+  startInBooking?: boolean;
 }
 
 function splitPhoneParts(full: string, fallbackCode: string): { code: string; num: string } {
@@ -97,7 +102,62 @@ function CheckoutMethodIcon({ method }: { method: PaymentMethodId }) {
   }
 }
 
-export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenProps) {
+/** Guards the public booking page: unknown slugs must show "not found" instead of another business. */
+export function BookingLandingScreen(props: BookingLandingScreenProps) {
+  const { route, business, language, navigate, notFoundSlug } = useApp();
+  const wantedSlug = route.screen === 'booking' ? route.slug : undefined;
+  const mismatch = Boolean(wantedSlug) && business.slug !== wantedSlug;
+  const [gaveUp, setGaveUp] = useState(false);
+  const confirmedMissing = Boolean(wantedSlug) && notFoundSlug === wantedSlug;
+
+  useEffect(() => {
+    setGaveUp(false);
+    if (!mismatch || confirmedMissing) return undefined;
+    // Allow a moment for the cloud lookup of /b/:slug to hydrate the business before declaring it missing
+    const id = window.setTimeout(() => setGaveUp(true), 3000);
+    return () => window.clearTimeout(id);
+  }, [mismatch, wantedSlug, confirmedMissing]);
+
+  if (mismatch) {
+    const isPtLang = language === 'pt-BR';
+    const isNotFound = gaveUp || confirmedMissing;
+    return (
+      <main className="min-h-dvh px-4 flex items-center justify-center bg-[#090A0F] text-[#F5F5F7]">
+        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center space-y-4">
+          <h1 className="text-xl font-semibold">
+            {isNotFound
+              ? isPtLang
+                ? 'Negócio não encontrado'
+                : 'Negocio no encontrado'
+              : isPtLang
+                ? 'Carregando agenda...'
+                : 'Cargando agenda...'}
+          </h1>
+          {isNotFound && (
+            <>
+              <p className="text-sm text-zinc-400">
+                {isPtLang
+                  ? 'Confira se o link está correto ou peça um novo link ao estabelecimento.'
+                  : 'Verifica que el enlace sea correcto o pide uno nuevo al establecimiento.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate({ screen: 'landing' })}
+                className="w-full min-h-[48px] rounded-xl bg-[#E5B96F] text-[#090A0F] font-semibold text-sm cursor-pointer"
+              >
+                {isPtLang ? 'Ir para o início' : 'Ir al inicio'}
+              </button>
+            </>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  return <BookingLandingInner {...props} />;
+}
+
+function BookingLandingInner({ rescheduleToken, startInBooking }: BookingLandingScreenProps) {
   const {
     language,
     t,
@@ -144,6 +204,34 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
 
   const isRescheduleMode = Boolean(rescheduleToken && rescheduleTarget);
   const showProfessionals = business.hasProfessionals && business.professionals.length > 0;
+
+  // Optional owner landing page. Off by default and never shown for reschedules
+  // or when the client used the direct /b/:slug?agendar=1 link.
+  const [showLanding, setShowLanding] = useState(
+    () => Boolean(business.landingPage?.enabled) && !rescheduleToken && !startInBooking
+  );
+  useEffect(() => {
+    if (rescheduleToken || startInBooking) {
+      setShowLanding(false);
+      return;
+    }
+    setShowLanding(Boolean(business.landingPage?.enabled));
+  }, [business.id, business.landingPage?.enabled, rescheduleToken, startInBooking]);
+
+  const enterBooking = () => {
+    setShowLanding(false);
+    try {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      });
+      const url = new URL(window.location.href);
+      url.searchParams.set('agendar', '1');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}`);
+    } catch {
+      // URL update is cosmetic; booking still opens.
+    }
+  };
 
   // Multi-service selection (1 or more services)
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() => {
@@ -232,6 +320,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
   );
 
   // Days calculated specifically for the summed totalDurationMin (respecting holds & lead time)
+  // Do not ignore rescheduleTarget.token here so the customer's existing slot and overlapping times are excluded
   const upcomingDays = useMemo(
     () =>
       buildUpcomingDays(
@@ -240,7 +329,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
         appointments,
         language,
         14,
-        rescheduleTarget?.token,
+        undefined,
         selectedProfessional || undefined,
         paymentHolds,
         activeHold?.id,
@@ -251,7 +340,6 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       totalDurationMin,
       appointments,
       language,
-      rescheduleTarget?.token,
       selectedProfessional,
       paymentHolds,
       activeHold?.id,
@@ -278,6 +366,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
   const [clientName, setClientName] = useState(rescheduleTarget?.clientName ?? '');
   const [clientCountryCode, setClientCountryCode] = useState(initialPhone.code);
   const [clientWhatsappNum, setClientWhatsappNum] = useState(initialPhone.num);
+  const [clientEmail, setClientEmail] = useState(rescheduleTarget?.clientEmail ?? '');
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -290,32 +379,95 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
   const verificationMode = business.payment.verificationMode ?? 'hybrid';
   const aiAutoApprove = business.payment.aiAutoApprove ?? true;
 
+  // Live gateway status: card is only offered when the real gateway of this language is configured.
+  const [gatewayStatus, setGatewayStatus] = useState<{ stripe: boolean; mercadoPago: boolean } | null>(
+    null
+  );
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      fetch('/api/payments/stripe/config')
+        .then((r) => r.json())
+        .catch(() => null),
+      fetch('/api/payments/mercadopago/config')
+        .then((r) => r.json())
+        .catch(() => null),
+    ]).then(([stripeCfg, mpCfg]) => {
+      if (!alive) return;
+      setGatewayStatus({
+        stripe: Boolean((stripeCfg as { liveMode?: boolean } | null)?.liveMode),
+        mercadoPago: Boolean((mpCfg as { liveMode?: boolean } | null)?.liveMode),
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const cardGatewayReady = gatewayStatus
+    ? language === 'pt-BR'
+      ? gatewayStatus.mercadoPago
+      : gatewayStatus.stripe
+    : false;
+  const pixKeyReady = Boolean(business.payment.bankDetails?.accountIdentifier?.trim());
+
+  // Direct WhatsApp contact, used when online payment is not configured yet.
+  const businessWhatsappDigits = business.whatsapp.replace(/\D/g, '');
+  const businessWhatsappHref = businessWhatsappDigits
+    ? `https://wa.me/${businessWhatsappDigits}?text=${encodeURIComponent(
+        language === 'pt-BR'
+          ? `Olá ${business.name}! Quero confirmar meu horário${
+              selectedSlot
+                ? ` de ${formatHumanDate(selectedDateISO, language, business.timezone)} às ${selectedSlot.rangeLabel}`
+                : ''
+            } e combinar o pagamento do sinal.`
+          : `¡Hola ${business.name}! Quiero confirmar mi horario${
+              selectedSlot
+                ? ` del ${formatHumanDate(selectedDateISO, language, business.timezone)} a las ${selectedSlot.rangeLabel}`
+                : ''
+            } y acordar el pago del anticipo.`
+      )}`
+    : undefined;
+  const bankTransferReady =
+    pixKeyReady || Boolean(business.payment.bankDetails?.stripePaymentLink?.trim());
+  const businessInBrazil = isBrazilBusiness(business);
+
   const digitalMethods = useMemo(() => {
-    if (verificationMode === 'gateway_auto') {
-      return (language === 'pt-BR' ? ['pix', 'card'] : ['card']) as PaymentMethodId[];
-    }
-    if (verificationMode === 'ai_receipt') {
-      const receiptOnly = business.payment.acceptedMethods.filter(
-        (m) => m !== 'cash' && m !== 'card' && (language === 'pt-BR' || m !== 'pix')
-      );
-      return receiptOnly.length > 0
-        ? receiptOnly
-        : ((language === 'pt-BR' ? ['pix', 'transfer'] : ['transfer']) as PaymentMethodId[]);
-    }
-    const filtered = business.payment.acceptedMethods.filter(
-      (m) => m !== 'cash' && (language === 'pt-BR' || m !== 'pix')
-    );
-    if (language === 'pt-BR' && business.id === 'biz-demo' && !filtered.includes('pix')) {
-      return ['pix', ...filtered] as PaymentMethodId[];
-    }
-    return filtered.length > 0
-      ? filtered
-      : ((language === 'pt-BR' ? ['pix', 'card'] : ['card', 'transfer']) as PaymentMethodId[]);
-  }, [business.id, business.payment.acceptedMethods, language, verificationMode]);
+    const isAvailable = (method: PaymentMethodId) => {
+      if (method === 'card') return cardGatewayReady;
+      if (method === 'pix') return (language === 'pt-BR' || businessInBrazil) && pixKeyReady;
+      if (method === 'transfer') return bankTransferReady;
+      return false;
+    };
+    const configured: PaymentMethodId[] =
+      verificationMode === 'gateway_auto'
+        ? (language === 'pt-BR' || businessInBrazil ? ['pix', 'card'] : ['card'])
+        : verificationMode === 'ai_receipt'
+          ? business.payment.acceptedMethods.filter((m) => m !== 'cash' && m !== 'card')
+          : business.payment.acceptedMethods;
+    // Only show methods the business really configured. Never invent a method.
+    const available = configured.filter((m) => m !== 'cash' && isAvailable(m));
+    return available.filter((m, i) => available.indexOf(m) === i);
+  }, [
+    business.payment.acceptedMethods,
+    businessInBrazil,
+    language,
+    verificationMode,
+    cardGatewayReady,
+    pixKeyReady,
+    bankTransferReady,
+  ]);
 
   const [chosenPaymentMethod, setChosenPaymentMethod] = useState<PaymentMethodId>(
     digitalMethods[0] ?? 'card'
   );
+
+  useEffect(() => {
+    if (digitalMethods.length === 0) return;
+    if (!digitalMethods.includes(chosenPaymentMethod)) {
+      setChosenPaymentMethod(digitalMethods[0]);
+    }
+  }, [digitalMethods, chosenPaymentMethod]);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [copiedPix, setCopiedPix] = useState(false);
   const [copiedBankAccount, setCopiedBankAccount] = useState(false);
@@ -396,7 +548,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       selectedDateISO,
       totalDurationMin,
       appointments,
-      rescheduleTarget?.token,
+      undefined,
       selectedProfessional || undefined,
       paymentHolds,
       activeHold?.id,
@@ -408,7 +560,6 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     selectedServices.length,
     totalDurationMin,
     appointments,
-    rescheduleTarget?.token,
     selectedProfessional,
     paymentHolds,
     activeHold?.id,
@@ -510,6 +661,8 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       receiptImage?: string;
       receiptVerification?: ReceiptVerificationResult;
       paymentGatewayRef?: string;
+      /** Saved without any payment yet (no method configured). */
+      unpaid?: boolean;
     }
   ) => {
     if (!selectedSlot || selectedServices.length === 0) return;
@@ -560,13 +713,17 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
       time: selectedSlot.time,
       clientName,
       clientWhatsapp: fullClientWhatsapp,
+      clientEmail: business.collectClientEmail ? clientEmail.trim() || undefined : undefined,
       professionalName: resolvedProfessional,
       status: paymentMeta?.status ?? 'confirmada',
       paymentStatus: requiresPaymentNow
         ? (paymentMeta?.paymentStatus ?? 'deposit_paid')
         : 'none',
-      paidAmount: requiresPaymentNow ? paymentDue.dueNow : undefined,
-      paymentMethod: requiresPaymentNow ? paidMethod ?? chosenPaymentMethod : undefined,
+      paidAmount: requiresPaymentNow && !paymentMeta?.unpaid ? paymentDue.dueNow : undefined,
+      paymentMethod:
+        requiresPaymentNow && !paymentMeta?.unpaid
+          ? paidMethod ?? chosenPaymentMethod
+          : undefined,
       receiptImage: paymentMeta?.receiptImage,
       receiptVerification: paymentMeta?.receiptVerification,
       paymentGatewayRef: paymentMeta?.paymentGatewayRef,
@@ -820,6 +977,21 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     }
   };
 
+  // No online method configured: keep the client's slot in the agenda as pending payment.
+  const handleSavePendingPayment = () => {
+    if (isProcessingPayment) return;
+    setIsProcessingPayment(true);
+    try {
+      finalizeAndLockBooking(undefined, {
+        status: 'pendiente_pago',
+        paymentStatus: 'none',
+        unpaid: true,
+      });
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
   const handleCopyMagicLink = async () => {
     if (!confirmedApt) return;
     const url = buildPublicUrl(`/cita/${confirmedApt.token}`);
@@ -845,8 +1017,21 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     window.setTimeout(() => setCopiedBankAccount(false), 2000);
   };
 
-  // --- SUSPENDED BUSINESS VIEW ---
-  if (business.status === 'suspended') {
+  // Must remain above all early returns to preserve React hook call order (#310)
+  const bookingRootRef = useRef<HTMLElement | null>(null);
+  useShowcaseChoreography(bookingRootRef, [business.id, business.niche, showLanding]);
+  useStaggerEntrance(bookingRootRef, [business.id, business.niche, showLanding, selectedDateISO], {
+    selector: '.niche-slot-btn',
+    y: 8,
+    stagger: 0.02,
+    duration: 0.3,
+  });
+
+  // --- SUSPENDED OR EXPIRED SUBSCRIPTION VIEW ---
+  if (
+    business.status === 'suspended' ||
+    (business.id !== 'biz-demo' && business.subscriptionStatus === 'expired')
+  ) {
     const waDigits = business.whatsapp.replace(/\D/g, '');
     const waHref = waDigits
       ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
@@ -859,8 +1044,11 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     return (
       <main
         data-niche={business.niche}
-        className="niche-canvas min-h-dvh px-4 pt-12 pb-28 flex items-center justify-center"
+        className="niche-canvas relative min-h-dvh px-4 pt-12 pb-28 flex items-center justify-center"
       >
+        <div className="absolute top-3 right-3 sm:top-4 sm:right-6 z-30">
+          <LanguageSwitcher variant="niche" />
+        </div>
         <div className="w-full max-w-md niche-surface niche-card-radius p-6 sm:p-8 text-center space-y-5">
           <div
             className={`mx-auto flex h-12 w-12 items-center justify-center niche-inner-radius border ${
@@ -881,14 +1069,15 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
             </p>
             <h1 className="niche-display text-2xl font-semibold text-[var(--niche-text)]">
               {language === 'pt-BR'
-                ? 'Agenda temporariamente pausada'
-                : 'Agenda temporalmente pausada'}
+                ? 'Agenda pausada temporariamente'
+                : 'Agenda pausada temporalmente'}
             </h1>
             <p className="text-sm text-[var(--niche-text-muted)] leading-relaxed">
-              {business.suspensionReason ||
-                (language === 'pt-BR'
-                  ? 'Este negócio pausou os agendamentos online no momento.'
-                  : 'Este negocio pausó las reservas online por el momento.')}
+              {business.status === 'suspended' && business.suspensionReason
+                ? business.suspensionReason
+                : language === 'pt-BR'
+                  ? 'Os agendamentos online estão pausados no momento. Fale direto pelo WhatsApp para consultar horários disponíveis.'
+                  : 'Las reservas online están pausadas por el momento. Escribe directo por WhatsApp para consultar horarios disponibles.'}
             </p>
           </div>
           {waHref && (
@@ -896,14 +1085,25 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[46px] w-full niche-btn-radius bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[50px] px-4 w-full niche-btn-radius bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-900/30"
             >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              {language === 'pt-BR' ? 'Falar no WhatsApp' : 'Contactar por WhatsApp'}
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {language === 'pt-BR'
+                  ? `Falar no WhatsApp com ${business.name}`
+                  : `Hablar por WhatsApp con ${business.name}`}
+              </span>
             </a>
           )}
         </div>
       </main>
+    );
+  }
+
+  // --- OPTIONAL OWNER LANDING PAGE (presentation) ---
+  if (showLanding && business.landingPage?.enabled && !rescheduleToken) {
+    return (
+      <BusinessLandingPage business={business} language={language} onBook={enterBooking} />
     );
   }
 
@@ -912,12 +1112,13 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
     const magicUrl = buildPublicUrl(`/cita/${confirmedApt.token}`);
     const wasRescheduled = confirmedApt.status === 'reagendada';
     const isPendingReview = confirmedApt.status === 'pendiente_pago';
+    const isPendingPayment = isPendingReview && !confirmedApt.receiptImage && !confirmedApt.paidAmount;
     const confirmedRange = formatTimeRange(confirmedApt.time, confirmedApt.endTime);
     const clientWhatsappDigits = confirmedApt.clientWhatsapp.replace(/\D/g, '');
     const selfWhatsappMessage = t.booking.confirmed.whatsappSelfText(
       business.name,
       confirmedApt.serviceName,
-      formatHumanDate(confirmedApt.dateISO, language),
+      formatHumanDate(confirmedApt.dateISO, language, business.timezone),
       confirmedRange,
       magicUrl
     );
@@ -931,6 +1132,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
         className="niche-canvas min-h-dvh px-4 pt-7 pb-28 sm:px-6 lg:pt-14"
       >
         <div className="mx-auto max-w-xl">
+          <div className="mb-3 flex justify-end">
+            <LanguageSwitcher variant="niche" />
+          </div>
           <motion.div
             initial={prefersReducedMotion ? false : { opacity: 0, y: 16, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -973,7 +1177,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   }`}
                 >
                   {isPendingReview
-                    ? t.booking.confirmed.pendingKicker
+                    ? isPendingPayment
+                      ? t.booking.confirmed.pendingPaymentKicker
+                      : t.booking.confirmed.pendingKicker
                     : wasRescheduled
                       ? t.booking.confirmed.rescheduledKicker
                       : nicheVoice.passHeaderTag}
@@ -986,7 +1192,19 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               </div>
             </div>
 
-            {isPendingReview && confirmedApt.paidAmount && confirmedApt.paymentMethod ? (
+            {isPendingPayment ? (
+              <div
+                className={`mt-5 niche-inner-radius border px-4 py-3.5 ${
+                  isLight
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-amber-500/12 border-amber-400/30 text-amber-100'
+                }`}
+              >
+                <p className="text-xs leading-relaxed">
+                  {t.booking.confirmed.pendingPaymentBanner}
+                </p>
+              </div>
+            ) : isPendingReview && confirmedApt.paidAmount && confirmedApt.paymentMethod ? (
               <div
                 className={`mt-5 niche-inner-radius border px-4 py-3.5 space-y-1.5 ${
                   isLight
@@ -1085,7 +1303,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               <div className="pt-3 border-t border-[var(--niche-border)] flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--niche-text-secondary)] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-4 w-4 text-[var(--niche-accent)]" />
-                  <span>{formatHumanDate(confirmedApt.dateISO, language)}</span>
+                  <span>{formatHumanDate(confirmedApt.dateISO, language, business.timezone)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-mono">
                   <Clock className="h-4 w-4 text-[var(--niche-accent)]" />
@@ -1232,7 +1450,11 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
 
   // --- MAIN PUBLIC BOOKING VIEW ---
   return (
-    <main data-niche={business.niche} className="niche-canvas min-h-dvh pb-28">
+    <main
+      ref={bookingRootRef}
+      data-niche={business.niche}
+      className="niche-canvas relative min-h-dvh pb-28"
+    >
       {/* Reschedule banner */}
       {isRescheduleMode && rescheduleTarget && (
         <div className="sticky top-0 z-30 bg-[var(--niche-bg)]/95 backdrop-blur-xl border-b border-[var(--niche-accent-border-subtle)] px-4 py-3">
@@ -1254,15 +1476,24 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate({ screen: 'magic', token: rescheduleTarget.token })}
-              className="min-h-[38px] px-3 niche-btn-radius bg-[var(--niche-surface)] hover:bg-[var(--niche-surface-hover)] border border-[var(--niche-border)] text-xs font-medium text-[var(--niche-text)] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{t.booking.cancelChange}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <LanguageSwitcher variant="niche" />
+              <button
+                type="button"
+                onClick={() => navigate({ screen: 'magic', token: rescheduleTarget.token })}
+                className="min-h-[38px] px-3 niche-btn-radius bg-[var(--niche-surface)] hover:bg-[var(--niche-surface-hover)] border border-[var(--niche-border)] text-xs font-medium text-[var(--niche-text)] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{t.booking.cancelChange}</span>
+              </button>
+            </div>
           </div>
+        </div>
+      )}
+
+      {!isRescheduleMode && (
+        <div className="absolute top-3 right-3 sm:top-4 sm:right-6 z-30">
+          <LanguageSwitcher variant="niche" />
         </div>
       )}
 
@@ -1515,7 +1746,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                   {t.booking.stepDay(dayStepNum)}
                 </h2>
                 <span className="text-xs text-[var(--niche-text-muted)] capitalize">
-                  {formatHumanDate(selectedDateISO, language)}
+                  {formatHumanDate(selectedDateISO, language, business.timezone)}
                 </span>
               </div>
 
@@ -1526,19 +1757,19 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               >
                 {upcomingDays.map((day) => {
                   const hasRoom = day.enabled && day.availableCount > 0;
-                  const isSelected = day.dateISO === selectedDateISO && hasRoom;
+                  const isSelected = day.dateISO === selectedDateISO && day.enabled;
                   return (
                     <motion.button
                       key={day.dateISO}
                       type="button"
-                      disabled={!hasRoom}
+                      disabled={!day.enabled}
                       whileHover={
-                        hasRoom && !isSelected && !prefersReducedMotion
+                        day.enabled && !isSelected && !prefersReducedMotion
                           ? { y: -2 }
                           : undefined
                       }
                       whileTap={
-                        hasRoom && !prefersReducedMotion
+                        day.enabled && !prefersReducedMotion
                           ? { scale: nicheMotion.tapScale }
                           : undefined
                       }
@@ -1548,11 +1779,13 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         setSelectedSlot(null);
                       }}
                       className={`relative min-w-[70px] min-h-[84px] niche-card-radius px-2.5 py-2.5 flex flex-col items-center justify-between transition-colors duration-150 shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--niche-accent)] ${
-                        !hasRoom
-                          ? 'bg-[var(--niche-surface-subtle)] border-[var(--niche-border)] text-[var(--niche-text-muted)] opacity-45 cursor-not-allowed'
+                        !day.enabled
+                          ? 'bg-[var(--niche-surface-subtle)] border-[var(--niche-border)] text-[var(--niche-text-muted)] opacity-40 cursor-not-allowed'
                           : isSelected
                             ? 'border-[var(--niche-accent)] text-[var(--niche-accent-fg)] cursor-pointer'
-                            : 'niche-surface text-[var(--niche-text)] hover:bg-[var(--niche-surface-hover)] hover:border-[var(--niche-border-strong)] cursor-pointer'
+                            : !hasRoom
+                              ? 'bg-[var(--niche-surface-subtle)] border-[var(--niche-border)] text-[var(--niche-text-muted)] opacity-65 hover:opacity-90 cursor-pointer'
+                              : 'niche-surface text-[var(--niche-text)] hover:bg-[var(--niche-surface-hover)] hover:border-[var(--niche-border-strong)] cursor-pointer'
                       }`}
                     >
                       {isSelected && (
@@ -1612,12 +1845,62 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               </div>
 
               {!anyDayHasSlots ? (
-                <div className="niche-inner-radius border border-dashed border-[var(--niche-border-strong)] p-6 text-center text-sm text-[var(--niche-text-muted)]">
-                  {t.booking.noDaysAvailable}
+                <div
+                  role="alert"
+                  className={`niche-inner-radius border p-5 text-center space-y-2 ${
+                    isLight
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-amber-500/10 border-amber-400/30 text-amber-100'
+                  }`}
+                >
+                  <p className="text-sm font-semibold">
+                    {language === 'pt-BR'
+                      ? `Não há espaço livre de ${formatDuration(totalDurationMin, language)} nos próximos dias`
+                      : `No hay espacio libre de ${formatDuration(totalDurationMin, language)} en los próximos días`}
+                  </p>
+                  <p className="text-xs opacity-80">{t.booking.noDaysAvailable}</p>
                 </div>
               ) : freeSlots.length === 0 ? (
-                <div className="niche-inner-radius border border-dashed border-[var(--niche-border-strong)] p-6 text-center text-sm text-[var(--niche-text-muted)]">
-                  {t.booking.noSlots}
+                <div
+                  role="alert"
+                  className={`niche-inner-radius border p-5 text-center space-y-3 ${
+                    isLight
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-amber-500/10 border-amber-400/30 text-amber-100'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold">
+                      {language === 'pt-BR'
+                        ? `Não há espaço de ${formatDuration(totalDurationMin, language)} disponível neste dia`
+                        : `No hay espacio de ${formatDuration(totalDurationMin, language)} disponible en este día`}
+                    </p>
+                    <p className="text-xs opacity-85 leading-relaxed">
+                      {language === 'pt-BR'
+                        ? 'Os horários livres de hoje não comportam a duração total dos serviços escolhidos. Escolha outra data ou reduza os serviços.'
+                        : 'Los huecos disponibles de este día no alcanzan para la duración total de los servicios elegidos. Elige otra fecha o ajusta los servicios.'}
+                    </p>
+                  </div>
+                  {(() => {
+                    const nextAvailableDay = upcomingDays.find(
+                      (d) => d.enabled && d.availableCount > 0 && d.dateISO !== selectedDateISO
+                    );
+                    if (!nextAvailableDay) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDateISO(nextAvailableDay.dateISO);
+                          setSelectedSlot(null);
+                        }}
+                        className="min-h-[42px] px-4 niche-btn-radius bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] text-[var(--niche-accent-fg)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        {language === 'pt-BR'
+                          ? `Ver próximo dia livre (${nextAvailableDay.weekdayShort} ${nextAvailableDay.dayNumber})`
+                          : `Ver próximo día libre (${nextAvailableDay.weekdayShort} ${nextAvailableDay.dayNumber})`}
+                      </button>
+                    );
+                  })()}
                 </div>
               ) : (
                 <div
@@ -1841,7 +2124,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReducedMotion ? undefined : { opacity: 0, y: 28, scale: 0.98 }}
               transition={nicheMotion.spring}
-              className="relative w-full sm:max-w-md niche-surface-strong rounded-t-3xl sm:niche-card-radius p-6 pb-8 sm:pb-6 shadow-2xl max-h-[92dvh] overflow-y-auto"
+              className="relative w-full sm:max-w-md niche-surface-strong rounded-t-3xl sm:niche-card-radius p-5 sm:p-6 pb-8 sm:pb-6 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden"
             >
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--niche-accent)]/55 to-transparent" />
               <div className="w-10 h-1 bg-[var(--niche-border-strong)] rounded-full mx-auto mb-5 sm:hidden" />
@@ -1862,7 +2145,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                     {selectedServices.map((s) => s.name).join(' + ')}
                   </h3>
                   <p className="mt-1 text-xs text-[var(--niche-text-muted)] tabular-nums">
-                    {formatHumanDate(selectedDateISO, language)} ·{' '}
+                    {formatHumanDate(selectedDateISO, language, business.timezone)} ·{' '}
                     <span className="font-mono text-[var(--niche-text)] font-medium">
                       {selectedSlot.rangeLabel}
                     </span>{' '}
@@ -1934,7 +2217,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                           aria-label={t.create.whatsappCountryAria}
                           value={clientCountryCode}
                           onChange={(e) => setClientCountryCode(e.target.value)}
-                          className="min-h-[52px] w-[108px] shrink-0 niche-inner-radius bg-[var(--niche-surface-subtle)] border border-[var(--niche-border-strong)] px-2.5 font-mono text-sm text-[var(--niche-text)] focus:outline-none focus:border-[var(--niche-accent)]"
+                          className="h-[52px] leading-normal w-[108px] shrink-0 niche-inner-radius bg-[var(--niche-surface-subtle)] border border-[var(--niche-border-strong)] px-2.5 font-mono text-sm text-[var(--niche-text)] focus:outline-none focus:border-[var(--niche-accent)]"
                         >
                           {COUNTRY_CODES.map((c) => (
                             <option
@@ -1957,6 +2240,28 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         />
                       </div>
                     </div>
+
+                    {business.collectClientEmail && (
+                      <div>
+                        <label
+                          htmlFor="client-email"
+                          className="block text-xs font-medium text-[var(--niche-text-secondary)] mb-1.5"
+                        >
+                          {language === 'pt-BR'
+                            ? 'E-mail (opcional · para confirmação e calendário .ics)'
+                            : 'Correo electrónico (opcional · para confirmación y calendario .ics)'}
+                        </label>
+                        <input
+                          id="client-email"
+                          type="email"
+                          inputMode="email"
+                          value={clientEmail}
+                          onChange={(e) => setClientEmail(e.target.value)}
+                          placeholder={language === 'pt-BR' ? 'voce@email.com' : 'tu@correo.com'}
+                          className="w-full min-h-[52px] niche-inner-radius bg-[var(--niche-surface-subtle)] border border-[var(--niche-border-strong)] px-4 text-base text-[var(--niche-text)] placeholder:text-[var(--niche-text-muted)] focus:outline-none focus:border-[var(--niche-accent)] focus:ring-1 focus:ring-[var(--niche-accent)]"
+                        />
+                      </div>
+                    )}
 
                     {/* Reserved products summary preview */}
                     {selectedReservedProducts.length > 0 && (
@@ -2184,8 +2489,42 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                           <div className="text-xs font-medium text-[var(--niche-text-secondary)]">
                             {t.booking.choosePaymentMethod}
                           </div>
+                          {digitalMethods.length === 0 && (
+                            <div className="niche-inner-radius border border-amber-400/40 bg-amber-400/10 p-3.5">
+                              <p className="text-xs font-semibold text-[var(--niche-text)]">
+                                {t.booking.paymentMissingConfigTitle}
+                              </p>
+                              <p className="mt-1 text-[11px] leading-relaxed text-[var(--niche-text-muted)]">
+                                {t.booking.paymentMissingConfigDesc}
+                              </p>
+                              {businessWhatsappHref && (
+                                <a
+                                  href={businessWhatsappHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="mt-3 w-full min-h-[46px] niche-inner-radius bg-emerald-600 hover:bg-emerald-500 px-4 inline-flex items-center justify-center gap-2 text-xs font-semibold text-white transition-colors"
+                                >
+                                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                                  <span>{t.booking.paymentMissingConfigWhatsapp}</span>
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isProcessingPayment || isHoldExpired}
+                                onClick={handleSavePendingPayment}
+                                className="mt-2 w-full min-h-[46px] niche-inner-radius bg-[var(--niche-accent)] hover:bg-[var(--niche-accent-hover)] px-4 inline-flex items-center justify-center gap-2 text-xs font-semibold text-[var(--niche-accent-fg)] transition-colors disabled:opacity-60 cursor-pointer"
+                              >
+                                {isProcessingPayment ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Calendar className="h-4 w-4" aria-hidden="true" />
+                                )}
+                                <span>{t.booking.paymentMissingConfigSaveBtn}</span>
+                              </button>
+                            </div>
+                          )}
                           <div
-                            className={`grid gap-2 ${
+                            className={`${digitalMethods.length === 0 ? 'hidden ' : ''}grid gap-2 ${
                               digitalMethods.length === 1
                                 ? 'grid-cols-1'
                                 : digitalMethods.length === 2
@@ -2205,14 +2544,14 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                                       resetReceiptState();
                                     }
                                   }}
-                                  className={`min-h-[46px] px-2.5 niche-slot-radius text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                                  className={`min-h-[46px] min-w-0 px-1.5 sm:px-2.5 niche-slot-radius text-[11px] sm:text-xs font-medium flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 border transition-colors cursor-pointer ${
                                     active
                                       ? 'bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] border-[var(--niche-accent)] font-semibold'
                                       : 'bg-[var(--niche-surface-subtle)] border-[var(--niche-border)] text-[var(--niche-text-secondary)] hover:bg-[var(--niche-surface-hover)]'
                                   }`}
                                 >
                                   <CheckoutMethodIcon method={method} />
-                                  <span className="truncate">
+                                  <span className="leading-tight text-center">
                                     {PAYMENT_METHOD_LABELS[language][method]}
                                   </span>
                                 </button>
@@ -2222,7 +2561,7 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                         </div>
 
                         {/* PATH A: STRIPE CARD (LIVE CHECKOUT / OWNER PAYMENT LINK / DEMO PREVIEW) */}
-                        {chosenPaymentMethod === 'card' && (
+                        {chosenPaymentMethod === 'card' && cardGatewayReady && (
                           <StripeCheckoutBox
                             amount={paymentDue.dueNow}
                             language={language}
@@ -2269,8 +2608,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                             stripeCardMode === 'payment_link')) && (
                           <div className="space-y-3">
                             {/* Step 1: Brazil Real Pix QR (Dynamic Mercado Pago OR Static Banco Central EMV) vs Standard Bank Details */}
-                            {chosenPaymentMethod === 'pix' && language === 'pt-BR' ? (
+                            {chosenPaymentMethod === 'pix' ? (
                               <PixQrCodeBox
+                                language={language}
                                 pixKey={
                                   (business.payment.bankDetails?.accountIdentifier || '')
                                     .split(' · ')[0]
@@ -2310,34 +2650,19 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                                   <span className="text-xs font-semibold text-[var(--niche-text)]">
                                     {t.booking.verifyFlow.transferStepTitle}
                                   </span>
-                                  {chosenPaymentMethod === 'pix' ? (
+                                  {business.payment.bankDetails?.accountIdentifier && (
                                     <button
                                       type="button"
-                                      onClick={handleCopyPixCode}
+                                      onClick={handleCopyBankAccount}
                                       className="inline-flex items-center gap-1 text-xs font-medium text-[var(--niche-accent)] hover:underline shrink-0 cursor-pointer"
                                     >
                                       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                                       <span>
-                                        {copiedPix
+                                        {copiedBankAccount
                                           ? t.booking.verifyFlow.accountCopied
                                           : t.booking.verifyFlow.copyAccountBtn}
                                       </span>
                                     </button>
-                                  ) : (
-                                    business.payment.bankDetails?.accountIdentifier && (
-                                      <button
-                                        type="button"
-                                        onClick={handleCopyBankAccount}
-                                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--niche-accent)] hover:underline shrink-0 cursor-pointer"
-                                      >
-                                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                        <span>
-                                          {copiedBankAccount
-                                            ? t.booking.verifyFlow.accountCopied
-                                            : t.booking.verifyFlow.copyAccountBtn}
-                                        </span>
-                                      </button>
-                                    )
                                   )}
                                 </div>
 
@@ -2360,11 +2685,11 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                                       {business.payment.bankDetails?.accountHolder || business.name}
                                     </span>
                                   </div>
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[var(--niche-text-muted)]">
+                                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
+                                    <span className="text-[var(--niche-text-muted)] shrink-0">
                                       {t.admin.paymentVerify.accountIdLabel}
                                     </span>
-                                    <span className="font-mono text-[11px] text-[var(--niche-accent)] text-right break-all">
+                                    <span className="font-mono text-[11px] text-[var(--niche-accent)] sm:text-right break-words">
                                       {business.payment.bankDetails?.accountIdentifier ||
                                         t.booking.transferSimulatedLabel}
                                     </span>
@@ -2697,7 +3022,8 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                             <span>{t.common.back}</span>
                           </button>
 
-                          {chosenPaymentMethod === 'card' && stripeCardMode === 'live_checkout' ? (
+                          {digitalMethods.length === 0 ? null : chosenPaymentMethod === 'card' &&
+                            stripeCardMode === 'live_checkout' ? (
                             <div
                               className={`flex-1 min-h-[54px] px-3.5 niche-btn-radius border font-medium text-xs sm:text-sm flex items-center justify-center gap-2 ${
                                 isLight
@@ -2725,7 +3051,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                                   : 'Conectando con Stripe...'}
                               </span>
                             </div>
-                          ) : chosenPaymentMethod === 'card' && stripeCardMode === 'demo' ? (
+                          ) : chosenPaymentMethod === 'card' &&
+                            cardGatewayReady &&
+                            stripeCardMode === 'demo' ? (
                             <motion.button
                               type="button"
                               disabled={isProcessingPayment || isHoldExpired}
@@ -2755,7 +3083,6 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                               )}
                             </motion.button>
                           ) : chosenPaymentMethod === 'pix' &&
-                            language === 'pt-BR' &&
                             isDynamicPixActive ? (
                             <div
                               className={`flex-1 min-h-[54px] px-3.5 niche-btn-radius border font-medium text-xs sm:text-sm flex items-center justify-center gap-2 ${
@@ -2770,7 +3097,9 @@ export function BookingLandingScreen({ rescheduleToken }: BookingLandingScreenPr
                                 }`}
                               />
                               <span className="truncate">
-                                Aguardando confirmação automática do Pix...
+                                {language === 'pt-BR'
+                                  ? 'Aguardando confirmação automática do Pix...'
+                                  : 'Esperando confirmación automática de Pix...'}
                               </span>
                             </div>
                           ) : receiptAudit?.verdict === 'rejected' ? (
