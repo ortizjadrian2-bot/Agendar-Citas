@@ -28,6 +28,13 @@
     background-image: none;
     letter-spacing: 0.005em;
   }
+
+  /* Ensure native <select> elements center text cleanly on Windows/Chromium */
+  select {
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: 1.25;
+  }
 }
 
 /* Architectural solid surfaces — zero muddy glassmorphism */

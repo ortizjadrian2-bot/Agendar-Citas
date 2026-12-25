@@ -13,6 +13,7 @@ import {
   KeyRound,
   Landmark,
   LocateFixed,
+  Pencil,
   Plus,
   QrCode,
   ShieldAlert,
@@ -115,7 +116,6 @@ export function CreateBusinessScreen({
   skipIntro?: boolean;
 }) {
   const {
-    business,
     language,
     setLanguage,
     t,
@@ -152,7 +152,8 @@ export function CreateBusinessScreen({
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const wizardStepRef = useRef<HTMLElement | null>(null);
   const previewCardRef = useRef<HTMLDivElement | null>(null);
-  useViewTransition(wizardStepRef, step, { scrollTop: false, staggerChildren: true, slideX: 16 });
+  const errorBannerRef = useRef<HTMLDivElement | null>(null);
+  useViewTransition(wizardStepRef, step, { scrollTop: true, staggerChildren: true, slideX: 16 });
   const [selectedNiche, setSelectedNiche] = useState<BusinessNiche>('barberia');
   usePreviewMorph(previewCardRef, `${selectedNiche}`);
   const [servicesCustomized, setServicesCustomized] = useState(false);
@@ -212,12 +213,32 @@ export function CreateBusinessScreen({
         }
   );
 
-  // New service mini-form
+  // New service mini-form & inline service editor
   const [newSrvName, setNewSrvName] = useState('');
   const [newSrvDuration, setNewSrvDuration] = useState(45);
   const [newSrvPrice, setNewSrvPrice] = useState(language === 'pt-BR' ? '90' : '45');
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
+  const [editSrvName, setEditSrvName] = useState('');
+  const [editSrvDuration, setEditSrvDuration] = useState(45);
+  const [editSrvPrice, setEditSrvPrice] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewImgFailed, setPreviewImgFailed] = useState(false);
+
+  const focusFieldById = (id: string) => {
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    window.requestAnimationFrame(() => {
+      errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [errorMsg]);
 
   // Success state
   const [createdBusiness, setCreatedBusiness] = useState<BusinessConfig | null>(null);
@@ -355,14 +376,17 @@ export function CreateBusinessScreen({
   const handleStep1Next = () => {
     if (name.trim().length < 2) {
       setErrorMsg(t.create.errors.nameRequired);
+      focusFieldById('biz-name');
       return;
     }
     if (whatsappNumber.replace(/\D/g, '').length < 8) {
       setErrorMsg(t.create.errors.whatsappRequired);
+      focusFieldById('biz-wa');
       return;
     }
     if (!/^\d{4}$/.test(pin)) {
       setErrorMsg(t.create.errors.pinRequired);
+      focusFieldById('biz-pin');
       return;
     }
     if (hasProfessionals) {
@@ -410,6 +434,14 @@ export function CreateBusinessScreen({
     const anyEnabled = hours.some((d) => d.enabled);
     if (!anyEnabled) {
       setErrorMsg(t.create.errors.hoursEmpty);
+      return;
+    }
+    const invalidDay = hours.find(
+      (d) => d.enabled && timeToMinutes(d.close) <= timeToMinutes(d.open)
+    );
+    if (invalidDay) {
+      const dayLabel = DAY_LABELS[language][invalidDay.key].full;
+      setErrorMsg(t.create.errors.hoursInvalidRange(dayLabel));
       return;
     }
     if (hasBreak && breaks.some((b) => timeToMinutes(b.end) <= timeToMinutes(b.start))) {
@@ -498,7 +530,51 @@ export function CreateBusinessScreen({
 
   const removeService = (id: string) => {
     setServices((prev) => prev.filter((s) => s.id !== id));
+    if (editingServiceId === id) {
+      setEditingServiceId(null);
+    }
     setServicesCustomized(true);
+  };
+
+  const startEditService = (srv: ServiceItem) => {
+    setEditingServiceId(srv.id);
+    setEditSrvName(srv.name);
+    setEditSrvDuration(srv.durationMin);
+    setEditSrvPrice(String(srv.price));
+    setErrorMsg(null);
+  };
+
+  const cancelEditService = () => {
+    setEditingServiceId(null);
+    setErrorMsg(null);
+  };
+
+  const saveEditService = (id: string) => {
+    const cleanName = editSrvName.trim();
+    const parsedPrice = Number(editSrvPrice);
+    if (!cleanName) {
+      setErrorMsg(t.create.errors.serviceNameRequired);
+      return;
+    }
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      setErrorMsg(t.create.errors.priceInvalid);
+      return;
+    }
+    setServices((prev) =>
+      prev.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              name: cleanName,
+              durationMin: editSrvDuration,
+              price: Math.round(parsedPrice),
+            }
+          : s
+      )
+    );
+    setServicesCustomized(true);
+    setEditingServiceId(null);
+    setErrorMsg(null);
   };
 
   const toggleHasBreak = () => {
@@ -557,6 +633,7 @@ export function CreateBusinessScreen({
 
     if (paymentPolicy === 'fixed_deposit' && (!Number.isFinite(parsedFixed) || parsedFixed <= 0)) {
       setErrorMsg(t.create.errors.paymentAmountInvalid);
+      focusFieldById('fixed-deposit');
       return;
     }
     if (paymentPolicy === 'percent_deposit' && (percentAmount <= 0 || percentAmount > 100)) {
@@ -642,6 +719,7 @@ export function CreateBusinessScreen({
     const saved = saveBusinessConfig(config, inviteToken, selectedBillingCycle);
     setCreatedBusiness(saved);
     setErrorMsg(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleCopy = async (kind: 'admin' | 'client', url: string) => {
@@ -1027,6 +1105,7 @@ export function CreateBusinessScreen({
                   <button
                     key={num}
                     type="button"
+                    aria-current={isCurrent ? 'step' : undefined}
                     onClick={() => {
                       if (num < step) {
                         setErrorMsg(null);
@@ -1036,15 +1115,21 @@ export function CreateBusinessScreen({
                     disabled={num > step}
                     className={`min-h-[46px] rounded-xl px-2.5 text-left transition-colors border ${
                       isCurrent
-                        ? 'bg-[#E5B96F]/12 border-[#E5B96F]/40 text-white'
+                        ? 'bg-[#E5B96F]/15 border-[#E5B96F] text-white ring-1 ring-[#E5B96F]/40'
                         : isDone
-                          ? 'bg-white/[0.05] border-white/10 text-zinc-200 hover:bg-white/[0.08]'
+                          ? 'bg-emerald-500/[0.08] border-emerald-400/25 text-zinc-200 hover:bg-emerald-500/[0.14]'
                           : 'bg-white/[0.02] border-white/[0.06] text-zinc-500 cursor-not-allowed'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] opacity-80">0{num}</span>
-                      {isDone && <Check className="h-3 w-3 text-[#E5B96F]" />}
+                      <span
+                        className={`font-mono text-[10px] ${
+                          isCurrent ? 'text-[#E5B96F] font-semibold' : 'opacity-80'
+                        }`}
+                      >
+                        0{num}
+                      </span>
+                      {isDone && <Check className="h-3 w-3 text-emerald-400" />}
                     </div>
                     <div className="text-[11px] font-medium mt-0.5 truncate">
                       {t.create.stepLabels[num]}
@@ -1135,9 +1220,6 @@ export function CreateBusinessScreen({
                     {timezoneLiveClock}
                   </span>
                 </div>
-                <div className="text-[11px] text-[var(--niche-text-muted)] opacity-80">
-                  {t.create.previewCurrentDemo(business.name, business.slug)}
-                </div>
               </div>
             </div>
           </section>
@@ -1149,6 +1231,7 @@ export function CreateBusinessScreen({
           >
             {errorMsg && (
               <div
+                ref={errorBannerRef}
                 role="alert"
                 className="mb-5 rounded-xl bg-rose-500/10 border border-rose-400/25 px-4 py-3 text-sm text-rose-200"
               >
@@ -1236,7 +1319,7 @@ export function CreateBusinessScreen({
                       aria-label={t.create.whatsappCountryAria}
                       value={countryCode}
                       onChange={(e) => handleCountryCodeChange(e.target.value)}
-                      className="min-h-[52px] w-[118px] sm:w-[136px] shrink-0 rounded-2xl bg-black/40 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F] focus:ring-1 focus:ring-[#E5B96F]"
+                      className="h-[52px] py-0 w-[118px] sm:w-[136px] shrink-0 rounded-2xl bg-black/40 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F] focus:ring-1 focus:ring-[#E5B96F]"
                     >
                       {COUNTRY_CODES.map((c) => (
                         <option key={`${c.iso}-${c.code}`} value={c.code} className="bg-[#11131B]">
@@ -1281,7 +1364,7 @@ export function CreateBusinessScreen({
                       setTimezone(e.target.value);
                       setTimezoneManuallySet(true);
                     }}
-                    className="w-full min-h-[52px] rounded-2xl bg-black/40 border border-white/12 px-4 text-sm text-white focus:outline-none focus:border-[#E5B96F] focus:ring-1 focus:ring-[#E5B96F]"
+                    className="w-full h-[52px] py-0 rounded-2xl bg-black/40 border border-white/12 px-4 text-sm text-white focus:outline-none focus:border-[#E5B96F] focus:ring-1 focus:ring-[#E5B96F]"
                   >
                     {isCustomDetectedTimezone && (
                       <option value={timezone} className="bg-[#11131B]">
@@ -1515,35 +1598,101 @@ export function CreateBusinessScreen({
                     </div>
                   ) : (
                     <div className="divide-y divide-white/[0.08] rounded-2xl bg-black/25 border border-white/[0.08] px-4">
-                      {services.map((srv) => (
-                        <div
-                          key={srv.id}
-                          className="py-3.5 flex items-center justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium text-white truncate">
-                              {srv.name}
+                      {services.map((srv) => {
+                        const isEditing = editingServiceId === srv.id;
+                        if (isEditing) {
+                          return (
+                            <div key={srv.id} className="py-3.5 space-y-2.5">
+                              <input
+                                type="text"
+                                value={editSrvName}
+                                onChange={(e) => setEditSrvName(e.target.value)}
+                                aria-label={t.create.serviceNamePlaceholder}
+                                className="w-full h-[44px] rounded-xl bg-black/45 border border-[#E5B96F]/50 px-3.5 text-sm text-white focus:outline-none focus:border-[#E5B96F]"
+                              />
+                              <div className="grid grid-cols-2 gap-2.5">
+                                <select
+                                  value={editSrvDuration}
+                                  onChange={(e) => setEditSrvDuration(Number(e.target.value))}
+                                  aria-label={t.create.durationLabel}
+                                  className="w-full h-[44px] py-0 rounded-xl bg-black/45 border border-white/12 px-3 text-sm font-mono text-white focus:outline-none focus:border-[#E5B96F]"
+                                >
+                                  {DURATION_OPTIONS.map((min) => (
+                                    <option key={min} value={min} className="bg-[#11131B]">
+                                      {min} {t.common.min}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={0}
+                                  value={editSrvPrice}
+                                  onChange={(e) => setEditSrvPrice(e.target.value)}
+                                  aria-label={t.create.priceLabel}
+                                  className="w-full h-[44px] rounded-xl bg-black/45 border border-white/12 px-3.5 text-sm font-mono text-white focus:outline-none focus:border-[#E5B96F]"
+                                />
+                              </div>
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={cancelEditService}
+                                  className="h-[36px] px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-zinc-300"
+                                >
+                                  {language === 'pt-BR' ? 'Cancelar' : 'Cancelar'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => saveEditService(srv.id)}
+                                  className="h-[36px] px-3.5 rounded-lg bg-[#E5B96F] hover:bg-[#efc67f] text-xs font-semibold text-[#090A0F] inline-flex items-center gap-1.5"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>{language === 'pt-BR' ? 'Salvar' : 'Guardar'}</span>
+                                </button>
+                              </div>
                             </div>
-                            <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
-                              <span>
-                                {srv.durationMin} {t.common.min}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-[#E5B96F] font-medium">
-                                {formatCurrency(srv.price, language)}
-                              </span>
+                          );
+                        }
+                        return (
+                          <div
+                            key={srv.id}
+                            className="py-3.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium text-white truncate">
+                                {srv.name}
+                              </div>
+                              <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+                                <span>
+                                  {srv.durationMin} {t.common.min}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-[#E5B96F] font-medium">
+                                  {formatCurrency(srv.price, language)}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => startEditService(srv)}
+                                aria-label={`${language === 'pt-BR' ? 'Editar' : 'Editar'} ${srv.name}`}
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-400 hover:text-[#E5B96F] hover:bg-[#E5B96F]/10 transition-colors"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeService(srv.id)}
+                                aria-label={`${language === 'pt-BR' ? 'Excluir' : 'Eliminar'} ${srv.name}`}
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => removeService(srv.id)}
-                            aria-label={`${language === 'pt-BR' ? 'Excluir' : 'Eliminar'} ${srv.name}`}
-                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1572,7 +1721,7 @@ export function CreateBusinessScreen({
                         <select
                           value={newSrvDuration}
                           onChange={(e) => setNewSrvDuration(Number(e.target.value))}
-                          className="w-full min-h-[48px] rounded-xl bg-black/35 border border-white/12 pl-10 pr-3 text-sm text-white font-mono focus:outline-none focus:border-[#E5B96F]"
+                          className="w-full h-[48px] py-0 rounded-xl bg-black/35 border border-white/12 pl-10 pr-3 text-sm text-white font-mono focus:outline-none focus:border-[#E5B96F]"
                         >
                           {DURATION_OPTIONS.map((min) => (
                             <option key={min} value={min} className="bg-[#11131B]">
@@ -1720,32 +1869,49 @@ export function CreateBusinessScreen({
                         </button>
 
                         {day.enabled ? (
-                          <div className="flex items-center gap-2 pl-14 sm:pl-0">
-                            <select
-                              aria-label={`${dayLabel} open`}
-                              value={day.open}
-                              onChange={(e) => updateDayTime(day.key, 'open', e.target.value)}
-                              className="min-h-[42px] rounded-xl bg-black/40 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F]"
-                            >
-                              {TIME_OPTIONS.map((opt) => (
-                                <option key={opt} value={opt} className="bg-[#11131B]">
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
-                            <span className="text-zinc-500 text-xs">{t.common.to}</span>
-                            <select
-                              aria-label={`${dayLabel} close`}
-                              value={day.close}
-                              onChange={(e) => updateDayTime(day.key, 'close', e.target.value)}
-                              className="min-h-[42px] rounded-xl bg-black/40 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F]"
-                            >
-                              {TIME_OPTIONS.map((opt) => (
-                                <option key={opt} value={opt} className="bg-[#11131B]">
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
+                          <div className="flex flex-col items-start sm:items-end gap-1 pl-14 sm:pl-0">
+                            <div className="flex items-center gap-2">
+                              <select
+                                aria-label={`${dayLabel} open`}
+                                value={day.open}
+                                onChange={(e) => updateDayTime(day.key, 'open', e.target.value)}
+                                className={`h-[42px] py-0 rounded-xl bg-black/40 border px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F] ${
+                                  timeToMinutes(day.close) <= timeToMinutes(day.open)
+                                    ? 'border-rose-400/60'
+                                    : 'border-white/12'
+                                }`}
+                              >
+                                {TIME_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt} className="bg-[#11131B]">
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-zinc-500 text-xs">{t.common.to}</span>
+                              <select
+                                aria-label={`${dayLabel} close`}
+                                value={day.close}
+                                onChange={(e) => updateDayTime(day.key, 'close', e.target.value)}
+                                className={`h-[42px] py-0 rounded-xl bg-black/40 border px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F] ${
+                                  timeToMinutes(day.close) <= timeToMinutes(day.open)
+                                    ? 'border-rose-400/60'
+                                    : 'border-white/12'
+                                }`}
+                              >
+                                {TIME_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt} className="bg-[#11131B]">
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            {timeToMinutes(day.close) <= timeToMinutes(day.open) && (
+                              <span className="text-[11px] text-rose-300">
+                                {language === 'pt-BR'
+                                  ? 'Fechamento deve ser após a abertura'
+                                  : 'El cierre debe ser posterior a la apertura'}
+                              </span>
+                            )}
                           </div>
                         ) : (
                           <span className="text-xs text-zinc-500 pl-14 sm:pl-0">
@@ -1838,7 +2004,7 @@ export function CreateBusinessScreen({
                               aria-label={`${brk.label} start`}
                               value={brk.start}
                               onChange={(e) => updateBreakField(brk.id, 'start', e.target.value)}
-                              className="flex-1 min-h-[44px] rounded-xl bg-black/45 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F]"
+                              className="flex-1 h-[44px] py-0 rounded-xl bg-black/45 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F]"
                             >
                               {TIME_OPTIONS.map((opt) => (
                                 <option key={opt} value={opt} className="bg-[#11131B]">
@@ -1851,7 +2017,7 @@ export function CreateBusinessScreen({
                               aria-label={`${brk.label} end`}
                               value={brk.end}
                               onChange={(e) => updateBreakField(brk.id, 'end', e.target.value)}
-                              className="flex-1 min-h-[44px] rounded-xl bg-black/45 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F]"
+                              className="flex-1 h-[44px] py-0 rounded-xl bg-black/45 border border-white/12 px-3 font-mono text-sm text-white focus:outline-none focus:border-[#E5B96F]"
                             >
                               {TIME_OPTIONS.map((opt) => (
                                 <option key={opt} value={opt} className="bg-[#11131B]">

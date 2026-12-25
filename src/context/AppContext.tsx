@@ -716,7 +716,7 @@ function parseLocationToRoute(pathname: string, search: string): AppRoute {
   if (clean === '/sistema') {
     return { screen: 'sistema' };
   }
-  if (clean === '/crear') {
+  if (clean === '/crear' || clean === '/criar') {
     const inviteToken = params.get('invite') || undefined;
     const rawPlan = params.get('plan');
     const plan: BillingCycleId | undefined =
@@ -726,7 +726,8 @@ function parseLocationToRoute(pathname: string, search: string): AppRoute {
       rawPlan === 'annual'
         ? rawPlan
         : undefined;
-    const skipIntro = params.get('directo') === '1' || undefined;
+    const skipIntro =
+      params.get('directo') === '1' || params.get('direto') === '1' || undefined;
     return { screen: 'crear', inviteToken, plan, skipIntro };
   }
   if (clean === '/admin') {
@@ -754,7 +755,7 @@ function parseLocationToRoute(pathname: string, search: string): AppRoute {
   return { screen: 'landing', utmSource };
 }
 
-function routeToUrl(route: AppRoute): string {
+function routeToUrl(route: AppRoute, language: AppLanguage = 'es'): string {
   switch (route.screen) {
     case 'landing':
       return route.utmSource
@@ -763,12 +764,14 @@ function routeToUrl(route: AppRoute): string {
     case 'sistema':
       return '/sistema';
     case 'crear': {
+      const isPt = language === 'pt-BR';
       const qs = new URLSearchParams();
       if (route.inviteToken) qs.set('invite', route.inviteToken);
       if (route.plan) qs.set('plan', route.plan);
-      if (route.skipIntro) qs.set('directo', '1');
+      if (route.skipIntro) qs.set(isPt ? 'direto' : 'directo', '1');
       const query = qs.toString();
-      return query ? `/crear?${query}` : '/crear';
+      const basePath = isPt ? '/criar' : '/crear';
+      return query ? `${basePath}?${query}` : basePath;
     }
     case 'admin':
       return route.slug ? `/admin/${encodeURIComponent(route.slug)}` : '/admin';
@@ -2108,16 +2111,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigate = useCallback((nextRoute: AppRoute) => {
-    const targetUrl = routeToUrl(nextRoute);
-    try {
-      window.history.pushState({}, '', targetUrl);
-    } catch {
-      // Ignore history pushState restriction in sandboxed environments
-    }
-    setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const navigate = useCallback(
+    (nextRoute: AppRoute) => {
+      const targetUrl = routeToUrl(nextRoute, language);
+      try {
+        window.history.pushState({}, '', targetUrl);
+      } catch {
+        // Ignore history pushState restriction in sandboxed environments
+      }
+      setRoute(nextRoute);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [language]
+  );
 
   const saveBusinessConfig = (
     config: BusinessConfig,
@@ -4302,7 +4308,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const currentPath = useMemo(() => routeToUrl(route), [route]);
+  const currentPath = useMemo(() => routeToUrl(route, language), [route, language]);
   const t = useMemo(() => getTranslations(language), [language]);
 
   const value: AppContextValue = {

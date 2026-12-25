@@ -288,6 +288,8 @@ export const TRANSLATIONS = {
         priceInvalid: 'Ingresa un precio válido.',
         servicesEmpty: 'Agrega al menos un servicio para continuar.',
         hoursEmpty: 'Activa al menos un día de atención para continuar.',
+        hoursInvalidRange: (dayName: string) =>
+          `En ${dayName}, la hora de cierre debe ser posterior a la hora de apertura.`,
         breakInvalidRange: 'La hora de fin de cada pausa debe ser mayor a la hora de inicio.',
         paymentAmountInvalid: 'Ingresa un monto o porcentaje válido mayor a 0.',
         paymentMethodRequired: 'Selecciona al menos un método de pago digital (Tarjeta, Pix o Transferencia).',
@@ -1091,6 +1093,8 @@ export const TRANSLATIONS = {
         priceInvalid: 'Informe um valor válido.',
         servicesEmpty: 'Adicione pelo menos um serviço para continuar.',
         hoursEmpty: 'Ative pelo menos um dia de atendimento para continuar.',
+        hoursInvalidRange: (dayName: string) =>
+          `Em ${dayName}, o horário de fechamento deve ser posterior ao horário de abertura.`,
         breakInvalidRange: 'O horário de término de cada pausa deve ser maior que o de início.',
         paymentAmountInvalid: 'Informe um valor ou porcentagem maior que 0.',
         paymentMethodRequired: 'Selecione ao menos um meio de pagamento digital (Cartão, Pix ou Transferência).',
