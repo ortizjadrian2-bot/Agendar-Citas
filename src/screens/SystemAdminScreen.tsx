@@ -77,7 +77,7 @@ type BusinessFilter = 'all' | 'active' | 'suspended' | 'pending';
 type InviteFilter = 'all' | 'available' | 'used' | 'inactive';
 
 interface AuthStatusResponse {
-  mode: 'env_configured' | 'claimed' | 'needs_claim';
+  mode: 'email_only' | 'env_configured' | 'claimed' | 'needs_claim';
   authenticated: boolean;
 }
 
@@ -166,11 +166,9 @@ export function SystemAdminScreen() {
 
   const [salesWaDraft, setSalesWaDraft] = useState(salesWhatsapp);
 
-  // --- Server master passcode auth state ---
-  const [authMode, setAuthMode] = useState<'loading' | 'env_configured' | 'claimed' | 'needs_claim'>('loading');
+  // --- Server exclusive email auth state ---
+  const [authMode, setAuthMode] = useState<'loading' | 'email_only' | 'env_configured' | 'claimed' | 'needs_claim'>('loading');
   const [emailInput, setEmailInput] = useState('');
-  const [passcodeInput, setPasscodeInput] = useState('');
-  const [confirmPasscodeInput, setConfirmPasscodeInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -339,39 +337,21 @@ export function SystemAdminScreen() {
       setAuthError('Ingresa tu correo electrónico autorizado.');
       return;
     }
-    const trimmed = passcodeInput.trim();
-    if (trimmed.length < 4) {
-      setAuthError('Ingresa la clave maestra.');
-      return;
-    }
-    if (authMode === 'needs_claim') {
-      if (trimmed.length < 6) {
-        setAuthError('La clave maestra inicial debe tener al menos 6 caracteres.');
-        return;
-      }
-      if (trimmed !== confirmPasscodeInput.trim()) {
-        setAuthError('Las claves no coinciden.');
-        return;
-      }
-    }
 
     setAuthBusy(true);
     try {
-      const endpoint = authMode === 'needs_claim' ? '/api/system/auth/claim' : '/api/system/auth/login';
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/system/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedEmail, passcode: trimmed }),
+        body: JSON.stringify({ email: trimmedEmail }),
       });
       const data = await res.json();
       if (!res.ok || !data.token) {
-        setAuthError(data.error || 'Correo o clave incorrectos.');
+        setAuthError(data.error || 'Correo no autorizado.');
         return;
       }
       setSystemToken(data.token);
       setEmailInput('');
-      setPasscodeInput('');
-      setConfirmPasscodeInput('');
     } catch {
       setAuthError('Error de conexión con el servidor.');
     } finally {
@@ -565,9 +545,7 @@ export function SystemAdminScreen() {
                   Puesto de Mando · /sistema
                 </h1>
                 <p className="text-xs text-slate-400">
-                  {authMode === 'needs_claim'
-                    ? 'Configuración inicial de clave maestra'
-                    : 'Acceso exclusivo del administrador del sistema'}
+                  Acceso exclusivo por correo autorizado
                 </p>
               </div>
             </div>
@@ -580,12 +558,6 @@ export function SystemAdminScreen() {
             </div>
           ) : (
             <form onSubmit={handleAuthSubmit} className="space-y-4">
-              {authMode === 'needs_claim' && (
-                <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-amber-200 leading-relaxed">
-                  No hay una clave maestra configurada en el servidor todavía. Define ahora tu clave maestra inicial (mínimo 6 caracteres). También puedes definirla de forma permanente en <strong>SUPER_ADMIN_PASSCODE</strong>.
-                </div>
-              )}
-
               <div className="space-y-1.5">
                 <label htmlFor="sys-email" className="block text-xs font-medium text-slate-300">
                   Correo autorizado
@@ -596,43 +568,11 @@ export function SystemAdminScreen() {
                   autoComplete="username"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="tu-correo@gmail.com"
+                  placeholder="Ingresa tu correo de administrador"
                   className="w-full h-11 px-3.5 rounded-lg bg-[#0B0D14] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#E5B96F]"
                   autoFocus
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="sys-passcode" className="block text-xs font-medium text-slate-300">
-                  {authMode === 'needs_claim' ? 'Nueva clave maestra' : 'Clave maestra'}
-                </label>
-                <input
-                  id="sys-passcode"
-                  type="password"
-                  autoComplete={authMode === 'needs_claim' ? 'new-password' : 'current-password'}
-                  value={passcodeInput}
-                  onChange={(e) => setPasscodeInput(e.target.value)}
-                  placeholder="Ingresa la clave del servidor"
-                  className="w-full h-11 px-3.5 rounded-lg bg-[#0B0D14] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#E5B96F]"
-                />
-              </div>
-
-              {authMode === 'needs_claim' && (
-                <div className="space-y-1.5">
-                  <label htmlFor="sys-passcode-confirm" className="block text-xs font-medium text-slate-300">
-                    Confirmar clave maestra
-                  </label>
-                  <input
-                    id="sys-passcode-confirm"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPasscodeInput}
-                    onChange={(e) => setConfirmPasscodeInput(e.target.value)}
-                    placeholder="Repite la clave maestra"
-                    className="w-full h-11 px-3.5 rounded-lg bg-[#0B0D14] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#E5B96F]"
-                  />
-                </div>
-              )}
 
               {authError && (
                 <div className="rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 text-xs text-red-300 flex items-center gap-2">
@@ -647,11 +587,7 @@ export function SystemAdminScreen() {
                 className="w-full h-11 rounded-lg bg-[#E5B96F] hover:bg-[#efc884] disabled:opacity-60 text-[#090A0F] font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <LogIn className="w-4 h-4" />
-                {authBusy
-                  ? 'Validando...'
-                  : authMode === 'needs_claim'
-                    ? 'Guardar clave y entrar'
-                    : 'Entrar al Puesto de Mando'}
+                {authBusy ? 'Validando...' : 'Entrar al Puesto de Mando'}
               </button>
             </form>
           )}

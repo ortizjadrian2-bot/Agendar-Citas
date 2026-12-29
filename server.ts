@@ -607,7 +607,7 @@ async function startServer() {
     }
     const parsed = parseBodyOr400(systemAuthPasscodeSchema, req.body, res);
     if (!parsed) return;
-    const result = claimInitialSystemPasscode(parsed.passcode, parsed.email);
+    const result = claimInitialSystemPasscode(parsed.passcode ?? '', parsed.email);
     if (!result.ok) {
       res.status(result.statusCode).json({ error: result.error });
       return;

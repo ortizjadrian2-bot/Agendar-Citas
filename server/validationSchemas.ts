@@ -33,7 +33,7 @@ export const prospectStatusSchema = z.enum([
 
 export const systemAuthPasscodeSchema = z.object({
   email: z.string().trim().email('Ingresa un correo electrónico válido.').max(160),
-  passcode: z.string().trim().min(4, 'El código debe tener al menos 4 caracteres.').max(128),
+  passcode: z.string().trim().max(128).optional(),
 });
 
 export const prospectRadarRequestSchema = z.object({

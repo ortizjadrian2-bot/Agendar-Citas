@@ -130,10 +130,8 @@ export function revokeSystemBearerToken(authHeader?: string): void {
   }
 }
 
-export function getSystemAuthMode(): 'env_configured' | 'claimed' | 'needs_claim' {
-  if (getEnvMasterPasscode()) return 'env_configured';
-  if (claimedPasscode) return 'claimed';
-  return 'needs_claim';
+export function getSystemAuthMode(): 'email_only' | 'env_configured' | 'claimed' | 'needs_claim' {
+  return 'email_only';
 }
 
 export function claimInitialSystemPasscode(
@@ -178,7 +176,7 @@ export function claimInitialSystemPasscode(
 }
 
 export function authenticateSystemPasscode(
-  passcode: string,
+  _passcode?: string,
   email?: string
 ): {
   ok: true;
@@ -191,32 +189,5 @@ export function authenticateSystemPasscode(
   const emailCheck = validateSuperAdminEmail(email);
   if (!emailCheck.ok) return emailCheck;
 
-  const clean = passcode.trim();
-  if (!clean) {
-    return { ok: false, statusCode: 400, error: 'Ingresa la clave maestra del sistema.' };
-  }
-
-  const envPass = getEnvMasterPasscode();
-  if (envPass) {
-    if (!timingSafeCompareStrings(clean, envPass)) {
-      return { ok: false, statusCode: 401, error: 'Clave maestra incorrecta.' };
-    }
-    return { ok: true, token: issueSignedToken() };
-  }
-
-  if (!claimedPasscode) {
-    return {
-      ok: false,
-      statusCode: 409,
-      error: 'Aún no se ha configurado la clave maestra inicial.',
-    };
-  }
-
-  const candidateHex = hashPasscodeScrypt(clean, claimedPasscode.salt);
-  const bufA = Buffer.from(candidateHex, 'hex');
-  const bufB = Buffer.from(claimedPasscode.hashHex, 'hex');
-  if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
-    return { ok: false, statusCode: 401, error: 'Clave maestra incorrecta.' };
-  }
   return { ok: true, token: issueSignedToken() };
 }
