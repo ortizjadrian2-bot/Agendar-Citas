@@ -603,7 +603,7 @@ export function LandingShowcaseScreen({
           category: 'invite',
           severity: 'info',
           action: 'self_service_trial_start',
-          summary: `Nuevo prospecto abrió el formulario de 7 días gratis (${nicheLabel} · Plan ${pricing.plan.label.es}${utmSource ? ` · UTM: ${utmSource}` : ''}).`,
+          summary: `Nuevo prospecto abrió el formulario de 14 días gratis (${nicheLabel} · Plan ${pricing.plan.label.es}${utmSource ? ` · UTM: ${utmSource}` : ''}).`,
           actor: utmSource ? `Prospecto (${utmSource})` : 'Prospecto Portada',
         });
       }
@@ -729,7 +729,7 @@ export function LandingShowcaseScreen({
     () =>
       isPt
         ? [
-            '7 dias grátis completos antes de pagar qualquer valor',
+            '14 dias grátis completos antes de pagar qualquer valor',
             'Página pública de agendamentos ilimitados 24/7',
             'Verificação automática de comprovantes com IA antifraude',
             'Cobrança de sinal por Mercado Pago, Pix ou transferência',
@@ -739,7 +739,7 @@ export function LandingShowcaseScreen({
             'Suporte direto pelo WhatsApp quando precisar',
           ]
         : [
-            '7 días gratis completos antes de pagar tu membresía',
+            '14 días gratis completos antes de pagar tu membresía',
             'Página pública de reservas ilimitadas 24/7',
             'Verificación de comprobantes con IA antifraude incluida',
             'Cobro de anticipos con Stripe, transferencia o Pix (PT-BR)',
@@ -756,8 +756,12 @@ export function LandingShowcaseScreen({
       isPt
         ? [
             {
-              q: 'Preciso cadastrar cartão para testar os 7 dias grátis?',
-              a: 'Não. Você testa o sistema completo durante 7 dias com sua agenda real, serviços e equipe. Só escolhe seu plano de 1, 3, 6 ou 12 meses quando decidir continuar.',
+              q: 'Preciso cadastrar cartão para testar os 14 dias grátis?',
+              a: 'Não. Você testa o sistema completo durante 14 dias com sua agenda real, serviços e equipe. Só escolhe seu plano de 1, 3, 6 ou 12 meses quando decidir continuar.',
+            },
+            {
+              q: 'Os lembretes automáticos no WhatsApp oficial já vêm incluídos?',
+              a: 'O WhatsApp oficial (API da Meta) é opcional e vem desligado por padrão. Se quiser usar envios automáticos oficiais, você mesmo ativa e conecta sua conta da Meta no painel, e a Meta cobra diretamente de você conforme o uso.',
             },
             {
               q: 'Como funciona a verificação de comprovantes por IA?',
@@ -778,14 +782,18 @@ export function LandingShowcaseScreen({
             {
               q: 'Como começo a usar minha página hoje?',
               a: selfServiceSignup
-                ? 'Clique em qualquer botão de 7 dias grátis para preencher o formulário de 4 passos (tipo de negócio, serviços, horários e pagamentos). Em menos de 3 minutos sua página já fica no ar.'
-                : 'Cada novo negócio entra por um link único de 1 uso para manter a plataforma organizada e protegida. Clique em pedir seus 7 dias grátis no WhatsApp e liberamos seu link na hora.',
+                ? 'Clique em qualquer botão de 14 dias grátis para preencher o formulário de 4 passos (tipo de negócio, serviços, horários e pagamentos). Em menos de 3 minutos sua página já fica no ar.'
+                : 'Cada novo negócio entra por um link único de 1 uso para manter a plataforma organizada e protegida. Clique em pedir seus 14 dias grátis no WhatsApp e liberamos seu link na hora.',
             },
           ]
         : [
             {
-              q: '¿Necesito poner tarjeta para empezar los 7 días gratis?',
-              a: 'No. Pruebas el sistema completo durante 7 días con tu agenda real, servicios y equipo. Solo eliges tu plan de 1, 3, 6 o 12 meses cuando decidas continuar.',
+              q: '¿Necesito poner tarjeta para empezar los 14 días gratis?',
+              a: 'No. Pruebas el sistema completo durante 14 días con tu agenda real, servicios y equipo. Solo eliges tu plan de 1, 3, 6 o 12 meses cuando decidas continuar.',
+            },
+            {
+              q: '¿Los recordatorios automáticos por WhatsApp oficial vienen incluidos?',
+              a: 'El WhatsApp oficial (API de Meta) es opcional y viene apagado por defecto. Si quieres usar envíos automáticos oficiales, lo activas y configuras tú mismo en tu panel, y Meta te cobra directamente según tu consumo.',
             },
             {
               q: '¿Cómo evita el sistema que me manden comprobantes falsos o repetidos?',
@@ -806,7 +814,7 @@ export function LandingShowcaseScreen({
             {
               q: '¿Cómo empiezo a crear mi negocio ahora mismo?',
               a: selfServiceSignup
-                ? 'Pulsa cualquier botón de prueba gratis de 7 días para abrir el formulario de 4 pasos (giro, servicios, horarios y pagos). En menos de 3 minutos tendrás tu enlace público y tu panel funcionando.'
+                ? 'Pulsa cualquier botón de prueba gratis de 14 días para abrir el formulario de 4 pasos (giro, servicios, horarios y pagos). En menos de 3 minutos tendrás tu enlace público y tu panel funcionando.'
                 : 'Entregamos enlaces únicos de 1 solo uso para mantener soporte rápido y cero cuentas falsas. Pulsa el botón de WhatsApp con tu plan elegido y te enviamos tu enlace de activación al instante.',
             },
           ],
@@ -893,7 +901,7 @@ export function LandingShowcaseScreen({
               onClick={canEnterWizardDirectly ? handlePrimaryConversion : () => scrollToSection('planes')}
               className="wow-cta landing-cta-futuristic h-9 px-4 rounded-lg bg-[#C9A25B] hover:bg-[#D6B26E] text-[#0B0C0E] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {isPt ? 'Testar 7 dias grátis' : 'Probar 7 días gratis'}
+              {isPt ? 'Testar 14 dias grátis' : 'Probar 14 días gratis'}
             </button>
           </div>
         </div>
@@ -909,7 +917,7 @@ export function LandingShowcaseScreen({
                 <span>
                   {isPt ? 'Convite exclusivo pronto para' : 'Invitación exclusiva activa para'}{' '}
                   <strong className="text-white">{inviteRecord.prospectName}</strong> ·{' '}
-                  {isPt ? '7 dias grátis incluídos' : '7 días gratis incluidos'}
+                  {isPt ? '14 dias grátis incluídos' : '14 días gratis incluidos'}
                 </span>
               </div>
               {onProceedToWizard && (
@@ -934,8 +942,8 @@ export function LandingShowcaseScreen({
                 <span>
                   {inviteStatus === 'used'
                     ? isPt
-                      ? 'Este link de convite já foi utilizado. Solicite um novo link abaixo para ativar seus 7 dias grátis.'
-                      : 'Este enlace de invitación ya fue utilizado. Solicita uno nuevo abajo para activar tus 7 días gratis.'
+                      ? 'Este link de convite já foi utilizado. Solicite um novo link abaixo para ativar seus 14 dias grátis.'
+                      : 'Este enlace de invitación ya fue utilizado. Solicita uno nuevo abajo para activar tus 14 días gratis.'
                     : inviteStatus === 'expired'
                       ? isPt
                         ? 'Este link de convite expirou. Peça um novo acesso abaixo pelo WhatsApp.'
@@ -1025,13 +1033,13 @@ export function LandingShowcaseScreen({
                 >
                   {isPt ? (
                     <>
-                      Seus clientes agendam e pagam sinal sozinhos,{' '}
-                      <span className="landing-shimmer-text">24 horas por dia.</span>
+                      Pare de perder horários por não responder.{' '}
+                      <span className="landing-shimmer-text">Seu cliente agenda e paga sinal sozinho.</span>
                     </>
                   ) : (
                     <>
-                      Tus clientes reservan y pagan anticipo solos,{' '}
-                      <span className="landing-shimmer-text">las 24 horas.</span>
+                      Deja de perder citas por no responder.{' '}
+                      <span className="landing-shimmer-text">Tu cliente reserva y paga anticipo solo.</span>
                     </>
                   )}
                 </motion.h1>
@@ -1043,8 +1051,8 @@ export function LandingShowcaseScreen({
                   className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl"
                 >
                   {isPt
-                    ? 'Agenda 24/7, leitor de comprovantes com IA, lista de clientes com WhatsApp em 1 toque, catálogo de produtos Auto-Estúdio e finanças da equipe — tudo em um único link.'
-                    : 'Agenda 24/7, escáner de comprobantes con IA, directorio de clientes con WhatsApp en 1 toque, catálogo de productos Auto-Estudio y finanzas de equipo — todo en un solo enlace.'}
+                    ? 'Um link para sua bio e seu WhatsApp: serviço, horário e Pix em 3 toques. Você vê tudo confirmado na agenda.'
+                    : 'Un link para tu bio y tu WhatsApp: servicio, horario y anticipo en 3 toques. Tú ves todo confirmado en tu agenda.'}
                 </motion.p>
 
                 {/* Single Dominant Primary CTA + Secondary Demo Anchor */}
@@ -1066,11 +1074,11 @@ export function LandingShowcaseScreen({
                     <span>
                       {canEnterWizardDirectly
                         ? isPt
-                          ? 'Ativar meus 7 dias grátis agora'
-                          : 'Activar mis 7 días gratis ahora'
+                          ? 'Ativar meus 14 dias grátis agora'
+                          : 'Activar mis 14 días gratis ahora'
                         : isPt
-                          ? 'Começar prova grátis de 7 dias'
-                          : 'Empezar prueba gratis de 7 días'}
+                          ? 'Começar prova grátis de 14 dias'
+                          : 'Empezar prueba gratis de 14 días'}
                     </span>
                     <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                   </motion.button>
@@ -1092,8 +1100,8 @@ export function LandingShowcaseScreen({
                   className="pt-2 text-xs sm:text-sm text-slate-400 font-mono tabular-nums"
                 >
                   {isPt
-                    ? `7 dias grátis sem cartão · A partir de ${annualEffectiveText}/mês no anual · Até 35% off`
-                    : `7 días gratis sin tarjeta · Desde ${annualEffectiveText}/mes en plan anual · Hasta 35% dto.`}
+                    ? `14 dias grátis sem cartão · R$ 49,90/mês · Cancele quando quiser`
+                    : `14 días gratis sin tarjeta · US$27.90/mes · Cancela cuando quieras`}
                 </motion.p>
               </div>
 
@@ -1279,8 +1287,8 @@ export function LandingShowcaseScreen({
             >
               <p className="text-xs sm:text-sm font-medium text-[#E5B96F]">
                 {isPt
-                  ? 'Teste grátis de 7 dias + Assinatura simples'
-                  : 'Prueba gratis de 7 días + Membresía sin letras chicas'}
+                  ? 'Teste grátis de 14 dias + Assinatura simples'
+                  : 'Prueba gratis de 14 días + Membresía sin letras chicas'}
               </p>
               <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-white [text-wrap:balance]">
                 {isPt
@@ -1344,7 +1352,7 @@ export function LandingShowcaseScreen({
                       : `Hoy pagas ${formatPlanMoney(0, language)} · ${TRIAL_DAYS} días de prueba completa`}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {isPt ? 'Depois do período grátis:' : 'Después de tus 7 días gratis:'}
+                    {isPt ? 'Depois do período grátis:' : 'Después de tus 14 días gratis:'}
                   </p>
                 </div>
 
@@ -1433,8 +1441,8 @@ export function LandingShowcaseScreen({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
                         <span>
                           {isPt
-                            ? 'Configuração em 4 passos · 7 dias grátis sem cartão.'
-                            : 'Configuración en 4 pasos · 7 días gratis sin tarjeta.'}
+                            ? 'Configuração em 4 passos · 14 dias grátis sem cartão.'
+                            : 'Configuración en 4 pasos · 14 días gratis sin tarjeta.'}
                         </span>
                         <a
                           href={salesWhatsAppHref}
@@ -1461,14 +1469,14 @@ export function LandingShowcaseScreen({
                         <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>
                           {isPt
-                            ? `Pedir 7 dias grátis no WhatsApp (${pricing.plan.label[language]})`
-                            : `Pedir mis 7 días gratis por WhatsApp (${pricing.plan.label[language]})`}
+                            ? `Pedir 14 dias grátis no WhatsApp (${pricing.plan.label[language]})`
+                            : `Pedir mis 14 días gratis por WhatsApp (${pricing.plan.label[language]})`}
                         </span>
                       </motion.a>
                       <p className="text-xs text-slate-400 leading-relaxed">
                         {isPt
-                          ? 'Enviamos na hora seu link exclusivo de 1 uso para criar sua página com 7 dias grátis.'
-                          : 'Te enviamos al instante tu enlace único de 1 uso para activar tu negocio con 7 días gratis.'}
+                          ? 'Enviamos na hora seu link exclusivo de 1 uso para criar sua página com 14 dias grátis.'
+                          : 'Te enviamos al instante tu enlace único de 1 uso para activar tu negocio con 14 días gratis.'}
                       </p>
                     </>
                   )}
@@ -1565,8 +1573,8 @@ export function LandingShowcaseScreen({
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">
                 {isPt
-                  ? 'Respostas diretas antes de ativar seus 7 dias grátis.'
-                  : 'Respuestas claras antes de activar tus 7 días gratis.'}
+                  ? 'Respostas diretas antes de ativar seus 14 dias grátis.'
+                  : 'Respuestas claras antes de activar tus 14 días gratis.'}
               </h2>
             </motion.div>
 

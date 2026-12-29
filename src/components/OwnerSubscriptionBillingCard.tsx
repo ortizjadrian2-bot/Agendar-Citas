@@ -409,8 +409,8 @@ export function OwnerSubscriptionBillingCard({
                     : `Plan activo · Vigente hasta el ${formatReadableDate(business.subscriptionPaidUntil, false)}`
                   : trialDaysLeft !== null && trialDaysLeft > 0
                     ? isPt
-                      ? `Período grátis de 7 dias · Restam ${trialDaysLeft} dia(s)`
-                      : `Prueba gratis de 7 días · Quedan ${trialDaysLeft} día(s)`
+                      ? `Período grátis de 14 dias · Restam ${trialDaysLeft} dia(s)`
+                      : `Prueba gratis de 14 días · Quedan ${trialDaysLeft} día(s)`
                     : isPt
                       ? 'Período de teste encerrado · Escolha um plano para manter sua agenda ativa'
                       : 'Prueba gratuita finalizada · Elige un plan para mantener tu agenda activa'}

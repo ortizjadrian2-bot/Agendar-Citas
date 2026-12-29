@@ -18,6 +18,28 @@ interface ClaimedPasscodeRecord {
 // One-time first-run passcode hash when SUPER_ADMIN_PASSCODE is not yet set in server env (persisted)
 let claimedPasscode: ClaimedPasscodeRecord | null = persistedAuthState.claimedPasscode;
 
+const DEFAULT_SUPER_ADMIN_EMAIL = 'ortizjadrian2@gmail.com';
+
+export function getAllowedSuperAdminEmail(): string {
+  const raw =
+    process.env.SUPER_ADMIN_EMAIL?.trim() ||
+    process.env.VITE_SUPER_ADMIN_EMAIL?.trim() ||
+    DEFAULT_SUPER_ADMIN_EMAIL;
+  return raw.toLowerCase();
+}
+
+function validateSuperAdminEmail(email?: string): { ok: true } | { ok: false; statusCode: number; error: string } {
+  const cleanEmail = (email ?? '').trim().toLowerCase();
+  if (!cleanEmail) {
+    return { ok: false, statusCode: 400, error: 'Ingresa tu correo autorizado de administrador.' };
+  }
+  const allowed = getAllowedSuperAdminEmail();
+  if (!timingSafeCompareStrings(cleanEmail, allowed)) {
+    return { ok: false, statusCode: 403, error: 'Correo no autorizado para el panel de sistema.' };
+  }
+  return { ok: true };
+}
+
 function getEnvMasterPasscode(): string | null {
   const raw = process.env.SUPER_ADMIN_PASSCODE?.trim();
   if (!raw || raw === 'MY_SUPER_ADMIN_PASSCODE') return null;
@@ -114,7 +136,10 @@ export function getSystemAuthMode(): 'env_configured' | 'claimed' | 'needs_claim
   return 'needs_claim';
 }
 
-export function claimInitialSystemPasscode(passcode: string): {
+export function claimInitialSystemPasscode(
+  passcode: string,
+  email?: string
+): {
   ok: true;
   token: string;
 } | {
@@ -122,6 +147,9 @@ export function claimInitialSystemPasscode(passcode: string): {
   statusCode: number;
   error: string;
 } {
+  const emailCheck = validateSuperAdminEmail(email);
+  if (!emailCheck.ok) return emailCheck;
+
   if (getEnvMasterPasscode() || claimedPasscode) {
     return {
       ok: false,
@@ -149,7 +177,10 @@ export function claimInitialSystemPasscode(passcode: string): {
   return { ok: true, token: issueSignedToken() };
 }
 
-export function authenticateSystemPasscode(passcode: string): {
+export function authenticateSystemPasscode(
+  passcode: string,
+  email?: string
+): {
   ok: true;
   token: string;
 } | {
@@ -157,6 +188,9 @@ export function authenticateSystemPasscode(passcode: string): {
   statusCode: number;
   error: string;
 } {
+  const emailCheck = validateSuperAdminEmail(email);
+  if (!emailCheck.ok) return emailCheck;
+
   const clean = passcode.trim();
   if (!clean) {
     return { ok: false, statusCode: 400, error: 'Ingresa la clave maestra del sistema.' };

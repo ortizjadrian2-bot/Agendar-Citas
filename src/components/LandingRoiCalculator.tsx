@@ -227,7 +227,7 @@ export function LandingRoiCalculator({
               className="landing-cta-futuristic w-full h-11 px-5 rounded-xl bg-[#E5B96F] hover:bg-[#f0ca86] text-[#090A0F] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <span>
-                {isPt ? 'Parar de perder dinheiro · 7 dias grátis' : 'Dejar de perder dinero · 7 días gratis'}
+                {isPt ? 'Parar de perder dinheiro · 14 dias grátis' : 'Dejar de perder dinero · 14 días gratis'}
               </span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </motion.button>

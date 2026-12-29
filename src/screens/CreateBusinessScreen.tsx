@@ -1005,11 +1005,11 @@ export function CreateBusinessScreen({
               </>
             ) : language === 'pt-BR' ? (
               <>
-                Prova grátis de <strong className="text-[#E5B96F]">7 dias</strong> ativa · Configure seu negócio em 4 passos
+                Prova grátis de <strong className="text-[#E5B96F]">14 dias</strong> ativa · Configure seu negócio em 4 passos
               </>
             ) : (
               <>
-                Prueba gratis de <strong className="text-[#E5B96F]">7 días</strong> activa · Configura tu negocio en 4 pasos
+                Prueba gratis de <strong className="text-[#E5B96F]">14 días</strong> activa · Configura tu negocio en 4 pasos
               </>
             )}
           </span>
@@ -2285,8 +2285,8 @@ export function CreateBusinessScreen({
                         role="radiogroup"
                         aria-label={
                           isPt
-                            ? 'Plano após a prova grátis de 7 dias'
-                            : 'Plan después de los 7 días gratis'
+                            ? 'Plano após a prova grátis de 14 dias'
+                            : 'Plan después de los 14 días gratis'
                         }
                         className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
                       >

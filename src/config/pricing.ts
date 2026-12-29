@@ -10,7 +10,7 @@ export interface BillingCyclePlan {
   highlight?: Record<AppLanguage, string>;
 }
 
-export const TRIAL_DAYS = 7;
+export const TRIAL_DAYS = 14;
 
 export const BASE_MONTHLY_PRICE: Record<AppLanguage, { amount: number; symbol: string; code: string }> = {
   es: { amount: 27.9, symbol: '$', code: 'USD' },

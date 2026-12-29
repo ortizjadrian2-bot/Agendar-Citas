@@ -161,7 +161,7 @@ export function LegalModal({
               <section className="space-y-1.5">
                 <h3 className="font-semibold text-white">2. Período de teste, planos e cancelamento</h3>
                 <p>
-                  Novas contas contam com 7 dias grátis completos sem obrigatoriedade de cartão. Após o teste, o negócio
+                  Novas contas contam com 14 dias grátis completos sem obrigatoriedade de cartão. Após o teste, o negócio
                   escolhe o ciclo desejado (mensal, trimestral, semestral ou anual) e pode cancelar ou alterar o plano
                   sem multas de fidelidade.
                 </p>
@@ -193,7 +193,7 @@ export function LegalModal({
               <section className="space-y-1.5">
                 <h3 className="font-semibold text-white">2. Prueba gratuita, planes y cancelación</h3>
                 <p>
-                  Cada negocio nuevo dispone de 7 días de prueba gratuita sin tarjeta obligatoria. Posteriormente puede
+                  Cada negocio nuevo dispone de 14 días de prueba gratuita sin tarjeta obligatoria. Posteriormente puede
                   elegir un plan mensual, trimestral, semestral o anual y cancelar en cualquier momento sin permanencia.
                 </p>
               </section>

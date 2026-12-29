@@ -592,6 +592,7 @@ async function startServer() {
     res.json({
       mode: getSystemAuthMode(),
       authenticated: verifySystemBearerToken(req.headers.authorization),
+      emailRequired: true,
     });
   });
 
@@ -606,7 +607,7 @@ async function startServer() {
     }
     const parsed = parseBodyOr400(systemAuthPasscodeSchema, req.body, res);
     if (!parsed) return;
-    const result = claimInitialSystemPasscode(parsed.passcode);
+    const result = claimInitialSystemPasscode(parsed.passcode, parsed.email);
     if (!result.ok) {
       res.status(result.statusCode).json({ error: result.error });
       return;
@@ -625,7 +626,7 @@ async function startServer() {
     }
     const parsed = parseBodyOr400(systemAuthPasscodeSchema, req.body, res);
     if (!parsed) return;
-    const result = authenticateSystemPasscode(parsed.passcode);
+    const result = authenticateSystemPasscode(parsed.passcode, parsed.email);
     if (!result.ok) {
       res.status(result.statusCode).json({ error: result.error });
       return;

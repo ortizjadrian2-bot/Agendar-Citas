@@ -168,6 +168,7 @@ export function SystemAdminScreen() {
 
   // --- Server master passcode auth state ---
   const [authMode, setAuthMode] = useState<'loading' | 'env_configured' | 'claimed' | 'needs_claim'>('loading');
+  const [emailInput, setEmailInput] = useState('');
   const [passcodeInput, setPasscodeInput] = useState('');
   const [confirmPasscodeInput, setConfirmPasscodeInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
@@ -333,6 +334,11 @@ export function SystemAdminScreen() {
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    const trimmedEmail = emailInput.trim().toLowerCase();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setAuthError('Ingresa tu correo electrónico autorizado.');
+      return;
+    }
     const trimmed = passcodeInput.trim();
     if (trimmed.length < 4) {
       setAuthError('Ingresa la clave maestra.');
@@ -355,14 +361,15 @@ export function SystemAdminScreen() {
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: trimmed }),
+        body: JSON.stringify({ email: trimmedEmail, passcode: trimmed }),
       });
       const data = await res.json();
       if (!res.ok || !data.token) {
-        setAuthError(data.error || 'Clave incorrecta.');
+        setAuthError(data.error || 'Correo o clave incorrectos.');
         return;
       }
       setSystemToken(data.token);
+      setEmailInput('');
       setPasscodeInput('');
       setConfirmPasscodeInput('');
     } catch {
@@ -580,6 +587,22 @@ export function SystemAdminScreen() {
               )}
 
               <div className="space-y-1.5">
+                <label htmlFor="sys-email" className="block text-xs font-medium text-slate-300">
+                  Correo autorizado
+                </label>
+                <input
+                  id="sys-email"
+                  type="email"
+                  autoComplete="username"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="tu-correo@gmail.com"
+                  className="w-full h-11 px-3.5 rounded-lg bg-[#0B0D14] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#E5B96F]"
+                  autoFocus
+                />
+              </div>
+
+              <div className="space-y-1.5">
                 <label htmlFor="sys-passcode" className="block text-xs font-medium text-slate-300">
                   {authMode === 'needs_claim' ? 'Nueva clave maestra' : 'Clave maestra'}
                 </label>
@@ -591,7 +614,6 @@ export function SystemAdminScreen() {
                   onChange={(e) => setPasscodeInput(e.target.value)}
                   placeholder="Ingresa la clave del servidor"
                   className="w-full h-11 px-3.5 rounded-lg bg-[#0B0D14] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#E5B96F]"
-                  autoFocus
                 />
               </div>
 
@@ -1613,7 +1635,7 @@ export function SystemAdminScreen() {
                       Modo de Alta en la Portada (/) y WhatsApp de Ventas
                     </h2>
                     <p className="text-xs text-slate-400">
-                      Elige en 1 clic si el botón “Probar 7 días gratis” abre directo el formulario o te manda primero a WhatsApp.
+                      Elige en 1 clic si el botón “Probar 14 días gratis” abre directo el formulario o te manda primero a WhatsApp.
                     </p>
                   </div>
                   <button
@@ -1632,7 +1654,7 @@ export function SystemAdminScreen() {
                     type="button"
                     onClick={() => {
                       setSelfServiceSignup(true);
-                      showToast('Portada en modo Registro libre: “7 días gratis” abre directo el formulario.');
+                      showToast('Portada en modo Registro libre: “14 días gratis” abre directo el formulario.');
                     }}
                     className={`p-3 rounded-lg border text-left transition-colors cursor-pointer space-y-1 ${
                       selfServiceSignup
@@ -1647,7 +1669,7 @@ export function SystemAdminScreen() {
                       )}
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Ideal para anuncios: el dueño entra directo a los 4 pasos y empieza sus 7 días gratis 24/7.
+                      Ideal para anuncios: el dueño entra directo a los 4 pasos y empieza sus 14 días gratis 24/7.
                     </p>
                   </button>
 

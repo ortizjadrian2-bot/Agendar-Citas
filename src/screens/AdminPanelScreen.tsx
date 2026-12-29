@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   AlertOctagon,
@@ -52,13 +52,13 @@ import { AdminCalendarView } from '../components/AdminCalendarView';
 import { AdminChatTab, type InitialAdminChatTarget } from '../components/AdminChatTab';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { PosCheckoutSheet } from '../components/PosCheckoutSheet';
-import { AdminClientsTab } from '../components/AdminClientsTab';
-import { AdminFinanceTab } from '../components/AdminFinanceTab';
-import { AdminAutomationsCard } from '../components/AdminAutomationsCard';
+const AdminClientsTab = lazy(() => import('../components/AdminClientsTab').then((m) => ({ default: m.AdminClientsTab })));
+const AdminFinanceTab = lazy(() => import('../components/AdminFinanceTab').then((m) => ({ default: m.AdminFinanceTab })));
+const AdminAutomationsCard = lazy(() => import('../components/AdminAutomationsCard').then((m) => ({ default: m.AdminAutomationsCard })));
 import { AdminNotificationsSheet } from '../components/AdminNotificationsSheet';
 import { AdminNotificationsTab } from '../components/AdminNotificationsTab';
 import { AdminPendingPaymentsBanner } from '../components/AdminPendingPaymentsBanner';
-import { AdminProductsTab } from '../components/AdminProductsTab';
+const AdminProductsTab = lazy(() => import('../components/AdminProductsTab').then((m) => ({ default: m.AdminProductsTab })));
 import { subscribeBusinessChatThreads } from '../services/chatService';
 import { AdminQuickActionSheet, QuickActionMode } from '../components/AdminQuickActionSheet';
 import { AdminSettingsTab } from '../components/AdminSettingsTab';
@@ -68,6 +68,7 @@ import { HybridPaymentConfigCard } from '../components/HybridPaymentConfigCard';
 import { OwnerMarketingKitModal } from '../components/OwnerMarketingKitModal';
 import { OwnerPaymentSetupGuide } from '../components/OwnerPaymentSetupGuide';
 import { OwnerSubscriptionBillingCard } from '../components/OwnerSubscriptionBillingCard';
+import { PilotReadyChecklist } from '../components/PilotReadyChecklist';
 import { ProfessionalPanelView } from '../components/ProfessionalPanelView';
 import { StatusLabel } from '../components/StatusLabel';
 import { getTrialDaysRemaining } from '../config/pricing';
@@ -1064,14 +1065,14 @@ export function AdminPanelScreen() {
       {
         id: 'servicios' as const,
         Icon: Scissors,
-        group: 'operacion' as const,
+        group: 'configuracion' as const,
         title: t.admin.tabs.services,
         subtitle: t.admin.businessMenu.servicesSub(business.services.length),
       },
       {
         id: 'productos' as const,
         Icon: ShoppingBag,
-        group: 'operacion' as const,
+        group: 'configuracion' as const,
         title: isPt ? 'Produtos e Estoque' : 'Productos y Stock',
         subtitle: (() => {
           const list = business.products ?? [];
@@ -1119,7 +1120,7 @@ export function AdminPanelScreen() {
       {
         id: 'equipo' as const,
         Icon: Users,
-        group: 'configuracion' as const,
+        group: 'operacion' as const,
         title: t.admin.businessMenu.teamTitle,
         subtitle: t.admin.businessMenu.teamSub(
           business.hasProfessionals ? business.professionals.length : 0
@@ -1222,12 +1223,12 @@ export function AdminPanelScreen() {
     }> = [
       {
         id: 'operacion',
-        label: isPt ? 'Operação' : 'Operación',
+        label: isPt ? 'Toda semana' : 'Cada semana',
         items: [],
       },
       {
         id: 'configuracion',
-        label: isPt ? 'Configuração' : 'Configuración',
+        label: isPt ? 'Configuração · Só quando precisar' : 'Configuración · Solo cuando lo necesites',
         items: [],
       },
       { id: 'cuenta', label: isPt ? 'Conta' : 'Cuenta', items: [] },
@@ -1676,8 +1677,8 @@ export function AdminPanelScreen() {
                             : 'Tu agenda pública fue pausada temporalmente'
                           : inGraceWindow
                             ? isPt
-                              ? `Seus 7 dias grátis terminaram · Você ganhou +24h de cortesia (${graceHoursLeft}h restantes)`
-                              : `Tus 7 días gratis terminaron · Tienes +24h extra de cortesía (${graceHoursLeft}h restantes)`
+                              ? `Seus 14 dias grátis terminaram · Você ganhou +24h de cortesia (${graceHoursLeft}h restantes)`
+                              : `Tus 14 días gratis terminaron · Tienes +24h extra de cortesía (${graceHoursLeft}h restantes)`
                             : isPt
                               ? `Seu teste grátis termina em ${daysLeft} dia(s)`
                               : `Tu prueba gratis termina en ${daysLeft} día(s)`}
@@ -1832,6 +1833,27 @@ export function AdminPanelScreen() {
         {/* ==================== VIEW 1: AGENDA (Calm Daily Focus) ==================== */}
         {primaryTab === 'agenda' && (
           <section className="space-y-4">
+            <PilotReadyChecklist
+              business={business}
+              language={language}
+              bookingUrl={publicBookingUrl}
+              onCopyLink={handleCopyBookingLink}
+              onOpenSection={(section) => {
+                setPrimaryTab('negocio');
+                setBusinessSection(section);
+              }}
+            />
+            <div className="grid grid-cols-4 gap-2">
+              <button type="button" onClick={() => openQuickSheet('manual')} className="min-h-[52px] rounded-2xl bg-[var(--niche-accent)] text-[var(--niche-accent-fg)] text-xs font-bold px-2">{language === 'pt-BR' ? 'Nova cita' : 'Nueva cita'}</button>
+              <button type="button" onClick={() => { setPosTargetApt(null); setPosOpen(true); }} className="min-h-[52px] rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-xs font-bold px-2">{language === 'pt-BR' ? 'Cobrar' : 'Cobrar'}</button>
+              <button type="button" onClick={handleCopyBookingLink} className="min-h-[52px] rounded-2xl bg-white/[0.07] border border-white/10 text-white text-xs font-bold px-2">{language === 'pt-BR' ? 'Compartilhar link' : 'Compartir link'}</button>
+              <button type="button" onClick={() => { setPrimaryTab('negocio'); setBusinessSection('finanzas'); }} className="min-h-[52px] rounded-2xl bg-white/[0.07] border border-white/10 text-white text-xs font-bold px-2">{language === 'pt-BR' ? 'Dinheiro' : 'Dinero'}</button>
+            </div>
+            <div className="glass-surface rounded-3xl p-4">
+              <div className="text-sm font-bold text-white">{language === 'pt-BR' ? 'Sua semana no Turno' : 'Tu semana en Turno'}</div>
+              <div className="mt-1 text-sm text-zinc-300">{language === 'pt-BR' ? `${appointments.length} agendamento(s) registrados · ${appointments.filter((a) => a.status === 'completada').length} concluído(s) · ${appointments.filter((a) => a.status === 'cancelada').length} cancelado(s)` : `${appointments.length} cita(s) registradas · ${appointments.filter((a) => a.status === 'completada').length} completada(s) · ${appointments.filter((a) => a.status === 'cancelada').length} cancelada(s)`}</div>
+              <div className="mt-2 text-xs text-zinc-400">{language === 'pt-BR' ? 'Lista de espera: quando um horário liberar, avise primeiro quem pediu vaga pelo WhatsApp.' : 'Lista de espera: cuando se libere un horario, avisa primero a quien pidió lugar por WhatsApp.'}</div>
+            </div>
             {/* Single Breathable Summary Line + One Primary CTA */}
             <div className="flex items-center justify-between gap-3 px-0.5 pt-1">
               <div className="min-w-0">
@@ -3448,24 +3470,24 @@ export function AdminPanelScreen() {
 
         {/* SECTION: BUSINESS FINANCES, INTERACTIVE CHARTS & PAYROLL */}
         {primaryTab === 'negocio' && businessSection === 'finanzas' && (
-          <AdminFinanceTab onSaved={showSavedToast} />
+          <Suspense fallback={null}><AdminFinanceTab onSaved={showSavedToast} /></Suspense>
         )}
 
         {/* SECTION: CLIENT DIRECTORY (CRM, VISIT HISTORY & PRESET WHATSAPP MESSAGES) */}
         {primaryTab === 'negocio' && businessSection === 'clientes' && (
-          <AdminClientsTab
+          <Suspense fallback={null}><AdminClientsTab
             onSaved={showSavedToast}
             onOpenClientChat={(target) => {
               setChatTarget({ mode: 'client', ...target });
               setPrimaryTab('mensajes');
               setBusinessSection(null);
             }}
-          />
+          /></Suspense>
         )}
 
         {/* SECTION: RETAIL PRODUCTS & INVENTORY STOCK */}
         {primaryTab === 'negocio' && businessSection === 'productos' && (
-          <AdminProductsTab onSaved={showSavedToast} />
+          <Suspense fallback={null}><AdminProductsTab onSaved={showSavedToast} /></Suspense>
         )}
 
         {/* SECTION: TEAM, COMMISSIONS & PERSONAL PINS */}
@@ -3475,7 +3497,7 @@ export function AdminPanelScreen() {
 
         {/* SECTION: OPTIONAL AUTOMATIC MESSAGES (WHATSAPP / EMAIL / REVIEWS) */}
         {primaryTab === 'negocio' && businessSection === 'automatizaciones' && (
-          <AdminAutomationsCard onSaved={showSavedToast} />
+          <Suspense fallback={null}><AdminAutomationsCard onSaved={showSavedToast} /></Suspense>
         )}
 
         {/* SECTION: NOTIFICATIONS & SOUND SETTINGS */}

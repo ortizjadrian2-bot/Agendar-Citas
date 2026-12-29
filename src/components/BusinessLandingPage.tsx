@@ -768,8 +768,8 @@ export function BusinessLandingPage({
     if (!business.isProspectDemo) return null;
     const digits = (business.prospectSalesWhatsapp ?? '').replace(/[^\d]/g, '');
     const msg = isPt
-      ? `Olá! Vi a prévia exclusiva da ${business.name} no Turno e quero ativar meus 7 dias grátis.`
-      : `¡Hola! Vi la vista previa exclusiva de ${business.name} en Turno y quiero activar mis 7 días gratis.`;
+      ? `Olá! Vi a prévia exclusiva da ${business.name} no Turno e quero ativar meus 14 dias grátis.`
+      : `¡Hola! Vi la vista previa exclusiva de ${business.name} en Turno y quiero activar mis 14 días gratis.`;
     const q = `?text=${encodeURIComponent(msg)}`;
     return digits ? `https://wa.me/${digits}${q}` : `https://wa.me/${q}`;
   })();
@@ -810,7 +810,7 @@ export function BusinessLandingPage({
                 className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-bold text-[#0B0D14] hover:bg-amber-300 transition-colors"
               >
                 <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                {isPt ? 'Ativar 7 dias grátis' : 'Activar 7 días gratis'}
+                {isPt ? 'Ativar 14 dias grátis' : 'Activar 14 días gratis'}
               </a>
             )}
           </div>
